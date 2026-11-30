@@ -1,3 +1,5 @@
+> 2026-11-30 范围更新：必做验收及新增统计导出、温湿度告警，以 docs/REQUIREMENTS-ADDENDUM.md 为准。本文原有分工、权限和“预警后续实现”描述发生冲突时，以补充约定为准。新增业务尚待实现。
+
 # Grain Shield 粮库系统
 
 根据第11组最新综合报告搭建：主数据管理、模拟数据采集、GIS数据展示。技术栈为 Node.js 20+、Express、MySQL、原生 HTML/CSS/JS。
