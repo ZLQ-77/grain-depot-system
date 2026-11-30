@@ -12,6 +12,7 @@ import { masterRoutes } from './modules/master/routes.js';
 import { collectionRoutes } from './modules/collection/routes.js';
 import { logisticsRoutes } from './modules/logistics/routes.js';
 import { userRoutes } from './modules/users/routes.js';
+import { reportsRoutes } from './modules/reports/routes.js';
 import { asyncRoute, HttpError, ok, errorHandler } from './shared/http.js';
 export function createApp(repository = createRepository()) {
   const app = express();
@@ -48,6 +49,7 @@ export function createApp(repository = createRepository()) {
   app.use('/api/collections',collectionRoutes(repository,auth));
   app.use('/api',logisticsRoutes(repository,auth));
   app.use('/api/users',userRoutes(auth));
+  app.use('/api/reports', reportsRoutes(repository));   // 必须放在 extensionRoutes 之前，否则会被501占位抢先匹配
   app.use('/api',extensionRoutes());
   app.use('/api',(_req,_res,next) => next(new HttpError(404,'接口不存在')));
   app.use(express.static(fileURLToPath(new URL('../../frontend/',import.meta.url))));

@@ -8231,7 +8231,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -8342,7 +8342,7 @@
         },
         "x-owner": "6号",
         "x-permission": "report:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     },
     "/api/reports/inventory/export": {
@@ -8374,7 +8374,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "text/csv": {
                 "schema": {
@@ -8466,7 +8466,7 @@
         },
         "x-owner": "6号",
         "x-permission": "report:export",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     },
     "/api/reports/stock-flows": {
@@ -8548,7 +8548,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -8659,7 +8659,7 @@
         },
         "x-owner": "6号",
         "x-permission": "report:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     },
     "/api/reports/stock-flows/export": {
@@ -8719,7 +8719,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "text/csv": {
                 "schema": {
@@ -8811,7 +8811,7 @@
         },
         "x-owner": "6号",
         "x-permission": "report:export",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     },
     "/api/reports/alarms": {
@@ -8906,7 +8906,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -9017,7 +9017,7 @@
         },
         "x-owner": "6号",
         "x-permission": "report:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     },
     "/api/reports/alarms/export": {
@@ -9090,7 +9090,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "text/csv": {
                 "schema": {
@@ -9182,7 +9182,7 @@
         },
         "x-owner": "6号",
         "x-permission": "report:export",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     }
   },
