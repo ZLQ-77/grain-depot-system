@@ -9,6 +9,7 @@ import { h, field, table, pager, params, readForm, fail, options, toISO8601, now
 export async function render(root, ctx) {
   root.replaceChildren();
   const state = { page: 1 };
+  let submitting = false;
 
   const filter = h('form', { class: 'filters', onsubmit: async e => {
     e.preventDefault(); state.page = 1; await load();
@@ -28,6 +29,7 @@ export async function render(root, ctx) {
   const requestField = h('input', { type: 'hidden', name: 'request_id', value: newRequestId() });
   const form = h('form', { class: 'edit-form', onsubmit: async e => {
     e.preventDefault();
+    if(submitting) return;
     const v = readForm(form);
     const body = {
       inventory_id: v.inventory_id,
@@ -37,14 +39,17 @@ export async function render(root, ctx) {
       request_id: v.request_id,
       remark: v.remark
     };
+    const button = form.querySelector('button[type=submit]');
+    submitting = true; button.disabled = true;
     try {
-      const saved = await api('/stock-flows', { method: 'POST', body: JSON.stringify(body) });
-      ctx.notice(`保存成功：${saved.flow_type === 'in' ? '入库' : '出库'} ${saved.quantity} 吨，库存 ${saved.before_stock} → ${saved.after_stock} 吨`);
+      const response = await api('/stock-flows', { method: 'POST', body: JSON.stringify(body), withResponse: true });
+      const saved = response.data;
+      ctx.notice(`${response.headers.get('Idempotency-Replayed') === 'true' ? '该笔记录已保存，本次没有重复办理' : '保存成功'}：${saved.flow_type === 'in' ? '入库' : '出库'} ${saved.quantity} 吨，库存 ${saved.before_stock} → ${saved.after_stock} 吨`);
       form.reset();
       requestField.value = newRequestId();  // 成功后换新号；失败重试仍用旧号
       form.elements.operation_time.value = nowLocal();
       await load();
-    } catch (error) { fail(ctx, error); }
+    } catch (error) { fail(ctx, error); } finally { submitting = false; button.disabled = false; }
   } }, [
     h('legend', { text: '出入库登记（经办人自动取当前登录用户）' }), requestField,
     field('库存组合 *', 'inventory_id', { tag: 'select', options: [['', '请选择']], attrs: { required: true } }),

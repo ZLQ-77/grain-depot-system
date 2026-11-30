@@ -31,11 +31,11 @@ export async function render(root, ctx) {
     // 编辑时密码留空就不传，避免把空密码提交上去触发 400
     if (v.user_id && !v.password) delete body.password;
     if (!v.user_id && !v.password) { ctx.notice('新增用户必须填密码', 'error'); return; }
-    if (v.user_id && !v.username) delete body.username;
+    if (v.user_id) delete body.username;
     try {
       if (v.user_id) await api('/users/' + v.user_id, { method: 'PUT', body: JSON.stringify(body) });
       else await api('/users', { method: 'POST', body: JSON.stringify(body) });
-      form.reset(); idField.value = '';
+      form.reset(); idField.value = ''; form.elements.username.disabled = false;
       ctx.notice('保存成功'); await load();
     } catch (error) { fail(ctx, error); }
   } }, [
@@ -61,6 +61,7 @@ export async function render(root, ctx) {
               const el = form.elements[k]; if (el) el.value = r[k] ?? '';
             }
             form.elements.password.value = '';
+            form.elements.username.disabled = true;
             form.scrollIntoView({ behavior: 'smooth' });
           } }),
           h('button', { type: 'button', text: r.status === '正常' ? '停用' : '启用', onclick: async () => {

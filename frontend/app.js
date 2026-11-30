@@ -34,12 +34,21 @@ for (const path of [
 }
 
 const state = { user: null, mode: 'demo', current: null };
+let pageGeneration = 0;
 
 function notice(message, kind = 'info') {
   $('notice').textContent = message;
   $('notice').dataset.kind = kind;
 }
 
+async function sessionUser(user) {
+  if(Array.isArray(user?.permissions)) return user;
+  try {
+    const access=await api('/meta/permissions');
+    if(access.role===user?.role && Array.isArray(access.permissions)) return {...user,permissions:access.permissions};
+  } catch (_) {}
+  throw new Error('当前后端仍是旧版本，请在原终端按Ctrl+C停止，再运行npm.cmd start后重新登录。');
+}
 function setLoggedIn(value) {
   $('login-panel').hidden = value;
   $('workspace').hidden = !value;
@@ -65,6 +74,7 @@ function renderMenu() {
   const nav = $('nav');
   nav.replaceChildren();
   const all = [...MENU, ...extraPages].filter(p => ctx().can(p.view));
+  state.current = null;
   all.forEach((p, i) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -86,13 +96,21 @@ async function loadPage(id) {
   $('page-title').textContent = page.label;
   notice('正在加载：' + page.label);
   const target = $('page');
-  target.replaceChildren();
+  const generation = ++pageGeneration;
+  const container = document.createElement('section');
+  container.className = 'panel page-content';
+  target.replaceChildren(container);
   try {
     const file = page.file.startsWith('/') ? page.file : './pages/master/' + page.file + '.js';
     const mod = await import(file);
-    await mod.render(target, ctx());
+    if(generation !== pageGeneration) return;
+    const pageCtx = ctx();
+    pageCtx.notice = (message,kind) => { if(generation === pageGeneration) notice(message,kind); };
+    if(typeof mod.render !== 'function') throw new Error('页面模块没有提供入口');
+    await mod.render(container, pageCtx);
+    if(generation === pageGeneration && $('notice').textContent === '正在加载：' + page.label) notice(page.label + '已加载');
   } catch (error) {
-    notice('页面加载失败：' + error.message, 'error');
+    if(generation === pageGeneration) notice('页面加载失败：' + error.message, 'error');
   }
 }
 
@@ -106,13 +124,14 @@ $('login').onsubmit = async event => {
       body: Object.fromEntries(new FormData(event.target))
     });
     setToken(data.token);
-    state.user = data.user;
+    state.user = await sessionUser(data.user);
     state.mode = data.data_mode;
     event.target.elements.password.value = '';
     renderMenu();
     setLoggedIn(true);
     await loadPage(state.current);
   } catch (error) {
+    if(!state.user) setToken(null);
     notice(error.message, 'error');
   } finally {
     button.disabled = false;
@@ -123,6 +142,7 @@ $('logout').onclick = async () => {
   try { await api('/auth/logout', { method: 'POST' }); } catch (_) {}
   setToken(null);
   state.user = null;
+  pageGeneration++;
   setLoggedIn(false);
   $('page').replaceChildren();
   notice('已退出登录');
@@ -132,9 +152,10 @@ $('logout').onclick = async () => {
 try {
   const health = await api('/health');
   state.mode = health.data_mode;
+  $('login-help').textContent = state.mode === 'demo' ? '只读演示账号：admin / keeper / dispatcher；密码 GrainDemo123!。保存业务数据请使用MySQL模式。' : '已连接数据库。请使用组内分配的账号和系统登录密码。';
   $('mode').textContent = state.mode === 'demo' ? '只读演示模式' : 'MySQL 模式';
   if (sessionStorage.getItem('grain_token')) {
-    state.user = await api('/auth/me');
+    state.user = await sessionUser(await api('/auth/me'));
     renderMenu();
     setLoggedIn(true);
     await loadPage(state.current);
@@ -142,6 +163,7 @@ try {
     notice('服务已启动，请登录查看数据。');
   }
 } catch (error) {
-  notice(error.message, 'error');
+  $('mode').textContent = '服务未连接';
+  notice('无法连接系统服务，请使用一键启动入口并检查后端：' + error.message, 'error');
   setLoggedIn(false);
 }

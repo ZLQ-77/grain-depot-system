@@ -1434,6 +1434,13 @@ export const schemas = {
       },
       "time": {
         "$ref": "#/components/schemas/Timestamp"
+      },
+      "api_contract_version": {
+        "type": "string",
+        "description": "前端启动所需接口版本",
+        "enum": [
+          "1.0"
+        ]
       }
     }
   },

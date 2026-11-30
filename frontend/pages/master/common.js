@@ -2,7 +2,7 @@
 import { api, setToken } from '../../shared/api.js';
 
 // 极简 DOM 构造器：h('div', {class:'x', onclick:fn}, ['文字', 子节点])
-export function h(tag, attrs = {}, children = []) {
+export function h(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(attrs)) {
     if (value === null || value === undefined || value === false) continue;
@@ -11,7 +11,7 @@ export function h(tag, attrs = {}, children = []) {
     else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
     else node.setAttribute(key, value);
   }
-  for (const child of [].concat(children)) {
+  for (const child of children.flat(Infinity)) {
     if (child === null || child === undefined) continue;
     node.append(child.nodeType ? child : document.createTextNode(String(child)));
   }
@@ -119,9 +119,12 @@ export function fail(ctx, error) {
     404: '关联数据不存在（粮库/品种/库存编号可能不对）',
     422: '导出结果超过上限',
     501: '后端接口尚未实现，请联系对应成员',
-    503: '演示模式只读，请切换到 MySQL 模式后再试'
+    503: error.details?.reason === 'DEMO_READ_ONLY' ? '演示模式只读，请切换到 MySQL 模式后再试' : '服务暂不可用，请检查后端或稍后重试'
   };
-  ctx.notice(map[error.status] || error.message || '请求失败', 'error');
+  const labels={depot_code:'粮库编码',depot_name:'粮库名称',material_code:'品种编码',material_name:'品种名称',area_code:'地区编码',longitude:'经度',latitude:'纬度',total_capacity:'总库容',quantity:'数量',operation_time:'业务时间',min_quantity:'最低库存',username:'用户名',password:'密码'};
+  const details=error.details?.fields;
+  const detailText=details ? Object.entries(details).map(([key,value])=>(labels[key]||key)+'：'+value).join('；') : '';
+  ctx.notice(detailText || map[error.status] || error.message || '请求失败', 'error');
   if (error.status === 401) {
     setToken(null);
     location.reload();

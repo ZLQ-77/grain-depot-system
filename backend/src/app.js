@@ -36,7 +36,7 @@ export function createApp(repository = createRepository()) {
   app.use(express.json({limit:'256kb'}));
   app.get('/api/health', asyncRoute(async (_req,res) => {
     try { await repository.ping(); } catch { throw new HttpError(503,'数据库未连接，请检查 .env 并运行 npm run db:check'); }
-    ok(res,{ status:'ok', data_mode:repository.mode, database:repository.mode === 'mysql' ? 'connected' : 'not_used', time:new Date().toISOString() });
+    ok(res,{ status:'ok', api_contract_version:'1.0', data_mode:repository.mode, database:repository.mode === 'mysql' ? 'connected' : 'not_used', time:new Date().toISOString() });
   }));
   const auth = createAuth(repository);
   app.use('/api/auth',auth.router);
