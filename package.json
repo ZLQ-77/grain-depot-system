@@ -10,14 +10,13 @@
   "scripts": {
     "start": "node backend/src/server.js",
     "dev": "node --watch backend/src/server.js",
-    "test": "node --test backend/test/*.test.js",
+    "test": "node backend/scripts/run-tests.js backend/test",
     "db:init": "node backend/scripts/init-db.js",
     "db:check": "node backend/scripts/check-db.js",
     "check": "node --check backend/src/app.js && node --check backend/src/server.js",
     "db:migrate": "node backend/scripts/migrate-db.js",
     "contracts:build": "node backend/scripts/build-contracts.js",
-    "test:mysql": "node --test backend/integration/*.test.js",
-    "test:mysql:master": "node --test backend/integration/mysql-master.test.js"
+    "test:mysql": "node backend/scripts/run-tests.js backend/integration"
   },
   "dependencies": {
     "express": "^4.21.2",

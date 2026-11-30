@@ -121,13 +121,18 @@ import { queryStockFlows, queryInventoryRows, queryInventoryThresholds } from '.
 ## 七、自测
 
 ```powershell
-npm.cmd test              # 15项，含demo模式503、权限、参数校验、文档同步
-npm.cmd run test:mysql    # 真实库：出入库同事务、幂等、库存不足、超库容、阈值边界、告警恢复
+npm.cmd test              # 25项，含demo模式503、权限、参数校验、文档同步
+npm.cmd run test:mysql    # 真实库：出入库同事务、幂等、库存不足、超库容、并发库容、阈值边界、告警恢复
 ```
+
+两个命令都经 `backend/scripts/run-tests.js` 展开目录下的 `*.test.js` 再交给 `node --test`。不要改回 `node --test backend/test` 或 `backend/test/*.test.js`：前者在部分 Node 版本会把目录当成模块入口，后者的 `*` 在 cmd / PowerShell / bash 下展开行为不一致。
 
 `test:mysql` 只创建 `grain_master_*`、`grain_test_*` 临时库并在结束时删除，不动 `grain_shield`。
 
 ## 八、环境注意
+
+- **出入库事务使用 `READ COMMITTED`**。默认 `REPEATABLE READ` 下，入库前的 `SUM(stock_quantity)` 汇总读的是事务开始时的旧快照，即使已 `FOR UPDATE` 锁住粮库行，也会漏掉并发事务刚提交的库存，导致两笔入库同时通过总容量校验。已由并发用例锁定该行为，不要改回默认隔离级别。
+- **告警仍在回退实现**：`syncAlarm` 返回 501 时走本地等价实现。3号 交付共用服务后必须删除 `stock-alarm.js` 的 `fallbackSync` 分支，不能两套并存。
 
 - `.env` 里 `DB_PASSWORD` 含 `#` 时必须用双引号包裹，否则 dotenv 会把 `#` 之后当注释截断。
 - MySQL 8.0 的 `information_schema` 列名是大写（`COLUMN_NAME`），`migration-lib.js` 已改为不区分大小写读取；MySQL 5.5/5.7 仍兼容。

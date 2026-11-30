@@ -148,6 +148,32 @@ test('2号：出入库同事务、幂等、库存不足、库容、最低阈值�
     assert.equal(reportRows[0].configured, true);
     assert.equal(reportRows[0].is_low, false);
     assert.equal((await queryInventoryThresholds(repository, { depot_id: '1' })).length, 2);
+
+    // 并发入库：同一粮库两笔同时入库，不得突破总容量（REPEATABLE READ 旧快照会导致两笔都通过）
+    const capDepot = await call('admin', 'POST', '/depots', { depot_code: 'TEST-CAP', depot_name: '并发库容库', area_code: '420100', longitude: 114.2, latitude: 30.4, total_capacity: '20000' });
+    assert.equal(capDepot.status, 200);
+    const capId = capDepot.data.data.depot_id;
+    const capInventories = [];
+    for (const materialId of ['1', '2']) {
+      const created = await call('admin', 'POST', '/inventories', { depot_id: capId, material_id: materialId });
+      assert.equal(created.status, 200);
+      capInventories.push(created.data.data.inventory_id);
+    }
+    for (const [index, inventoryId] of capInventories.entries()) {
+      const seed = await call('keeper', 'POST', '/stock-flows', {
+        inventory_id: inventoryId, flow_type: 'in', quantity: '6000.00',
+        operation_time: '2026-11-30T10:00:00+08:00', request_id: 'cap-seed-' + (index + 1)
+      });
+      assert.equal(seed.status, 200);
+    }
+    const concurrent = await Promise.all(capInventories.map((inventoryId, index) => call('keeper', 'POST', '/stock-flows', {
+      inventory_id: inventoryId, flow_type: 'in', quantity: '5000.00',
+      operation_time: '2026-11-30T10:00:00+08:00', request_id: 'cap-race-' + (index + 1)
+    })));
+    assert.equal(concurrent.filter(item => item.status === 200).length, 1, '只允许一笔入库成功');
+    assert.equal(concurrent.filter(item => item.status === 409).length, 1, '另一笔必须因超库容被拒');
+    const [capUsed] = await admin.execute('SELECT COALESCE(SUM(stock_quantity),0) AS total FROM t_grain_inventory WHERE depot_id=?', [capId]);
+    assert.ok(Number(capUsed[0].total) <= 20000, '库存总量不得突破总容量');
   } finally {
     if (server) { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
     if (repository) await repository.close();

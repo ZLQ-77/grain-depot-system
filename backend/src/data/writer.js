@@ -14,6 +14,9 @@ export async function withTransaction(repository, handler) {
   const connection = await repository.pool.getConnection();
   try {
     await connection.query("SET time_zone = '+08:00'");
+    // 必须READ COMMITTED：默认REPEATABLE READ下，汇总查询读的是事务开始时的旧快照，
+    // 即使已锁住粮库行也会漏掉并发事务刚提交的库存，导致两笔入库同时通过总容量校验。
+    await connection.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
     await connection.beginTransaction();
     const result = await handler(connection);
     await connection.commit();
