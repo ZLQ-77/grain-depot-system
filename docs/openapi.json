@@ -1130,7 +1130,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -1241,7 +1241,7 @@
         },
         "x-owner": "2号",
         "x-permission": "master:write",
-        "x-implementation": "scaffold",
+        "x-implementation": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -1408,7 +1408,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -1519,7 +1519,7 @@
         },
         "x-owner": "2号",
         "x-permission": "master:write",
-        "x-implementation": "scaffold",
+        "x-implementation": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -1551,7 +1551,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -1662,7 +1662,7 @@
         },
         "x-owner": "2号",
         "x-permission": "master:write",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     },
     "/api/materials": {
@@ -1859,7 +1859,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -1970,7 +1970,7 @@
         },
         "x-owner": "2号",
         "x-permission": "master:write",
-        "x-implementation": "scaffold",
+        "x-implementation": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -2137,7 +2137,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -2248,7 +2248,7 @@
         },
         "x-owner": "2号",
         "x-permission": "master:write",
-        "x-implementation": "scaffold",
+        "x-implementation": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -2280,7 +2280,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -2391,7 +2391,7 @@
         },
         "x-owner": "2号",
         "x-permission": "master:write",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     },
     "/api/inventories": {
@@ -2595,7 +2595,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -2706,7 +2706,7 @@
         },
         "x-owner": "2号",
         "x-permission": "inventory:initialize",
-        "x-implementation": "scaffold",
+        "x-implementation": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -6590,7 +6590,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -6718,7 +6718,7 @@
         },
         "x-owner": "2号",
         "x-permission": "stock-flow:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       },
       "post": {
         "summary": "出入库登记",
@@ -6731,7 +6731,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -6854,7 +6854,7 @@
         },
         "x-owner": "2号",
         "x-permission": "stock-flow:create",
-        "x-implementation": "scaffold",
+        "x-implementation": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -6888,7 +6888,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -6999,7 +6999,7 @@
         },
         "x-owner": "2号",
         "x-permission": "stock-flow:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     },
     "/api/inventory-thresholds": {
@@ -7053,7 +7053,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -7181,7 +7181,7 @@
         },
         "x-owner": "2号",
         "x-permission": "threshold:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     },
     "/api/inventory-thresholds/{inventory_id}": {
@@ -7205,7 +7205,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -7316,7 +7316,7 @@
         },
         "x-owner": "2号",
         "x-permission": "threshold:write",
-        "x-implementation": "scaffold",
+        "x-implementation": "implemented",
         "requestBody": {
           "required": true,
           "content": {

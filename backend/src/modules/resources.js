@@ -2,7 +2,7 @@ import { parseTime } from './gis/service.js';
 import { Router } from 'express';
 import { asyncRoute, HttpError, ok, notImplemented } from '../shared/http.js';
 // 只读列表用于联调；写接口保留给2/3号，返回501而不是伪造成功。
-export function resourceRoutes(repository, { owner, key, idKey, allowRoles, roles, appendOnly = false }) {
+export function resourceRoutes(repository, { owner, key, idKey, allowRoles, roles, appendOnly = false, skipWrites = false }) {
   const router = Router();
   router.get('/', asyncRoute(async (req,res) => {
     const page = Number(req.query.page || 1);
@@ -28,10 +28,12 @@ export function resourceRoutes(repository, { owner, key, idKey, allowRoles, role
     if (!row) throw new HttpError(404,'记录不存在');
     ok(res,row);
   }));
-  router.post('/', allowRoles(...roles), notImplemented(owner));
-  if (!appendOnly) {
-    router.put('/:id', allowRoles(...roles), notImplemented(owner));
-    router.delete('/:id', allowRoles(...roles), notImplemented(owner));
+  if (!skipWrites) {
+    router.post('/', allowRoles(...roles), notImplemented(owner));
+    if (!appendOnly) {
+      router.put('/:id', allowRoles(...roles), notImplemented(owner));
+      router.delete('/:id', allowRoles(...roles), notImplemented(owner));
+    }
   }
   return router;
 }

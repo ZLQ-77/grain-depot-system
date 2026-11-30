@@ -1585,7 +1585,7 @@ export const apiDefinitions = [
     "permission": "master:write",
     "owner": "2号",
     "summary": "新增depots",
-    "state": "scaffold",
+    "state": "implemented",
     "body": "DepotWrite",
     "response": "Depot"
   },
@@ -1595,7 +1595,7 @@ export const apiDefinitions = [
     "permission": "master:write",
     "owner": "2号",
     "summary": "修改depots",
-    "state": "scaffold",
+    "state": "implemented",
     "body": "DepotWrite",
     "response": "Depot"
   },
@@ -1605,7 +1605,7 @@ export const apiDefinitions = [
     "permission": "master:write",
     "owner": "2号",
     "summary": "删除depots",
-    "state": "scaffold",
+    "state": "implemented",
     "response": "Depot"
   },
   {
@@ -1655,7 +1655,7 @@ export const apiDefinitions = [
     "permission": "master:write",
     "owner": "2号",
     "summary": "新增materials",
-    "state": "scaffold",
+    "state": "implemented",
     "body": "MaterialWrite",
     "response": "Material"
   },
@@ -1665,7 +1665,7 @@ export const apiDefinitions = [
     "permission": "master:write",
     "owner": "2号",
     "summary": "修改materials",
-    "state": "scaffold",
+    "state": "implemented",
     "body": "MaterialWrite",
     "response": "Material"
   },
@@ -1675,7 +1675,7 @@ export const apiDefinitions = [
     "permission": "master:write",
     "owner": "2号",
     "summary": "删除materials",
-    "state": "scaffold",
+    "state": "implemented",
     "response": "Material"
   },
   {
@@ -1727,7 +1727,7 @@ export const apiDefinitions = [
     "permission": "inventory:initialize",
     "owner": "2号",
     "summary": "新增inventories",
-    "state": "scaffold",
+    "state": "implemented",
     "body": "InventoryCreate",
     "response": "Inventory"
   },
@@ -2141,7 +2141,7 @@ export const apiDefinitions = [
     "permission": "stock-flow:read",
     "owner": "2号",
     "summary": "出入库流水",
-    "state": "scaffold",
+    "state": "implemented",
     "extension": true,
     "query": {
       "page": {
@@ -2185,7 +2185,7 @@ export const apiDefinitions = [
     "permission": "stock-flow:read",
     "owner": "2号",
     "summary": "流水详情",
-    "state": "scaffold",
+    "state": "implemented",
     "extension": true,
     "response": "StockFlow"
   },
@@ -2195,7 +2195,7 @@ export const apiDefinitions = [
     "permission": "stock-flow:create",
     "owner": "2号",
     "summary": "出入库登记",
-    "state": "scaffold",
+    "state": "implemented",
     "extension": true,
     "body": "StockFlowCreate",
     "response": "StockFlow"
@@ -2206,7 +2206,7 @@ export const apiDefinitions = [
     "permission": "threshold:read",
     "owner": "2号",
     "summary": "库存阈值查询",
-    "state": "scaffold",
+    "state": "implemented",
     "extension": true,
     "query": {
       "page": {
@@ -2237,7 +2237,7 @@ export const apiDefinitions = [
     "permission": "threshold:write",
     "owner": "2号",
     "summary": "设置最低库存阈值",
-    "state": "scaffold",
+    "state": "implemented",
     "extension": true,
     "body": "InventoryThresholdWrite",
     "response": "InventoryThreshold"
