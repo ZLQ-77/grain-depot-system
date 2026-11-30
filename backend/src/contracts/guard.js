@@ -59,7 +59,7 @@ export function validateContract(endpoint,req,pathValues={}) {
       for(const name of schema.required || [])
         if(body[name]===undefined || (typeof body[name]==='string' && !body[name].trim())) fields[name]='必填';
       for(const [name,value] of Object.entries(body)){
-        if(!schema.properties[name]) fields[name]='不允许的字段';
+        if(!Object.hasOwn(schema.properties,name)) fields[name]='不允许的字段';
         else if(!valid(value,schema.properties[name])) fields[name]='格式或范围不正确';
       }
       if(endpoint.body==='EnvironmentThresholdWrite'){
@@ -77,7 +77,7 @@ export function validateContract(endpoint,req,pathValues={}) {
     fields.end_time='end_time必须晚于start_time，区间为[start_time,end_time)';
   if(Object.keys(fields).length) throw new HttpError(400,'请求参数不符合接口约定',{fields});
 }
-export function contractGuard(auth) {
+export function contractGuard(auth, {dataMode} = {}) {
   return (req,res,next)=>{
     const route=compiled.find(item=>item.endpoint.method===req.method.toLowerCase() && item.pattern.test(req.path));
     if(!route) return next(new HttpError(404,'接口不存在或不支持此方法'));
@@ -86,6 +86,8 @@ export function contractGuard(auth) {
       try {
         const matches=req.path.match(route.pattern);
         validateContract(route.endpoint,req,Object.fromEntries(route.names.map((name,i)=>[name,matches[i+1]])));
+        if(dataMode==='demo' && ['post','put','delete','patch'].includes(route.endpoint.method))
+          throw new HttpError(503,'演示模式只读，请切换MySQL模式完成写入联调',{reason:'DEMO_READ_ONLY',data_mode:'demo'});
         req.apiContract=route.endpoint;
         next();
       } catch(error){next(error);}

@@ -108,7 +108,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -220,7 +230,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -346,7 +366,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -464,7 +494,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -580,7 +620,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -698,7 +748,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -838,7 +898,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -1025,7 +1095,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -1050,7 +1130,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -1139,7 +1219,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -1274,7 +1364,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -1308,7 +1408,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -1397,7 +1497,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -1441,7 +1551,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -1530,7 +1640,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -1704,7 +1824,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -1729,7 +1859,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -1818,7 +1948,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -1953,7 +2093,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -1987,7 +2137,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -2076,7 +2226,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -2120,7 +2280,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -2209,7 +2369,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -2390,7 +2560,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -2415,7 +2595,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -2504,7 +2684,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -2639,7 +2829,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -2818,7 +3018,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -2843,7 +3053,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -2932,7 +3142,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -3067,7 +3287,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -3101,7 +3331,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -3190,7 +3420,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -3234,7 +3474,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -3323,7 +3563,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -3517,7 +3767,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -3542,7 +3802,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -3631,7 +3891,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -3766,7 +4036,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -3800,7 +4080,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -3889,7 +4169,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -3933,7 +4223,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -4022,7 +4312,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -4220,7 +4520,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -4245,7 +4555,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -4336,7 +4646,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -4471,7 +4791,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -4661,7 +4991,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -4686,7 +5026,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -4777,7 +5117,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -4912,7 +5262,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -5101,7 +5461,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -5126,7 +5496,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -5217,7 +5587,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -5352,7 +5732,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -5379,7 +5769,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -5470,7 +5860,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -5564,7 +5964,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -5670,7 +6070,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -5695,7 +6105,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -5786,7 +6196,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -5832,7 +6252,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -5921,7 +6341,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -5955,7 +6385,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -6046,7 +6476,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -6150,7 +6590,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -6256,7 +6696,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -6281,7 +6731,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -6305,6 +6755,18 @@
                       "$ref": "#/components/schemas/StockFlow"
                     }
                   }
+                }
+              }
+            },
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "首次登记false，幂等重放true；两者均为200",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "false",
+                    "true"
+                  ]
                 }
               }
             }
@@ -6370,7 +6832,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -6416,7 +6888,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -6505,7 +6977,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -6571,7 +7053,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -6677,7 +7159,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -6713,7 +7205,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -6802,7 +7294,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -6870,7 +7372,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -6976,7 +7478,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -7012,7 +7524,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -7101,7 +7613,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -7169,7 +7691,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -7275,7 +7797,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -7382,7 +7914,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -7488,7 +8020,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -7524,7 +8066,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -7613,7 +8155,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -7679,7 +8231,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -7768,7 +8320,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -7812,7 +8374,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "text/csv": {
                 "schema": {
@@ -7882,7 +8444,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -7976,7 +8548,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -8065,7 +8637,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -8137,7 +8719,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "text/csv": {
                 "schema": {
@@ -8207,7 +8789,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -8314,7 +8906,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "application/json": {
                 "schema": {
@@ -8403,7 +8995,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -8488,7 +9090,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应（业务待实现）",
+            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
             "content": {
               "text/csv": {
                 "schema": {
@@ -8558,7 +9160,17 @@
             }
           },
           "501": {
-            "description": "预留接口，权限与参数正确时返回待实现",
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
             "content": {
               "application/json": {
                 "schema": {
@@ -9625,7 +10237,8 @@
             "$ref": "#/components/schemas/Quantity"
           },
           "storage_capacity": {
-            "$ref": "#/components/schemas/Quantity"
+            "$ref": "#/components/schemas/Quantity",
+            "description": "已占用库容（吨），本阶段等于stock_quantity，由出入库同步赋值，禁止前端编辑；容量上限为粮库total_capacity。"
           },
           "update_time": {
             "$ref": "#/components/schemas/Timestamp"

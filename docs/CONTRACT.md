@@ -121,3 +121,20 @@ GET /monitoring/latest返回MonitoringLatest分页列表：depot_id、latest_iot
 
 统一权限是backend/src/shared/permissions.js中的allowPermissions；主应用contractGuard会对所有已登记接口先鉴权，再验字段。未知接口默认404，防止新接口漏权限。新增接口先登记definitions.js。
 新模块路由放在各自master/collection/logistics下；2/3/6号接入正式handler时，在app.js里挂在extensionRoutes之前，或从extensionRoutes分离到各自模块。scaffold状态改成implemented后运行contracts:build。禁止把notImplemented改成返回空数组冒充业务完成。
+
+
+## 五项接口细节定案
+
+| 事项 | 最终约定 |
+| --- | --- |
+| 成功状态码 | 所有JSON成功请求统一HTTP 200，包括新增POST、更新和删除；不使用201或204。出入库首次与幂等重放均200，Idempotency-Replayed响应头分别为false/true。相同request_id不同内容或不同经办人409。 |
+| storage_capacity | 已占用库容（吨），本阶段等于stock_quantity，由出入库赋为新库存数，不允许前端编辑。它不是分配上限。容量上限是粮库total_capacity；入库校验sum(stock_quantity)+入库量<=total_capacity。等于上限允许，减少总库容也不能小于已有库存。 |
+| demo写入 | 除登录/退出之外，已登记业务写接口在鉴权、权限、参数检查通过后统一503，data.reason=DEMO_READ_ONLY；401/403/400优先。MySQL模式中未实现handler才是501。前端应提示切换MySQL，不能显示保存成功或库存不足。 |
+| 测试归属 | 1号维护backend/test/api.test.js等框架共享测试，已经将demo POST /depots改成503，不再依赖永久501占位。2号提交CRUD/事务/幂等业务测试；3号提交采集告警测试；6号提交报表测试。共享测试变更由1号协调合并。 |
+| 共用告警service | 固定backend/src/modules/alarms/service.js，由3号实现和维护，2号只调用。已提供buildActiveKey和syncAlarm(connection,event)固定入口，生命周期仍待实现，不能当作已完成。 |
+
+- active_key格式：stock:<inventory_id>、temperature:<depot_id>、humidity:<depot_id>，仅通过buildActiveKey生成。
+- syncAlarm的event包含kind、depot_id、可选inventory_id/source_iot_id、value、lower_limit、upper_limit、sample_time。数值及非空上下限用十进制字符串；sample_time用北京时间YYYY-MM-DD HH:mm:ss。
+- stock只用最低值作为lower_limit，upper_limit为null；温湿度用各自上下限。未配置阈值不触发新事件。
+- syncAlarm返回{action:created|updated|recovered|unchanged,alarm_id:string|null}。必须使用调用方已有事务连接，不自行connect/commit/rollback。2号在库存流水事务内调用，3号在采集/阈值事务内调用；3号先交付service，再合并2号调用。
+- 幂等内容比较规范化的inventory_id、flow_type、两位quantity、同一时刻operation_time、remark（缺省等于空串）和登录经办人，忽略JSON字段顺序。重放返回原流水，不重复扣库。

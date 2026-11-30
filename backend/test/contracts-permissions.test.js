@@ -27,11 +27,11 @@ test('最终权限矩阵：管理员维护、仓管员作业、调度员只读�
  const depot={depot_code:'TEST-01',depot_name:'测试库',area_code:'420100',longitude:114,latitude:30,total_capacity:'1000'};
  const flow={inventory_id:'1',flow_type:'out',quantity:'1.25',operation_time:'2026-01-01T10:00:00+08:00',request_id:'request-test-001'};
  const threshold={temperature_min:5,temperature_max:30,humidity_min:30,humidity_max:70};
- for(const [who,expected] of [['admin',501],['keeper',403],['dispatcher',403]])
+ for(const [who,expected] of [['admin',503],['keeper',403],['dispatcher',403]])
    assert.equal((await call(who,'POST','/depots',depot)).status,expected);
- for(const [who,expected] of [['admin',403],['keeper',501],['dispatcher',403]])
+ for(const [who,expected] of [['admin',403],['keeper',503],['dispatcher',403]])
    assert.equal((await call(who,'POST','/stock-flows',flow)).status,expected);
- for(const [who,expected] of [['admin',501],['keeper',403],['dispatcher',403]]) {
+ for(const [who,expected] of [['admin',503],['keeper',403],['dispatcher',403]]) {
    assert.equal((await call(who,'PUT','/inventory-thresholds/1',{min_quantity:'100'})).status,expected);
    assert.equal((await call(who,'PUT','/monitoring/thresholds/1',threshold)).status,expected);
  }
@@ -41,6 +41,7 @@ test('最终权限矩阵：管理员维护、仓管员作业、调度员只读�
    assert.equal((await call(who,'GET','/meta/permissions')).data.data.role,sessions[who].user.role);
  }
  assert.equal((await call('keeper','POST','/stock-flows',{...flow,operator_user_id:'1'})).status,400);
+ assert.equal((await call('keeper','POST','/stock-flows',flow)).data.data.reason,'DEMO_READ_ONLY');
  assert.equal((await call('keeper','POST','/stock-flows',{...flow,quantity:'0'})).status,400);
  assert.equal((await call('keeper','POST','/stock-flows',{...flow,quantity:-1})).status,400);
  assert.equal((await call('keeper','POST','/stock-flows',{...flow,quantity:'1.001'})).status,400);

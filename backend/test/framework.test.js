@@ -61,6 +61,6 @@ test('HTTP登录、权限、分页、错误与退出',async t=>{
   assert.equal((await request('/api/gis/overview',{headers})).status,401);
   const keeper=await request('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'admin',password:'GrainDemo123!'})});
   const keeperHeaders={Authorization:'Bearer '+keeper.body.data.token,'Content-Type':'application/json'};
-  assert.equal((await request('/api/depots',{method:'POST',headers:keeperHeaders,body:JSON.stringify({"depot_code":"TEST-01","depot_name":"测试库","area_code":"420100","longitude":114,"latitude":30,"total_capacity":"1000"})})).status,501);
+  assert.equal((await request('/api/depots',{method:'POST',headers:keeperHeaders,body:JSON.stringify({"depot_code":"TEST-01","depot_name":"测试库","area_code":"420100","longitude":114,"latitude":30,"total_capacity":"1000"})})).status,503);
   assert.equal((await fetch(base+'/')).status,200);
 });

@@ -1043,7 +1043,8 @@ export const schemas = {
         "$ref": "#/components/schemas/Quantity"
       },
       "storage_capacity": {
-        "$ref": "#/components/schemas/Quantity"
+        "$ref": "#/components/schemas/Quantity",
+        "description": "已占用库容（吨），本阶段等于stock_quantity，由出入库同步赋值，禁止前端编辑；容量上限为粮库total_capacity。"
       },
       "update_time": {
         "$ref": "#/components/schemas/Timestamp"

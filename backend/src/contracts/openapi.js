@@ -11,13 +11,15 @@ export function createOpenApi() {
     let data=endpoint.response ? {$ref:'#/components/schemas/'+endpoint.response} : {type:'object',additionalProperties:true,nullable:true};
     if(endpoint.list) data={type:'object',properties:{items:{type:'array',items:data},total:{type:'integer'},page:{type:'integer'},page_size:{type:'integer'}}};
     const responses={
-      '200':{description:endpoint.state==='scaffold'?'目标成功响应（业务待实现）':'成功',content:endpoint.csv ? {'text/csv':{schema:{type:'string'}}} : {'application/json':{schema:envelope(data)}}}
+      '200':{description:endpoint.state==='scaffold'?'目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）':'成功',content:endpoint.csv ? {'text/csv':{schema:{type:'string'}}} : {'application/json':{schema:envelope(data)}}}
     };
     for(const [status,description] of Object.entries({
       400:'字段、格式或边界错误',401:'未登录或会话失效',403:'角色无权限',404:'对象不存在',
       409:'库存不足、重复编码、请求ID冲突或关联删除冲突',422:'导出超过10000条上限',
-      501:'预留接口，权限与参数正确时返回待实现'}))
+      501:'MySQL模式下业务尚未实现',503:'demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用'}))
       responses[status]={description,content:{'application/json':{schema:{$ref:'#/components/schemas/Error'}}}};
+    if(endpoint.method==='post' && endpoint.path==='/stock-flows')
+      responses['200'].headers={'Idempotency-Replayed':{description:'首次登记false，幂等重放true；两者均为200',schema:{type:'string',enum:['false','true']}}};
     paths[path] ||= {};
     paths[path][endpoint.method]={
       summary:endpoint.summary,operationId:endpoint.method+endpoint.path.replace(/[^a-zA-Z0-9]/g,'_'),

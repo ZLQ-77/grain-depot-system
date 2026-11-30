@@ -26,6 +26,7 @@ export function createApp(repository = createRepository()) {
       res.set('Access-Control-Allow-Origin',origin);
       res.vary('Origin');
       res.set('Access-Control-Allow-Headers','Content-Type, Authorization');
+      res.set('Access-Control-Expose-Headers','X-Request-Id, Idempotency-Replayed, Content-Disposition');
       res.set('Access-Control-Allow-Methods','GET, POST, PUT, DELETE, OPTIONS');
     }
     if (req.method === 'OPTIONS') return res.sendStatus(204);
@@ -39,7 +40,7 @@ export function createApp(repository = createRepository()) {
   const auth = createAuth(repository);
   app.use('/api/auth',auth.router);
   app.use('/api',auth.requireAuth);
-  app.use('/api',contractGuard(auth));
+  app.use('/api',contractGuard(auth,{dataMode:repository.mode}));
   app.get('/api/meta/permissions',(req,res)=>ok(res,{role:req.user.role,permissions:req.user.permissions}));
   app.get('/api/openapi.json',(_req,res)=>res.json(createOpenApi()));
   app.use('/api/gis',gisRoutes(repository));
