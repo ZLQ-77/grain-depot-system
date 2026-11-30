@@ -9,7 +9,6 @@
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  
   <aside>
     <div class="brand">GS<span>Grain Shield</span></div>
     <p class="subtitle">粮库数据中心</p>
@@ -27,18 +26,16 @@
     </header>
     <p class="notice" id="notice" role="status">正在检查服务状态…</p>
 
-    
     <section id="login-panel" class="panel">
       <h2>登录系统</h2>
-      <p>demo 模式账号：admin / keeper / dispatcher，密码 GrainDemo123!。MySQL 模式使用初始化时配置的密码。</p>
+      <p>账号：admin / keeper / dispatcher。<strong>只读演示模式</strong>（未连接数据库）密码为 GrainDemo123!；<strong>MySQL 模式</strong>请使用初始化时在 .env 里设置的 SEED_PASSWORD，<strong>不是</strong> GrainDemo123!。</p>
       <form id="login">
         <label>用户名<input name="username" value="dispatcher" autocomplete="username" required maxlength="50"></label>
         <label>密码<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
-        <button type="submit">登录</button>
+        <button type="submit">登录并查看</button>
       </form>
     </section>
 
-    
     <div id="workspace" hidden>
       <div id="page"></div>
     </div>

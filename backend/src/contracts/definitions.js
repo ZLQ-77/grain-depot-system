@@ -2377,7 +2377,7 @@ export const apiDefinitions = [
     "permission": "report:read",
     "owner": "6号",
     "summary": "统计报表",
-    "state": "scaffold",
+    "state": "implemented",
     "extension": true,
     "query": {
       "page": {
@@ -2407,7 +2407,7 @@ export const apiDefinitions = [
     "permission": "report:export",
     "owner": "6号",
     "summary": "导出UTF-8 BOM CSV",
-    "state": "scaffold",
+    "state": "implemented",
     "extension": true,
     "query": {
       "depot_id": {
@@ -2425,7 +2425,7 @@ export const apiDefinitions = [
     "permission": "report:read",
     "owner": "6号",
     "summary": "统计报表",
-    "state": "scaffold",
+    "state": "implemented",
     "extension": true,
     "query": {
       "page": {
@@ -2468,7 +2468,7 @@ export const apiDefinitions = [
     "permission": "report:export",
     "owner": "6号",
     "summary": "导出UTF-8 BOM CSV",
-    "state": "scaffold",
+    "state": "implemented",
     "extension": true,
     "query": {
       "depot_id": {
@@ -2499,7 +2499,7 @@ export const apiDefinitions = [
     "permission": "report:read",
     "owner": "6号",
     "summary": "统计报表",
-    "state": "scaffold",
+    "state": "implemented",
     "extension": true,
     "query": {
       "page": {
@@ -2550,7 +2550,7 @@ export const apiDefinitions = [
     "permission": "report:export",
     "owner": "6号",
     "summary": "导出UTF-8 BOM CSV",
-    "state": "scaffold",
+    "state": "implemented",
     "extension": true,
     "query": {
       "depot_id": {
