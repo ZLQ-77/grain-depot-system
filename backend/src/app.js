@@ -48,7 +48,7 @@ export function createApp(repository = createRepository()) {
   app.use('/api',masterRoutes(repository,auth));
   app.use('/api/collections',collectionRoutes(repository,auth));
   app.use('/api',logisticsRoutes(repository,auth));
-  app.use('/api/users',userRoutes(auth));
+  app.use('/api/users',userRoutes(repository,auth));
   app.use('/api/reports', reportsRoutes(repository));   // 必须放在 extensionRoutes 之前，否则会被501占位抢先匹配
   app.use('/api',extensionRoutes());
   app.use('/api',(_req,_res,next) => next(new HttpError(404,'接口不存在')));

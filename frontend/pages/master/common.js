@@ -25,6 +25,23 @@ export function field(label, name, opts = {}) {
   for (const [value, text] of opts.options || []) {
     control.append(h('option', { value, text }));
   }
+  if (attrs.type === 'datetime-local') {
+    const sync = () => { control.dataset.empty = String(!control.value); if(control.value) delete control.dataset.editing; };
+    sync();
+    control.addEventListener('input', sync);
+    control.addEventListener('change', sync);
+    control.addEventListener('blur', () => {delete control.dataset.editing;sync();});
+    control.addEventListener('click', () => {try {control.showPicker?.();} catch (_) {}});
+    control.addEventListener('keydown', event => {
+      if(event.key === 'Enter' && control.showPicker) {event.preventDefault();try {control.showPicker();} catch (_) {}}
+      else if (/^[0-9]$/.test(event.key)) control.dataset.editing='true';
+    });
+    queueMicrotask(() => {
+      sync();
+      control.form?.addEventListener('reset', () => queueMicrotask(sync));
+    });
+    return h('label', {text:label}, h('span',{class:'date-control'},control,h('span',{class:'date-placeholder','aria-hidden':'true'},'请选择'+label.replace(/\s*\*$/, ''))));
+  }
   return h('label', { text: label }, control);
 }
 

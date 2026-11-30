@@ -32,7 +32,7 @@ test('HTTP登录、地图、分页、角色、注销和静态入口',async()=>{
     const keeper=await login('admin');
     assert.equal((await request('/api/depots',{method:'POST',headers:{Authorization:'Bearer '+keeper,'Content-Type':'application/json'},body:JSON.stringify({"depot_code":"TEST-01","depot_name":"测试库","area_code":"420100","longitude":114,"latitude":30,"total_capacity":"1000"})})).status,503);
     const admin=await login('admin');
-    assert.equal((await request('/api/users',{headers:{Authorization:'Bearer '+admin}})).status,501);
+    assert.equal((await request('/api/users',{headers:{Authorization:'Bearer '+admin}})).status,200);
     assert.equal((await request('/api/auth/logout',{method:'POST',headers})).status,200);
     assert.equal((await request('/api/auth/me',{headers})).status,401);
     assert.equal((await request('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:'{'})).status,400);

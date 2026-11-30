@@ -71,7 +71,7 @@ test('会话沿用当前数据库角色；角色变更、停用即时生效',asy
  const base='http://127.0.0.1:'+server.address().port;
  const login=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'admin',password:'GrainDemo123!'})});
  const headers={Authorization:'Bearer '+(await login.json()).data.token,'Content-Type':'application/json'};
- assert.equal((await fetch(base+'/api/users',{headers})).status,501);
+ assert.equal((await fetch(base+'/api/users',{headers})).status,200);
  role='调度员';assert.equal((await fetch(base+'/api/users',{headers})).status,403);
  status='停用';assert.equal((await fetch(base+'/api/auth/me',{headers})).status,401);
 });

@@ -1,10 +1,11 @@
 // 用户管理（页面）：仅系统管理员可见（菜单由 permissions 控制，后端还会再校验一次）。
-// 1号定稿：/api/users 目前仍是 501 占位，由 1号负责实现后端；页面先写好，接口没通时按 501 提示。
+// /api/users 已接入MySQL；演示模式仅可查询，写入返回503。
 // 停用用 PUT status='停用'，系统没有物理删除接口。
 import { api } from '../../shared/api.js';
 import { h, field, table, pager, params, readForm, fail } from './common.js';
 
 export async function render(root, ctx) {
+  root.classList.add('users-page');
   root.replaceChildren();
   const state = { page: 1 };
 
@@ -32,12 +33,13 @@ export async function render(root, ctx) {
     if (v.user_id && !v.password) delete body.password;
     if (!v.user_id && !v.password) { ctx.notice('新增用户必须填密码', 'error'); return; }
     if (v.user_id) delete body.username;
+    const submit=e.submitter; if(submit) submit.disabled=true;
     try {
       if (v.user_id) await api('/users/' + v.user_id, { method: 'PUT', body: JSON.stringify(body) });
       else await api('/users', { method: 'POST', body: JSON.stringify(body) });
       form.reset(); idField.value = ''; form.elements.username.disabled = false;
       ctx.notice('保存成功'); await load();
-    } catch (error) { fail(ctx, error); }
+    } catch (error) { fail(ctx, error); } finally { if(submit) submit.disabled=false; }
   } }, [
     h('legend', { text: '新增 / 编辑用户（停用请改状态，不提供删除）' }), idField,
     field('用户名 *', 'username', { attrs: { required: true, pattern: '[A-Za-z0-9_-]{3,50}' } }),
@@ -46,7 +48,8 @@ export async function render(root, ctx) {
     field('角色 *', 'role', { tag: 'select', options: [['系统管理员', '系统管理员'], ['粮库管理员', '粮库管理员'], ['调度员', '调度员']], attrs: { required: true } }),
     field('电话', 'phone', { attrs: { maxlength: 30 } }),
     field('状态', 'status', { tag: 'select', options: [['正常', '正常'], ['停用', '停用']] }),
-    h('button', { type: 'submit', text: '保存' })
+    h('button', { type: 'submit', text: '保存', disabled:ctx.mode==='demo' }),
+    h('button', { type:'button', text:'取消编辑 / 新增', onclick:()=>{form.reset();idField.value='';form.elements.username.disabled=false;} })
   ]);
 
   async function load() {
@@ -64,7 +67,7 @@ export async function render(root, ctx) {
             form.elements.username.disabled = true;
             form.scrollIntoView({ behavior: 'smooth' });
           } }),
-          h('button', { type: 'button', text: r.status === '正常' ? '停用' : '启用', onclick: async () => {
+          h('button', { type: 'button', text: r.status === '正常' ? '停用' : '启用', disabled:ctx.mode==='demo' || String(r.user_id)===String(ctx.user.user_id), onclick: async () => {
             const next = r.status === '正常' ? '停用' : '正常';
             if (!confirm(`确定把「${r.username}」改为${next}？`)) return;
             try { await api('/users/' + r.user_id, { method: 'PUT', body: JSON.stringify({ status: next }) }); ctx.notice('状态已更新'); await load(); }

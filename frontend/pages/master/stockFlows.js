@@ -7,6 +7,7 @@ import { api } from '../../shared/api.js';
 import { h, field, table, pager, params, readForm, fail, options, toISO8601, nowLocal, newRequestId, fmtTime } from './common.js';
 
 export async function render(root, ctx) {
+  root.classList.add('stock-flow-page');
   root.replaceChildren();
   const state = { page: 1 };
   let submitting = false;

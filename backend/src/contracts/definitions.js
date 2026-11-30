@@ -565,6 +565,9 @@ export const schemas = {
     "type": "object",
     "additionalProperties": false,
     "properties": {
+        "phone": {"type":"string"},
+        "status": {"type":"string","enum":["正常","停用"]},
+        "create_time": {"type":"string","format":"date-time","nullable":true},
       "user_id": {
         "$ref": "#/components/schemas/Id"
       },
@@ -2078,7 +2081,7 @@ export const apiDefinitions = [
     "permission": "user:read",
     "owner": "1号/用户管理接手人",
     "summary": "用户列表",
-    "state": "scaffold",
+    "state": "implemented",
     "query": {
       "page": {
         "type": "integer",
@@ -2121,7 +2124,7 @@ export const apiDefinitions = [
     "permission": "user:read",
     "owner": "1号/用户管理接手人",
     "summary": "用户详情",
-    "state": "scaffold",
+    "state": "implemented",
     "response": "User"
   },
   {
@@ -2130,7 +2133,7 @@ export const apiDefinitions = [
     "permission": "user:write",
     "owner": "1号/用户管理接手人",
     "summary": "新增用户",
-    "state": "scaffold",
+    "state": "implemented",
     "body": "UserCreate"
   },
   {
@@ -2139,7 +2142,7 @@ export const apiDefinitions = [
     "permission": "user:write",
     "owner": "1号/用户管理接手人",
     "summary": "修改用户或停用",
-    "state": "scaffold",
+    "state": "implemented",
     "body": "UserUpdate"
   },
   {
