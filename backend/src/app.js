@@ -1,0 +1,49 @@
+import express from 'express';
+import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { config } from './config.js';
+import { createRepository } from './data/repository.js';
+import { createAuth } from './modules/auth/routes.js';
+import { gisRoutes } from './modules/gis/routes.js';
+import { masterRoutes } from './modules/master/routes.js';
+import { collectionRoutes } from './modules/collection/routes.js';
+import { logisticsRoutes } from './modules/logistics/routes.js';
+import { userRoutes } from './modules/users/routes.js';
+import { asyncRoute, HttpError, ok, errorHandler } from './shared/http.js';
+export function createApp(repository = createRepository()) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use((req,res,next) => {
+    req.requestId = randomUUID();
+    res.set('X-Request-Id',req.requestId);
+    res.set('X-Content-Type-Options','nosniff');
+    res.set('Cache-Control','no-store');
+    const origin = req.get('Origin');
+    if (origin && config.origins.includes(origin)) {
+      res.set('Access-Control-Allow-Origin',origin);
+      res.vary('Origin');
+      res.set('Access-Control-Allow-Headers','Content-Type, Authorization');
+      res.set('Access-Control-Allow-Methods','GET, POST, PUT, DELETE, OPTIONS');
+    }
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
+    next();
+  });
+  app.use(express.json({limit:'256kb'}));
+  app.get('/api/health', asyncRoute(async (_req,res) => {
+    try { await repository.ping(); } catch { throw new HttpError(503,'数据库未连接，请检查 .env 并运行 npm run db:check'); }
+    ok(res,{ status:'ok', data_mode:repository.mode, database:repository.mode === 'mysql' ? 'connected' : 'not_used', time:new Date().toISOString() });
+  }));
+  const auth = createAuth(repository);
+  app.use('/api/auth',auth.router);
+  app.use('/api',auth.requireAuth);
+  app.use('/api/gis',gisRoutes(repository));
+  app.use('/api',masterRoutes(repository,auth));
+  app.use('/api/collections',collectionRoutes(repository,auth));
+  app.use('/api',logisticsRoutes(repository,auth));
+  app.use('/api/users',userRoutes(auth));
+  app.use('/api',(_req,_res,next) => next(new HttpError(404,'接口不存在')));
+  app.use(express.static(fileURLToPath(new URL('../../frontend/',import.meta.url))));
+  app.use((_req,_res,next) => next(new HttpError(404,'页面不存在')));
+  app.use(errorHandler);
+  return app;
+}

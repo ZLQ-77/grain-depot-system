@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createApp } from '../src/app.js';
+import { createRepository } from '../src/data/repository.js';
+import { demoSnapshot } from '../src/data/demo.js';
+import { buildOverview } from '../src/modules/gis/service.js';
+import { hashPassword, verifyPassword } from '../src/shared/password.js';
+test('库存汇总、状态筛选、地区筛选和过期定位',()=>{
+  const result=buildOverview(structuredClone(demoSnapshot));
+  assert.equal(result.summary.depot_count,3);
+  assert.equal(result.summary.stock_quantity,27000);
+  assert.equal(result.summary.available_quantity,25600);
+  assert.equal(result.vehicles.find(v=>v.vehicle_id==='2').is_stale,true);
+  assert.equal(buildOverview(demoSnapshot,{area_code:'4201'}).summary.depot_count,1);
+  assert.equal(buildOverview(demoSnapshot,{status:'全部'}).summary.depot_count,4);
+  assert.throws(()=>buildOverview(demoSnapshot,{status:'不存在'}),{status:400});
+});
+test('最新记录按采集时间选择；缺坐标和空库存仍可返回',()=>{
+  const snapshot=structuredClone(demoSnapshot);
+  snapshot.depots[0].longitude=null;
+  snapshot.locations.push({...snapshot.locations[0],location_id:'999',update_time:'2000-01-01 00:00:00'});
+  snapshot.iot.push({...snapshot.iot[0],iot_id:'999',collect_time:'2000-01-01 00:00:00'});
+  const result=buildOverview(snapshot,{status:'全部'});
+  assert.equal(result.vehicles[0].latest_location.location_id,'1');
+  assert.equal(result.depots[0].latest_iot.iot_id,'1');
+  assert.equal(result.warnings.length,1);
+  assert.equal(result.depots.find(d=>d.depot_id==='4').inventory_message,'暂无库存数据');
+  assert.equal(result.routes[0].coordinates.length,0);
+});
+test('密码哈希可验证，且不泄露明文',()=>{
+  const hash=hashPassword('Example123!');
+  assert.equal(verifyPassword('Example123!',hash),true);
+  assert.equal(verifyPassword('wrong',hash),false);
+  assert.equal(hash.includes('Example123!'),false);
+  assert.ok(hash.length<=100);
+});
+test('HTTP登录、权限、分页、错误与退出',async t=>{
+  const repository=createRepository('demo');
+  const server=createApp(repository).listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await repository.close();});
+  const base='http://127.0.0.1:'+server.address().port;
+  const request=async(path,options={})=>{
+    const response=await fetch(base+path,options);
+    return {status:response.status,body:await response.json()};
+  };
+  assert.equal((await request('/api/health')).body.data.data_mode,'demo');
+  assert.equal((await request('/api/gis/overview')).status,401);
+  const login=await request('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'dispatcher',password:'GrainDemo123!'})});
+  assert.equal(login.status,200);
+  assert.equal('password' in login.body.data.user,false);
+  const headers={Authorization:'Bearer '+login.body.data.token,'Content-Type':'application/json'};
+  assert.equal((await request('/api/gis/overview',{headers})).body.data.summary.stock_quantity,27000);
+  assert.equal((await request('/api/depots?page=1&page_size=2',{headers})).body.data.items.length,2);
+  assert.equal((await request('/api/depots?page_size=0',{headers})).status,400);
+  assert.equal((await request('/api/depots',{method:'POST',headers,body:'{}'})).status,403);
+  assert.equal((await request('/api/users',{headers})).status,403);
+  assert.equal((await request('/api/not-found',{headers})).status,404);
+  assert.equal((await request('/api/auth/logout',{method:'POST',headers})).status,200);
+  assert.equal((await request('/api/gis/overview',{headers})).status,401);
+  const keeper=await request('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'keeper',password:'GrainDemo123!'})});
+  const keeperHeaders={Authorization:'Bearer '+keeper.body.data.token,'Content-Type':'application/json'};
+  assert.equal((await request('/api/depots',{method:'POST',headers:keeperHeaders,body:'{}'})).status,501);
+  assert.equal((await fetch(base+'/')).status,200);
+});

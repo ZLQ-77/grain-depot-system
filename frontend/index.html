@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Grain Shield · 粮库数据中心</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script></head>
+<body>
+<aside><div class="brand">GS<span>Grain Shield</span></div><p class="subtitle">粮库数据中心</p><nav id="nav" aria-label="模块导航"></nav><footer>第11组 · 基础工程<br>主数据 / 数据采集 / GIS</footer></aside>
+<main><header><div><p class="eyebrow">GRAIN SHIELD</p><h1>粮库数据总览</h1></div><div><span id="mode">连接中</span> <button id="logout" hidden>退出登录</button></div></header>
+<p class="notice" id="notice" role="status">正在检查服务状态…</p>
+<section id="login-panel" class="panel"><h2>登录系统</h2><p>演示模式账号：admin / keeper / dispatcher，密码 GrainDemo123!。MySQL模式使用初始化时配置的密码。</p><form id="login"><label>用户名<input name="username" value="dispatcher" autocomplete="username" required maxlength="50"></label><label>密码<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label><button type="submit">登录并查看</button></form></section>
+<div id="workspace" hidden><section id="metrics" class="metrics"></section><section class="panel">
+<div class="section-heading"><div><h2 id="section-title">GIS聚合数据</h2><p id="section-note">粮库及库存数据联调入口，正式地图由6号接入。</p></div><button id="refresh">刷新数据</button></div>
+<form id="filters"><label>地区编码前缀<input name="area_code" placeholder="例如 42 或 4201" pattern="[0-9]{2,6}"></label><label>粮库运行状态<select name="status"><option>正常</option><option>全部</option><option>维护中</option><option>停用</option></select></label><button>查询</button></form>
+<div class="table-wrap" id="table"></div><p id="empty" hidden>暂无数据</p><details><summary>查看接口返回数据</summary><pre id="json"></pre></details>
+</section><section class="panel"><h2>开发接入说明</h2><p>当前提供基础数据浏览。管理表单由4/5号接入，正式GIS地图由6号接入；业务写接口尚待2/3号完成。演示数据为虚构样例。</p></section></div>
+</main></body></html>
