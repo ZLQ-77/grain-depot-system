@@ -5,7 +5,15 @@ import mysql from 'mysql2/promise';
 const migrationDir = new URL('../../database/migrations/',import.meta.url);
 export const originalTables = ['t_grain_depot','t_grain_material','t_grain_inventory','t_weather_data','t_iot_data','t_vehicle','t_vehicle_location','t_route','t_user'];
 const identifier = value => mysql.escapeId(value);
-const normalizedType = value => value.toLowerCase().replace(/bigint\(\d+\)/g,'bigint').replace(/\s+/g,'');
+const normalizedType = value => String(value ?? '').toLowerCase().replace(/bigint\(\d+\)/g,'bigint').replace(/\s+/g,'');
+// MySQL/驱动可能以不同大小写返回元数据字段名；只对元数据读取做兼容。
+// 保留此修复，不能改回pick(row,'column_name')等直接读取。
+function pick(row,name) {
+  if (!row || typeof row!=='object') return undefined;
+  if (Object.hasOwn(row,name)) return row[name];
+  const key=Object.keys(row).find(key=>key.toLowerCase()===name.toLowerCase());
+  return key===undefined ? undefined : row[key];
+}
 export async function fingerprint(connection, names = originalTables) {
   const result = {};
   for (const table of names) {
@@ -30,7 +38,7 @@ export async function backupDatabase(connection, database) {
   try {
     for (const table of names) {
       const [[create]] = await connection.query('SHOW CREATE TABLE '+identifier(table));
-      sql += create['Create Table']+';\n';
+      sql += pick(create,'Create Table')+';\n';
       const [rows,fields] = await connection.query('SELECT * FROM '+identifier(table));
       for (const row of rows) {
         sql += 'INSERT INTO '+identifier(table)+' ('+fields.map(f => identifier(f.name)).join(',')+') VALUES ('+
@@ -53,25 +61,25 @@ export async function verifyStructure(connection, database, tables) {
       [database,expected.name]);
     if (columns.length !== expected.columns.length) throw new Error('迁移结构冲突，列数量不符: '+expected.name);
     for (const column of expected.columns) {
-      const actual = columns.find(row => row.column_name===column.name);
-      if (!actual || normalizedType(actual.column_type)!==normalizedType(column.type) || (actual.is_nullable==='YES')!==column.nullable)
+      const actual = columns.find(row => pick(row,'column_name')===column.name);
+      if (!actual || normalizedType(pick(actual,'column_type'))!==normalizedType(column.type) || String(pick(actual,'is_nullable')).toUpperCase()!==(column.nullable?'YES':'NO'))
         throw new Error('迁移结构冲突: '+expected.name+'.'+column.name);
     }
     const [indexes] = await connection.query('SHOW INDEX FROM '+identifier(expected.name));
     for (const index of expected.indexes) {
-      const rows=indexes.filter(row=>row.Key_name===index.name).sort((a,b)=>a.Seq_in_index-b.Seq_in_index);
-      if (!rows.length || rows.some(row=>(Number(row.Non_unique)!==0)===index.unique) ||
-        rows.map(row=>row.Column_name).join(',')!==index.columns.join(','))
+      const rows=indexes.filter(row=>pick(row,'Key_name')===index.name).sort((a,b)=>Number(pick(a,'Seq_in_index'))-Number(pick(b,'Seq_in_index')));
+      if (!rows.length || rows.some(row=>(Number(pick(row,'Non_unique'))!==0)===index.unique) ||
+        rows.map(row=>pick(row,'Column_name')).join(',')!==index.columns.join(','))
         throw new Error('迁移索引冲突: '+expected.name+'.'+index.name);
     }
     const [fks] = await connection.execute(
       'SELECT constraint_name,column_name,referenced_table_name,referenced_column_name FROM information_schema.key_column_usage WHERE table_schema=? AND table_name=? AND referenced_table_name IS NOT NULL',
       [database,expected.name]);
     for (const fk of expected.fks)
-      if (!fks.some(row=>row.constraint_name===fk.name && row.column_name===fk.column && row.referenced_table_name===fk.table && row.referenced_column_name===fk.referenced))
+      if (!fks.some(row=>pick(row,'constraint_name')===fk.name && pick(row,'column_name')===fk.column && pick(row,'referenced_table_name')===fk.table && pick(row,'referenced_column_name')===fk.referenced))
         throw new Error('迁移外键冲突: '+expected.name+'.'+fk.name);
     const [[table]] = await connection.execute('SELECT engine FROM information_schema.tables WHERE table_schema=? AND table_name=?',[database,expected.name]);
-    if (table.engine!=='InnoDB') throw new Error('迁移表必须使用InnoDB: '+expected.name);
+    if (pick(table,'engine')!=='InnoDB') throw new Error('迁移表必须使用InnoDB: '+expected.name);
   }
 }
 export async function migrateDatabase(connection, { backup=true, log=console.log } = {}) {
