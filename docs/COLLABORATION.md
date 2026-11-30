@@ -1,45 +1,32 @@
-> 2026-11-30 范围更新：必做验收及新增统计导出、温湿度告警，以 docs/REQUIREMENTS-ADDENDUM.md 为准。本文原有分工、权限和“预警后续实现”描述发生冲突时，以补充约定为准。新增业务尚待实现。
+# 最终七人开发交接
 
-# 七人协作与交接
+开工依据：docs/CONTRACT.md、docs/openapi.json、database/migrations目录。数据库与权限口径已统一，原三份报告仍为主体，新增功能见REQUIREMENTS-ADDENDUM.md。
 
-| 人员 | 目录 | 工作 |
+| 人员 | 主目录 | 交付 |
 | --- | --- | --- |
-| 1号 | config、data、shared、gis、database、根配置 | 骨架、九表、聚合、合并、部署 |
-| 2号 | backend/src/modules/master | 粮库、物资、库存写接口 |
-| 3号 | backend/src/modules/collection、logistics | 三类采集、车辆和路线接口 |
-| 4号 | frontend | 正式布局、主数据页面、共用组件 |
-| 5号 | frontend | 采集、车辆、路线页面 |
-| 6号 | frontend | 真实GIS组件、图层、详情和坐标适配 |
-| 7号 | backend/test、验收文档 | 测试、Bug、演示录屏 |
+| 1号 | shared、contracts、auth、gis、database、scripts | 架构、迁移、权限、接口、合并与部署联调 |
+| 2号 | modules/master | 管理员主数据、零余额库存组合、仓管员出入库事务、最低阈值、stock告警 |
+| 3号 | modules/collection、logistics及新增monitoring/alarms | 模拟采集、物流、温湿度阈值及告警，统一告警查询 |
+| 4号 | frontend/pages/master及公共布局 | 主数据、库存、出入库、用户管理及库存阈值页面；公共请求入口 |
+| 5号 | frontend/pages/collection、logistics | 采集、物流、温湿度、阈值、告警页面 |
+| 6号 | frontend/pages/gis及新增reports模块 | GIS、统计接口/报表页面/CSV，复用2/3号查询 |
+| 7号 | 测试与验收文档 | 边界、权限、事务、告警、导出、重启持久化验收与录屏 |
 
-前端三人先协商文件边界，可分别建立 pages/master、pages/collection、pages/gis。共享 api.js 和 style.css 的变更由4号协调。
+2号交付给4号，3号交付给5号；1号GIS聚合给6号；2/3号共享查询给6号。4/5/6号复用frontend/shared/api.js和user.permissions，不另建鉴权逻辑。
+用户管理目前保留权限入口，具体业务由1号协调4号实现；不可误认为已有完整用户CRUD。
+已挂载的scaffold接口正确请求返回501，越权403，非法输入400；这些都是框架状态，不算业务验收通过。
 
-## Git
+## Git与启动
 
-远程origin：https://github.com/ZLQ-77/grain-depot-system.git。
-每个人从最新main建立自己的feature分支，例如：
-
-```powershell
-git switch main
-git pull --ff-only origin main
-git switch -c feature/member2-master-data
-```
-
-只提交自己的文件，推送分支后开PR，由1号合并。不要强推main，不上传.env、node_modules、数据库密码和个人报告文件。首次main尚无提交时，由1号先建立基线提交后再让组员克隆。
+从main创建feature/member2-master等个人分支。PR由1号运行测试后合并，每天集成；不要多人同时改schema、app、contracts、公共请求入口。不提交.env、node_modules和.local-backups。
+已有库先npm run db:migrate，新库npm run db:init；npm start前确认.env的DATA_MODE。修改后重启后端（Ctrl+C，再npm.cmd start），原会话内存清空需重新登录。
 
 ## 四天节点
 
-第1天：表与接口冻结、工程启动、地图数据接口可查询。
-第2天：模块接入，7号开始测试，1号每日合并。
-第3天：完整联调，晚上冻结功能。
-第4天：回归、部署、演示排练、录屏及备份。
+第1天表/接口/权限冻结并启动；第2天必做流程闭环；第3天接GIS、统计导出、温湿度告警，晚上冻结；第4天修复、回归、部署、演示录屏。
 
-## 首轮验收
+## 必须保留的验收
 
-- 启动后首页和健康接口可访问，清楚显示demo/mysql。
-- 未登录访问GIS返回401；调度员写接口返回403。
-- 登录后GIS库存汇总正确，地区筛选可用。
-- 最新定位按时间而不是最大ID选取，过期定位可识别。
-- 空库存、缺失坐标和空数据不会导致500。
-- demo模式为只读；MySQL连不上不能伪装连接成功。
-- 改动通过npm test；业务开发完成后补真实MySQL的增删改查、外键和事务验收。
+出入库余额和流水同事务；非法数量、库存不足、重复请求；管理员/仓管员/调度员越权；
+最低库存边界与补货解除；温湿度边界、持续超限去重、恢复和迟到数据；
+导出全筛选结果、中文/引号/公式文本、超过上限；重启后MySQL业务数据仍在。

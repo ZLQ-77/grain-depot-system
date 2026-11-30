@@ -1,0 +1,399 @@
+[
+  {
+    "version": "001_inventory_monitoring",
+    "file": "001_inventory_monitoring.sql",
+    "tables": [
+      {
+        "name": "t_stock_flow",
+        "columns": [
+          {
+            "name": "flow_id",
+            "type": "bigint",
+            "nullable": false
+          },
+          {
+            "name": "inventory_id",
+            "type": "bigint",
+            "nullable": false
+          },
+          {
+            "name": "flow_type",
+            "type": "enum('in','out')",
+            "nullable": false
+          },
+          {
+            "name": "quantity",
+            "type": "decimal(12,2)",
+            "nullable": false
+          },
+          {
+            "name": "before_stock",
+            "type": "decimal(12,2)",
+            "nullable": false
+          },
+          {
+            "name": "after_stock",
+            "type": "decimal(12,2)",
+            "nullable": false
+          },
+          {
+            "name": "before_available",
+            "type": "decimal(12,2)",
+            "nullable": false
+          },
+          {
+            "name": "after_available",
+            "type": "decimal(12,2)",
+            "nullable": false
+          },
+          {
+            "name": "operation_time",
+            "type": "datetime",
+            "nullable": false
+          },
+          {
+            "name": "operator_user_id",
+            "type": "bigint",
+            "nullable": false
+          },
+          {
+            "name": "request_id",
+            "type": "varchar(64)",
+            "nullable": false
+          },
+          {
+            "name": "remark",
+            "type": "varchar(200)",
+            "nullable": true
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "nullable": false
+          }
+        ],
+        "fks": [
+          {
+            "name": "fk_flow_inventory",
+            "column": "inventory_id",
+            "table": "t_grain_inventory",
+            "referenced": "inventory_id"
+          },
+          {
+            "name": "fk_flow_operator",
+            "column": "operator_user_id",
+            "table": "t_user",
+            "referenced": "user_id"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "PRIMARY",
+            "unique": true,
+            "columns": [
+              "flow_id"
+            ]
+          },
+          {
+            "name": "uk_flow_request",
+            "unique": true,
+            "columns": [
+              "request_id"
+            ]
+          },
+          {
+            "name": "idx_flow_inventory_time",
+            "unique": false,
+            "columns": [
+              "inventory_id",
+              "operation_time"
+            ]
+          },
+          {
+            "name": "idx_flow_operation_time",
+            "unique": false,
+            "columns": [
+              "operation_time"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "t_inventory_threshold",
+        "columns": [
+          {
+            "name": "threshold_id",
+            "type": "bigint",
+            "nullable": false
+          },
+          {
+            "name": "inventory_id",
+            "type": "bigint",
+            "nullable": false
+          },
+          {
+            "name": "min_quantity",
+            "type": "decimal(12,2)",
+            "nullable": false
+          },
+          {
+            "name": "updated_by",
+            "type": "bigint",
+            "nullable": false
+          },
+          {
+            "name": "update_time",
+            "type": "datetime",
+            "nullable": false
+          }
+        ],
+        "fks": [
+          {
+            "name": "fk_threshold_inventory",
+            "column": "inventory_id",
+            "table": "t_grain_inventory",
+            "referenced": "inventory_id"
+          },
+          {
+            "name": "fk_inventory_threshold_user",
+            "column": "updated_by",
+            "table": "t_user",
+            "referenced": "user_id"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "PRIMARY",
+            "unique": true,
+            "columns": [
+              "threshold_id"
+            ]
+          },
+          {
+            "name": "uk_inventory_threshold",
+            "unique": true,
+            "columns": [
+              "inventory_id"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "t_environment_threshold",
+        "columns": [
+          {
+            "name": "threshold_id",
+            "type": "bigint",
+            "nullable": false
+          },
+          {
+            "name": "depot_id",
+            "type": "bigint",
+            "nullable": false
+          },
+          {
+            "name": "temperature_min",
+            "type": "decimal(5,2)",
+            "nullable": false
+          },
+          {
+            "name": "temperature_max",
+            "type": "decimal(5,2)",
+            "nullable": false
+          },
+          {
+            "name": "humidity_min",
+            "type": "decimal(5,2)",
+            "nullable": false
+          },
+          {
+            "name": "humidity_max",
+            "type": "decimal(5,2)",
+            "nullable": false
+          },
+          {
+            "name": "updated_by",
+            "type": "bigint",
+            "nullable": false
+          },
+          {
+            "name": "update_time",
+            "type": "datetime",
+            "nullable": false
+          }
+        ],
+        "fks": [
+          {
+            "name": "fk_environment_depot",
+            "column": "depot_id",
+            "table": "t_grain_depot",
+            "referenced": "depot_id"
+          },
+          {
+            "name": "fk_environment_threshold_user",
+            "column": "updated_by",
+            "table": "t_user",
+            "referenced": "user_id"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "PRIMARY",
+            "unique": true,
+            "columns": [
+              "threshold_id"
+            ]
+          },
+          {
+            "name": "uk_environment_depot",
+            "unique": true,
+            "columns": [
+              "depot_id"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "t_alarm_event",
+        "columns": [
+          {
+            "name": "alarm_id",
+            "type": "bigint",
+            "nullable": false
+          },
+          {
+            "name": "kind",
+            "type": "enum('stock','temperature','humidity')",
+            "nullable": false
+          },
+          {
+            "name": "depot_id",
+            "type": "bigint",
+            "nullable": false
+          },
+          {
+            "name": "inventory_id",
+            "type": "bigint",
+            "nullable": true
+          },
+          {
+            "name": "source_iot_id",
+            "type": "bigint",
+            "nullable": true
+          },
+          {
+            "name": "trigger_value",
+            "type": "decimal(12,2)",
+            "nullable": false
+          },
+          {
+            "name": "latest_value",
+            "type": "decimal(12,2)",
+            "nullable": false
+          },
+          {
+            "name": "lower_limit_snapshot",
+            "type": "decimal(12,2)",
+            "nullable": true
+          },
+          {
+            "name": "upper_limit_snapshot",
+            "type": "decimal(12,2)",
+            "nullable": true
+          },
+          {
+            "name": "status",
+            "type": "enum('active','recovered')",
+            "nullable": false
+          },
+          {
+            "name": "triggered_at",
+            "type": "datetime",
+            "nullable": false
+          },
+          {
+            "name": "last_seen_at",
+            "type": "datetime",
+            "nullable": false
+          },
+          {
+            "name": "last_sample_time",
+            "type": "datetime",
+            "nullable": false
+          },
+          {
+            "name": "recovered_at",
+            "type": "datetime",
+            "nullable": true
+          },
+          {
+            "name": "active_key",
+            "type": "varchar(100)",
+            "nullable": true
+          }
+        ],
+        "fks": [
+          {
+            "name": "fk_alarm_depot",
+            "column": "depot_id",
+            "table": "t_grain_depot",
+            "referenced": "depot_id"
+          },
+          {
+            "name": "fk_alarm_inventory",
+            "column": "inventory_id",
+            "table": "t_grain_inventory",
+            "referenced": "inventory_id"
+          },
+          {
+            "name": "fk_alarm_iot",
+            "column": "source_iot_id",
+            "table": "t_iot_data",
+            "referenced": "iot_id"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "PRIMARY",
+            "unique": true,
+            "columns": [
+              "alarm_id"
+            ]
+          },
+          {
+            "name": "uk_alarm_active",
+            "unique": true,
+            "columns": [
+              "active_key"
+            ]
+          },
+          {
+            "name": "idx_alarm_depot_status_time",
+            "unique": false,
+            "columns": [
+              "depot_id",
+              "status",
+              "triggered_at"
+            ]
+          },
+          {
+            "name": "idx_alarm_inventory_time",
+            "unique": false,
+            "columns": [
+              "inventory_id",
+              "triggered_at"
+            ]
+          },
+          {
+            "name": "idx_alarm_kind_time",
+            "unique": false,
+            "columns": [
+              "kind",
+              "triggered_at"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

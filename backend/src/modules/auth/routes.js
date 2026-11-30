@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import { randomBytes, createHash } from 'node:crypto';
 import { asyncRoute, HttpError, ok } from '../../shared/http.js';
+import { permissionsFor, allowPermissions, ROLE_PERMISSIONS } from '../../shared/permissions.js';
 import { verifyPassword } from '../../shared/password.js';
-const publicUser = ({ user_id, username, real_name, role }) => ({ user_id, username, real_name, role });
+const publicUser = ({ user_id, username, real_name, role }) => ({ user_id, username, real_name, role, permissions:permissionsFor(role) });
 const digest = token => createHash('sha256').update(token).digest('hex');
 export function createAuth(repository) {
   const sessions = new Map();
@@ -18,7 +19,7 @@ export function createAuth(repository) {
     if (attempt && attempt.until > time && attempt.count >= 10) throw new HttpError(429, '登录尝试过多，请十分钟后再试');
     if (attempts.size > 10000) for (const [k,v] of attempts) if (v.until <= time) attempts.delete(k);
     const user = await repository.findUser(username);
-    if (!user || user.status !== '正常' || !verifyPassword(password, user.password)) {
+    if (!user || !Object.hasOwn(ROLE_PERMISSIONS,user.role) || user.status !== '正常' || !verifyPassword(password, user.password)) {
       attempts.set(key, { count: attempt && attempt.until > time ? attempt.count + 1 : 1, until: time + 600000 });
       throw new HttpError(401, '账号、密码错误或账号已停用');
     }
@@ -36,13 +37,13 @@ export function createAuth(repository) {
       throw new HttpError(401, '请先登录或重新登录');
     }
     const user = await repository.findUserById(session.user_id);
-    if (!user || user.status !== '正常') throw new HttpError(401, '账号已失效');
+    if (!user || !Object.hasOwn(ROLE_PERMISSIONS,user.role) || user.status !== '正常') throw new HttpError(401, '账号已失效');
     req.user = publicUser(user);
     req.tokenDigest = digest(token);
     next();
   });
   router.get('/me', requireAuth, (req, res) => ok(res, req.user));
   router.post('/logout', requireAuth, (req, res) => { sessions.delete(req.tokenDigest); ok(res, null); });
-  const allowRoles = (...roles) => (req, _res, next) => roles.includes(req.user.role) ? next() : next(new HttpError(403, '当前角色无权执行此操作'));
-  return { router, requireAuth, allowRoles };
+  const allowRoles = (...roles) => (req, _res, next) => !req.user ? next(new HttpError(401,'请先登录')) : roles.includes(req.user.role) ? next() : next(new HttpError(403, '当前角色无权执行此操作'));
+  return { router, requireAuth, allowRoles, allowPermissions };
 }

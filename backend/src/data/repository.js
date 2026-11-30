@@ -8,7 +8,7 @@ export const tables = Object.freeze({
 });
 function normalize(row) {
   return Object.fromEntries(Object.entries(row).map(([key, value]) =>
-    [key, key.endsWith('_id') && value !== null ? String(value) : value]));
+    [key, key.endsWith('_id') && value !== null ? String(value) : (typeof value==='string' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value) ? new Date(value.replace(' ','T')+'+08:00').toISOString() : value)]));
 }
 export function createRepository(mode = config.mode) {
   const pool = mode === 'mysql' ? mysql.createPool(config.db) : null;

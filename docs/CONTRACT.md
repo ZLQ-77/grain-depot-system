@@ -1,60 +1,123 @@
-> 2026-11-30 范围更新：必做验收及新增统计导出、温湿度告警，以 docs/REQUIREMENTS-ADDENDUM.md 为准。本文原有分工、权限和“预警后续实现”描述发生冲突时，以补充约定为准。新增业务尚待实现。
+# 最终开发接口约定
 
-# 接口与数据约定
+此文件与代码中的单一约定 backend/src/contracts/definitions.js 一起使用，替代此前的九表阶段接口约定。机器可读版本为 docs/openapi.json；修改定义后执行 npm run contracts:build。登录后 GET /api/openapi.json 可以读取同一份定义。
 
-## 范围与表
+原三份第11组报告仍为主体，新增必做库存流水与最低库存预警，以及统计报表/导出、温湿度超限告警。保留现有depot_id作为本阶段库存管理单元，不擅自增加仓房层级或引入另一套warehouse_id。原粮库运行状态与粮情告警状态分开。
 
-以最新《第11组Grain Shield粮库主数据管理、数据采集与GIS可视化系统报告(1)》为范围依据，结构化报告提供数据库设计基础，可行性报告中的预警调度属于远期规划。
+## 一致约定
 
-九表：t_grain_depot、t_grain_material、t_grain_inventory、t_weather_data、t_iot_data、t_vehicle、t_vehicle_location、t_route、t_user。字段详见 database/schema.sql。
+- URL前缀/api，JSON字段snake_case；BIGINT编号必须是字符串，范围1至9223372036854775807。
+- JSON响应为{code:0,message:"成功",data:...}。错误有非零code、message、data及request_id；字段错误在data.fields中。
+- 401未登录/停用，403角色无权限，400字段错误，404对象或方法不存在，409业务冲突，422导出过多，501业务入口尚待实现。
+- 除health/login外需要Authorization: Bearer <token>。登录及/auth/me的user.permissions是前端菜单依据；后端统一校验权限，不能只隐藏按钮。
+- POST/PUT传application/json；不接受请求中任意额外字段。例如operator_user_id、updated_by由登录用户产生，前端不得提交。
+- 数量单位吨，最多2位小数，建议传"12.50"；返回数值。价格、kg等不纳入本次。
+- 时间必须是带时区的ISO8601，如2026-11-30T10:00:00+08:00；数据库DATETIME按北京时间。筛选[start_time,end_time)，end必须晚于start。
+- page默认1，page_size默认20，范围1至100。返回items,total,page,page_size。未知查询字段、数组/重复参数返回400。
+- 完整请求schema、必填项、枚举和响应字段见openapi.json的components.schemas。
 
-## 通用规则
+## 权限矩阵
 
-- URL统一 /api；请求和响应字段 snake_case，与数据库保持一致。
-- BIGINT编号在JSON中返回字符串，避免前端精度损失。
-- 数量单位吨、距离千米；DECIMAL在计算汇总时转数值，业务写入时保持小数精度。
-- 返回 { code:0, message:"成功", data:... }；错误使用对应HTTP状态及非零code。
-- 401未登录，403无权限，400参数错误，404不存在，501接口待模块负责人实现。
-- 除健康检查和登录外，均需要 Authorization: Bearer <token>。
-- 列表支持page、page_size（1至100）、keyword及对应资源的depot_id/material_id/vehicle_id/area_code/status精确筛选。
-- 列表响应data为 {items,total,page,page_size,data_mode}。
-- 采集时间范围筛选尚待3号在采集模块实现，不要把只读联调接口当作完整业务查询。
-- 数据库DATETIME按北京时间（+08:00）解释；JSON新生成时间使用带Z的ISO8601。
-- 权限按最新报告：粮库管理员维护业务，调度员只读，系统管理员负责用户管理。当前无按库数据隔离；如需隔离先补用户-粮库关系。
+| 能力 | 系统管理员admin | 粮库管理员keeper | 调度员dispatcher |
+| --- | --- | --- | --- |
+| 读取业务/GIS/阈值/告警/报表，导出 | 是 | 是 | 是 |
+| 用户与角色管理 | 是 | 否 | 否 |
+| 粮库、品种维护 | 是 | 否 | 否 |
+| 创建零余额库存组合 | 是 | 否 | 否 |
+| 出入库登记 | 否 | 是 | 否 |
+| 人工/模拟采集录入 | 否 | 是 | 否 |
+| 库存最低值、温湿度上下限修改 | 是 | 否 | 否 |
+| 车辆、路线维护 | 是 | 是 | 否 |
 
-## 已实现接口
+这里的admin不是“所有作业都能代替仓管员执行”。开发和演示时切换keeper登记出入库。角色变更和停用后，下次请求即读取当前用户状态，旧令牌不保留旧权限。当前为全组范围授权，不声称实现按库隔离。
 
-| 方法 | 地址 | 说明 |
-| --- | --- | --- |
-| GET | /api/health | 健康及数据模式 |
-| POST | /api/auth/login | body: username,password；返回token和user |
-| GET | /api/auth/me | 当前用户 |
-| POST | /api/auth/logout | 撤销当前token |
-| GET | /api/gis/overview | 地图聚合，地区前缀area_code，status默认正常，可传全部 |
-| GET | /api/depots、/api/materials、/api/inventories | 只读联调列表 |
-| GET | /api/vehicles、/api/routes | 只读联调列表 |
-| GET | /api/collections/iot、/weather、/locations | 只读采集列表，weather和locations完整前缀同iot |
+## 模块接口与负责人
 
-上述资源列表后加 /:id 可查单条。业务维护POST、PUT、DELETE仅预留并返回501；采集仅预留POST。POST /api/collections/iot/simulate待3号实现。/api/users为用户管理扩展入口，仅系统管理员可访问，当前返回501。
+| 地址 | 方法 | 负责人 | 当前状态 |
+| --- | --- | --- | --- |
+| /auth/login、/auth/me、/auth/logout | POST、GET、POST | 1号 | 已实现，登录/me包含permissions |
+| /health、/meta/permissions、/openapi.json | GET | 1号 | 已实现 |
+| /gis/overview | GET | 1号 | 原GIS聚合已实现；告警摘要后续联调 |
+| /depots、/materials及/:id | GET/POST/PUT/DELETE | 2号 | GET只读已实现，写入口501 |
+| /inventories、/inventories/:id | GET；集合POST | 2号 | GET已实现，POST创建零余额组合待实现 |
+| /stock-flows、/stock-flows/:id | GET；集合POST | 2号 | 已挂载带权限/参数校验入口，业务501 |
+| /inventory-thresholds | GET | 2号 | 业务501 |
+| /inventory-thresholds/:inventory_id | PUT | 2号 | 业务501 |
+| /collections/iot、/weather、/locations及/:id | GET；集合POST | 3号 | 旧只读查询已实现，写入口501 |
+| /collections/iot/simulate | POST | 3号 | 业务501 |
+| /vehicles、/routes及/:id | GET/POST/PUT/DELETE | 3号 | GET已实现，写入口501 |
+| /monitoring/thresholds | GET | 3号 | 业务501 |
+| /monitoring/thresholds/:depot_id | PUT | 3号 | 业务501 |
+| /monitoring/latest | GET | 3号 | 业务501 |
+| /alarms、/alarms/:id | GET | 3号，库存事件由2号产生 | 业务501 |
+| /reports/inventory、/stock-flows、/alarms | GET | 6号 | 业务501 |
+| 上述三个/reports地址后加/export | GET | 6号 | 业务501 |
+| /users、/users/:id | GET/POST/PUT，具体见OpenAPI | 用户管理接手人 | 已有权限入口，业务501 |
 
-## GIS响应
+表中的简写均以/api为前缀。例如气象列表是/api/collections/weather，报表流水是/api/reports/stock-flows。库存禁止PUT直接改数量或DELETE；历史库存变化通过不可变流水记录。用户停用使用PUT，不提供物理删除接口。
 
-data包含data_mode、generated_at、coordinate_system、summary、depots、vehicles、routes、warnings和notes。
+## 2号请求与返回
 
-- depots中每条含基础字段、coordinate_valid、分品种inventory、库存汇总、latest_iot、latest_weather。
-- 默认只读运行状态正常的粮库；库存为空返回空数组及“暂无库存数据”。
-- 非法坐标仍保留数据，由coordinate_valid=false提示地图不渲染。当前采用近似中国大陆包围框，不是精确国界校验。
-- 最新采集按采集时间选取，同时间按自增编号选取；不以入库顺序代替采集时间。
-- vehicles包含latest_location、is_stale；超过24小时的最后定位应灰色展示。没有定位返回null。
-- 车辆无地区归属，当前返回全部车辆；地区/状态筛选仅作用于粮库，两端均命中的路线随之返回。
-- routes.coordinates为[[经度,纬度],[经度,纬度]]，geometry_type=schematic；不能当作道路导航线路。
-- 聚合接口用于课程级小数据量；当前读取八表快照，正式大数据量接入前应改为定向SQL分页/聚合。
+POST /api/inventories只传depot_id、material_id和可选remark，初始数量为零；现有初始化数据作为期初余额保留。库存存储仍以(depot_id,material_id)唯一。不允许通过创建或编辑直接注入库存数量。
 
-## 待实现业务约束
+POST /api/stock-flows示例：
+```json
+{
+  "inventory_id":"1",
+  "flow_type":"out",
+  "quantity":"12.50",
+  "operation_time":"2026-11-30T10:00:00+08:00",
+  "request_id":"flow-keeper-20261130-001",
+  "remark":"课程演示出库"
+}
+```
+request_id为8至64位字母数字下划线或连字符，前端每次新业务生成、重试沿用。相同request_id且相同业务返回原记录且不重复扣库，内容不同返回409。以当前登录用户为经办人；请求中不含operator_user_id。
+成功data为StockFlow：flow_id、inventory_id、depot_id、material_id、flow_type、quantity、before_stock、after_stock、before_available、after_available、operation_time、operator_user_id、operator_name、request_id、remark、created_at。
+流水筛选depot_id、material_id、flow_type、start_time、end_time及分页。
 
-2号：同库同物资唯一；库存和可用数量非负且可用不大于库存；各库存占用库容合计不超总库容；关联数据存在；删除受外键限制；写操作使用参数化SQL和事务。禁止在demo模式返回假成功。
+库存行锁/条件原子更新和流水写入使用同一连接同一事务；入库增加库存与可用量，出库同时扣减且不得超过可用量。storage_capacity随实物数量同步变更，不作为另一个任意可编辑数值。容量总和校验须避免并发超库容：统一先锁粮库行，再锁库存行。
 
-3号：温度-60至100、湿度0至100；经纬度合法；时间格式及未来时间校验；只允许既定状态；真实写入后返回新增记录。
-报告中“未知粮库也保留IoT记录”与外键存在冲突。本框架保留可空depot_id以容纳关联异常，但未实现写逻辑；3号实现时应将未知关联存为NULL，并保存原始来源编号（需负责人批准补字段），或采用拒绝并提示的简化方案。不要关闭外键。
+PUT /api/inventory-thresholds/1：
+```json
+{"min_quantity":"1000.00"}
+```
+最低阈值按库存组合，不是一个粮库只设一个最低值。库存严格小于最低值触发，等于或高于解除；阈值改动后重新计算。未配置返回configured=false，不能默认为低库存。返回InventoryThreshold；列表可补depot_id、material_id及当前is_low。
 
-密码使用scrypt哈希，不存明文。系统状态、粮情异常状态、数据质量状态为不同概念，本框架不判断粮情安全阈值。
+## 3号请求与返回
+
+POST /api/collections/iot：
+```json
+{"depot_id":"1","device_code":"S-WH-01","temperature":31.5,"humidity":72,"collect_time":"2026-11-30T10:00:00+08:00"}
+```
+temperature范围-60至100，humidity范围0至100。collect_time可省略，由后端按接收时间补填并记data_status=时间补填；提供却无效时400。未来超过5分钟拒绝。未知粮库拒绝404，不关闭外键也不伪造关联。原表允许NULL保留为未来异常暂存扩展，不影响本次拒绝策略。
+
+POST /api/collections/iot/simulate：{"depot_id":"1","count":1}，count默认1、最多100。只生成模拟温湿度并实际落库，不提供任意强制告警参数。手动录入可用于边界验收。
+
+PUT /api/monitoring/thresholds/1：
+```json
+{"temperature_min":5,"temperature_max":30,"humidity_min":30,"humidity_max":70}
+```
+上下限可相等但不能倒置。按depot_id设置，原传感器无品种归属，不假装实现按品种粮情监测。阈值是演示配置，不是行业标准。
+
+GET /monitoring/latest返回MonitoringLatest分页列表：depot_id、latest_iot、threshold、temperature_status、humidity_status、is_stale、active_alarms。
+状态normal/low/high/unconfigured/no_data/stale，不用运行状态字段表示告警。超过24小时标记stale；无有效数据或数据过期时不得自动清除历史活跃告警。
+最新样本按collect_time、iot_id选择；迟到旧样本不得覆盖较新状态。温湿度分别产生事件。阈值修改后基于最新有效样本重新评估；事件保留触发时阈值快照。
+
+告警kind=stock/temperature/humidity，status=active/recovered。返回Alarm字段见OpenAPI。同类别同对象只有一条活跃事件：stock:inventory_id、temperature:depot_id、humidity:depot_id作为active_key。正常恢复置active_key=NULL并填recovered_at；持续异常只更新latest_value、last_seen_at、last_sample_time，不反复新增。不得手动删除或把“已查看”当作恢复。
+跨模块约定：2号产生/恢复stock事件，3号产生/恢复temperature和humidity事件；查询由3号统一提供，双方复用同一个告警service避免各写一套。
+
+## 6号报表与导出
+
+库存报表按depot_id、material_id及分页，返回InventoryReport；不接受时间区间，因为它是当前库存快照。流水报表接受上述字段加flow_type、start_time、end_time，返回FlowReport。告警报表接受上述告警筛选，返回AlarmReport。summary基于全部筛选结果，不能只算当前页。
+
+导出使用相同查询逻辑，返回text/csv; charset=utf-8，UTF-8 BOM及Content-Disposition附件名称。导出不接受page/page_size，最多10000条，超限422；禁止静默截断。正确转义引号、逗号和换行，并处理文本公式注入。
+
+固定CSV列：
+- 库存：粮库编码、粮库名称、物资编码、物资名称、库存吨数、可用吨数、最低库存吨数、是否低库存、库存更新时间。
+- 流水：流水编号、粮库名称、物资名称、类型、数量吨数、变更前库存、变更后库存、业务时间、经办人、备注。
+- 告警：事件编号、粮库名称、物资名称（环境告警留空）、类别、触发值、最新值、下限快照、上限快照、状态、触发时间、最近检测时间、恢复时间。
+
+## 成员接入方式
+
+统一权限是backend/src/shared/permissions.js中的allowPermissions；主应用contractGuard会对所有已登记接口先鉴权，再验字段。未知接口默认404，防止新接口漏权限。新增接口先登记definitions.js。
+新模块路由放在各自master/collection/logistics下；2/3/6号接入正式handler时，在app.js里挂在extensionRoutes之前，或从extensionRoutes分离到各自模块。scaffold状态改成implemented后运行contracts:build。禁止把notImplemented改成返回空数组冒充业务完成。

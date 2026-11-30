@@ -1,61 +1,50 @@
-> 2026-11-30 范围更新：必做验收及新增统计导出、温湿度告警，以 docs/REQUIREMENTS-ADDENDUM.md 为准。本文原有分工、权限和“预警后续实现”描述发生冲突时，以补充约定为准。新增业务尚待实现。
-
 # Grain Shield 粮库系统
 
-根据第11组最新综合报告搭建：主数据管理、模拟数据采集、GIS数据展示。技术栈为 Node.js 20+、Express、MySQL、原生 HTML/CSS/JS。
+基于第11组三份报告，保留主数据、模拟采集、车辆路线与GIS，加入必做出入库/最低库存预警及统计导出、温湿度告警。Node.js 20+、Express、MySQL，前端原生HTML/CSS/JS。
 
-## 快速启动
-
-在 VS Code 中打开本仓库文件夹，在终端执行：
+## 启动
 
 ```powershell
-npm.cmd install
+npm.cmd ci
 npm.cmd start
 ```
 
-打开 http://127.0.0.1:3000 。默认是只读演示模式，无需配置数据库。账号为 admin / keeper / dispatcher，演示密码均为 `GrainDemo123!`。页面和接口会明确标注数据模式。
+打开http://127.0.0.1:3000。无.env时默认只读demo模式，admin/keeper/dispatcher的演示密码均为GrainDemo123!。
 
-## 连接 MySQL
+连接真实数据库：复制.env.example为.env并填写DB_HOST、DB_PORT、DB_USER、DB_PASSWORD、DB_NAME，设置SEED_PASSWORD（新建账号密码，至少8位）。已有.env不要覆盖。真实账号密码取初始化时配置，不一定与演示密码相同。
 
-```powershell
-Copy-Item .env.example .env
-```
+- 空数据库：npm.cmd run db:init，自动创建九张基础表、四张扩展表和迁移记录。
+- 已有数据库：npm.cmd run db:migrate，不重建库；迁移前自动备份。
+- 检查：npm.cmd run db:check，目前正常表数量14。
+- 设置DATA_MODE=mysql后启动；数据库失败不会静默退回demo。
 
-修改 .env 的 DB_HOST、DB_PORT、DB_USER、DB_PASSWORD、DB_NAME、SEED_PASSWORD（至少8位）。使用专用于课程项目的空数据库名，执行：
+## 组员开工入口
 
-```powershell
-npm.cmd run db:init
-npm.cmd run db:check
-```
+- [最终接口与权限](docs/CONTRACT.md)：地址、请求字段、返回值、边界和三角色矩阵。
+- [OpenAPI JSON](docs/openapi.json)：可导入支持OpenAPI的接口工具；代码源为backend/src/contracts/definitions.js。
+- [数据库迁移](docs/MIGRATIONS.md)：新增表、保留数据、重试和本地备份。
+- [最终分工](docs/COLLABORATION.md)：七人目录、交接及验收。
+- [需求补充](docs/REQUIREMENTS-ADDENDUM.md)：老师必做与两项加分范围。
 
-初始化会创建九张表及示例数据，创建 admin、keeper、dispatcher 三个账号，密码取自 SEED_PASSWORD。设置 DATA_MODE=mysql 后重新启动。数据库连接失败时服务会停止，不会静默改用模拟数据。初始化遇到已有表会拒绝继续，不删除现有数据。
+## 已完成的1号基础
 
-## 当前完成范围
+后端骨架、九表和四表增量迁移、备份与数据核对、登录与统一权限、所有模块的接口约定与字段校验、原GIS聚合、只读列表、前端联调入口、基础及真实MySQL迁移测试。登录及GET /api/auth/me返回permissions，GET /api/meta/permissions也可查询当前权限。
 
-- 1号基础工程、数据库DDL及初始化脚本、环境配置、统一错误响应、健康检查。
-- 三角色登录、令牌鉴权、退出及后端角色检查。会话保存在单进程内存，服务重启后需要重新登录。
-- GET /api/gis/overview：粮库点位、分品种库存汇总、最新粮情、地区气象、最新车辆定位及示意路线。
-- 各模块只读列表、详情供联调，业务写接口返回501，明确留给2/3号实现。
-- 基础联调页面供4/5/6号接手；不等同于正式GIS地图和完整管理页面。
+新业务接口已经挂载但返回501，2/3/6号仍需实现出入库事务、阈值/告警生命周期、报表和导出。用户管理仅有权限入口，完整CRUD需继续接入。正式业务页面由4/5/6号完成。代码有需求和接口约定不等同于功能已验收。
 
-本阶段按最新报告使用九张表，不沿用先前六表草案。出入库流水、阈值告警不是本次九表报告的实现内容；若小组决定增加，应先更新模型和接口约定。
+关键权限：admin维护用户/主数据/阈值，keeper登记出入库及采集，dispatcher只读。不要用admin演示仓管员出入库。库存不能PUT直接改数量；原种子库存视为期初余额，后续变更写不可变流水。
 
-示例粮库点位取城市附近的近似位置，坐标声明为WGS84，名称、库存、车辆和路线均为虚构数据，不是实际储备粮库资料。高德/百度接入时由6号统一处理坐标系统。路线是起终点示意连线，不代表实际道路。
+本阶段保留现有depot_id作为库存管理单元，不新增另一层仓房。示例点位为城市附近近似WGS84坐标，粮库名称、库存、车辆和路线虚构；路线是示意线，非导航路径。真实GIS坐标适配由6号负责。
 
-## 目录与接手
-
-- backend/src/modules/master：2号，粮库/物资/库存写接口。
-- backend/src/modules/collection、logistics：3号，采集/车辆/路线写接口。
-- frontend：4/5/6号，正式页面和地图；api.js是公共请求入口。
-- database：负责人维护表结构，其他人不自行改表。
-- docs/CONTRACT.md：接口和字段约定。
-- docs/COLLABORATION.md：Git分支、人员边界和联调节点。
-
-## 验证
+## 修改与测试
 
 ```powershell
+npm.cmd run contracts:build
 npm.cmd test
+npm.cmd run test:mysql
 npm.cmd run check
 ```
 
-真实MySQL验证需要本机可连接的数据库配置。demo测试通过不代表MySQL已建库或SQL已执行。
+test:mysql仅创建和清理本次生成的临时测试库，需要本地MySQL凭据，不修改grain_shield。已有后端需Ctrl+C后重新npm.cmd start，再重新登录。
+
+.env、node_modules、.local-backups不会提交。备份包含账号哈希和业务数据，不要手动上传。Git推送另行由组长通过GitHub Desktop操作。

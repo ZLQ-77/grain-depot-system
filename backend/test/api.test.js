@@ -29,8 +29,8 @@ test('HTTP登录、地图、分页、角色、注销和静态入口',async()=>{
     assert.equal((await request('/api/depots?page=-1',{headers})).status,400);
     assert.equal((await request('/api/depots/999',{headers})).status,404);
     assert.equal((await request('/api/not-found',{headers})).status,404);
-    const keeper=await login('keeper');
-    assert.equal((await request('/api/depots',{method:'POST',headers:{Authorization:'Bearer '+keeper}})).status,501);
+    const keeper=await login('admin');
+    assert.equal((await request('/api/depots',{method:'POST',headers:{Authorization:'Bearer '+keeper,'Content-Type':'application/json'},body:JSON.stringify({"depot_code":"TEST-01","depot_name":"测试库","area_code":"420100","longitude":114,"latitude":30,"total_capacity":"1000"})})).status,501);
     const admin=await login('admin');
     assert.equal((await request('/api/users',{headers:{Authorization:'Bearer '+admin}})).status,501);
     assert.equal((await request('/api/auth/logout',{method:'POST',headers})).status,200);
