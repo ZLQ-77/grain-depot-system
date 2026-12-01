@@ -11,3 +11,6 @@ Thumbs.db
 
 # 本地数据库备份包含账号哈希及业务数据，禁止提交
 .local-backups/
+
+# 统一部署脚本的运行时 PID、日志和临时凭据，不提交
+deploy/.runtime/

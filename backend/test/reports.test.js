@@ -1,0 +1,95 @@
+// 6号：报表统计与CSV导出的模块测试（不依赖MySQL，使用demo假仓库）。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildCsv, sendCsv, COLUMNS } from '../src/modules/reports/csv.js';
+import { inventoryReport, flowReport, alarmReport, allAlarmRows, attachNames } from '../src/modules/reports/service.js';
+import { demoSnapshot } from '../src/data/demo.js';
+
+const repo = (extra = {}) => ({ mode: 'demo', getSnapshot: async () => demoSnapshot, ...extra });
+
+/* ---------------- CSV 导出 ---------------- */
+test('CSV 带 UTF-8 BOM 与 CRLF 换行', () => {
+  const csv = buildCsv([{ key: 'a', label: '甲' }], [{ a: '值' }]);
+  assert.equal(csv.slice(0, 1), '\uFEFF');
+  assert.ok(csv.includes('\r\n'));
+  assert.equal(csv.split('\r\n').filter(Boolean).length, 2); // 表头 + 1行
+});
+test('CSV 转义双引号、逗号与换行', () => {
+  const csv = buildCsv([{ key: 'v', label: '值' }], [{ v: 'a,"b"\nc' }]);
+  assert.ok(csv.includes('"a,""b""\nc"'));
+});
+test('CSV 防止文本公式注入（= + - @ 前置单引号）', () => {
+  const csv = buildCsv([{ key: 'v', label: '值' }], [{ v: '=1+1' }, { v: '+cmd' }, { v: '-2' }, { v: '@sum' }]);
+  assert.ok(csv.includes('"\'=1+1"'));
+  assert.ok(csv.includes('"\'+cmd"'));
+  assert.ok(csv.includes('"\'-2"'));
+  assert.ok(csv.includes('"\'@sum"'));
+});
+test('CSV 空值输出空单元格，format 生效', () => {
+  const csv = buildCsv([{ key: 'v', label: '值', format: v => v === true ? '是' : '否' }], [{ v: true }, {}]);
+  assert.ok(csv.includes('"是"'));
+  assert.ok(csv.includes('"否"'));
+});
+test('导出超过10000条抛 422，禁止静默截断', () => {
+  const rows = Array.from({ length: 10001 }, (_, i) => ({ a: i }));
+  assert.throws(() => buildCsv([{ key: 'a', label: 'A' }], rows), e => e.status === 422);
+});
+test('三类固定CSV列顺序符合契约', () => {
+  assert.deepEqual(COLUMNS.inventory.map(c => c.label), ['粮库编码', '粮库名称', '物资编码', '物资名称', '库存吨数', '可用吨数', '最低库存吨数', '是否低库存', '库存更新时间']);
+  assert.deepEqual(COLUMNS.stockFlows.map(c => c.label), ['流水编号', '粮库名称', '物资名称', '类型', '数量吨数', '变更前库存', '变更后库存', '业务时间', '经办人', '备注']);
+  assert.deepEqual(COLUMNS.alarms.map(c => c.label), ['事件编号', '粮库名称', '物资名称（环境告警留空）', '类别', '触发值', '最新值', '下限快照', '上限快照', '状态', '触发时间', '最近检测时间', '恢复时间']);
+});
+test('sendCsv 设置CSV响应头与附件名', () => {
+  const headers = {}; let body;
+  const res = { status() { return this; }, set(k, v) { headers[k] = v; return this; }, send(b) { body = b; return this; } };
+  sendCsv(res, 'inventory-report.csv', [{ key: 'a', label: 'A' }], [{ a: 1 }]);
+  assert.equal(headers['Content-Type'], 'text/csv; charset=utf-8');
+  assert.ok(headers['Content-Disposition'].includes('inventory-report.csv'));
+  assert.equal(body.slice(0, 1), '\uFEFF');
+});
+
+/* ---------------- 报表统计 ---------------- */
+test('demo模式库存报表返回空数据、零汇总与正确分页字段', async () => {
+  const r = await inventoryReport(repo(), { page: 2, page_size: 5 });
+  assert.equal(r.items.length, 0);
+  assert.equal(r.total, 0);
+  assert.equal(r.page, 2);
+  assert.equal(r.page_size, 5);
+  assert.equal(r.data_mode, 'demo');
+  assert.equal(r.summary.stock_quantity, 0);
+  assert.equal(r.summary.low_inventory_count, 0);
+});
+test('demo模式流水报表汇总为零', async () => {
+  const r = await flowReport(repo(), {});
+  assert.deepEqual(r.summary, { in_quantity: 0, out_quantity: 0, net_quantity: 0, flow_count: 0 });
+});
+test('告警报表已接入3号listAlarms，pending=false', async () => {
+  const r = await alarmReport(repo(), {});
+  assert.equal(r.pending, false);
+  assert.equal(r.summary.event_count, 1);       // demo 快照有 1 条活跃告警
+  assert.equal(r.summary.active_count, 1);
+  assert.equal(r.summary.recovered_count, 0);
+});
+test('allAlarmRows 复用3号listAlarms筛选，返回带名称的视图', async () => {
+  const all = await allAlarmRows(repo(), {});
+  assert.equal(all.length, 1);
+  assert.equal(all[0].kind, 'temperature');
+  assert.equal(all[0].status, 'active');
+  assert.equal(all[0].alarm_id, '1');
+  // 按 kind 筛选：命中 temperature、不命中 humidity
+  assert.equal((await allAlarmRows(repo(), { kind: 'temperature' })).length, 1);
+  assert.equal((await allAlarmRows(repo(), { kind: 'humidity' })).length, 0);
+  // 按 depot_id 筛选
+  assert.equal((await allAlarmRows(repo(), { depot_id: '1' })).length, 1);
+  assert.equal((await allAlarmRows(repo(), { depot_id: '999' })).length, 0);
+});
+test('attachNames 按快照补齐粮库/物资名称，保留已有名称', async () => {
+  const rows = await attachNames(repo(), [
+    { depot_id: '1', material_id: '2' },
+    { depot_id: '9', material_id: '9', depot_name: '已有库', material_name: '已有物资' }
+  ]);
+  assert.equal(rows[0].depot_name, '武汉示范粮库');
+  assert.equal(rows[0].material_name, '一级稻谷');
+  assert.equal(rows[1].depot_name, '已有库');
+  assert.equal(rows[1].material_name, '已有物资');
+});

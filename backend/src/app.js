@@ -50,7 +50,7 @@ export function createApp(repository = createRepository()) {
   app.use('/api',logisticsRoutes(repository,auth));
   app.use('/api/users',userRoutes(repository,auth));
   app.use('/api/reports', reportsRoutes(repository));   // 必须放在 extensionRoutes 之前，否则会被501占位抢先匹配
-  app.use('/api',extensionRoutes());
+  app.use('/api',extensionRoutes(repository));
   app.use('/api',(_req,_res,next) => next(new HttpError(404,'接口不存在')));
   app.use(express.static(fileURLToPath(new URL('../../frontend/',import.meta.url))));
   app.use((_req,_res,next) => next(new HttpError(404,'页面不存在')));

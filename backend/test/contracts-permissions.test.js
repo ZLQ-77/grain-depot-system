@@ -36,7 +36,7 @@ test('最终权限矩阵：管理员维护、仓管员作业、调度员只读�
    assert.equal((await call(who,'PUT','/monitoring/thresholds/1',threshold)).status,expected);
  }
  for(const who of ['admin','keeper','dispatcher']){
-   assert.equal((await call(who,'GET','/alarms')).status,501);
+   assert.equal((await call(who,'GET','/alarms')).status,200);
    const csv=await fetch(base+'/api/reports/inventory/export',{headers:{Authorization:'Bearer '+sessions[who].token}});
    assert.equal(csv.status,200);
    assert.match(csv.headers.get('Content-Type'),/text\/csv/);
@@ -61,7 +61,7 @@ test('最终权限矩阵：管理员维护、仓管员作业、调度员只读�
  assert.equal(response.status,200);
  assert.equal(response.data.openapi,'3.0.3');
  assert.equal(response.data.paths['/api/stock-flows'].post['x-permission'],'stock-flow:create');
- assert.equal(response.data.paths['/api/monitoring/latest'].get['x-implementation'],'scaffold');
+ assert.equal(response.data.paths['/api/monitoring/latest'].get['x-implementation'],'implemented');
 });
 test('会话沿用当前数据库角色；角色变更、停用即时生效',async t=>{
  const baseRepository=createRepository('demo');let role='系统管理员',status='正常';

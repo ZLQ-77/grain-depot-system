@@ -1,5 +1,6 @@
 // 6号报表业务层：筛选口径全部复用2号/3号查询函数，这里只做统计与分页。
 import { queryInventoryRows, queryStockFlows } from '../master/service.js';
+import { listAlarms } from '../monitoring/service.js';   // 3号告警查询，复用其筛选口径
 
 const pageOf = query => {
   const page = Number(query.page || 1), pageSize = Number(query.page_size || 20);
@@ -19,8 +20,11 @@ const sum = (rows, key) => rows.reduce((n, r) => n + Number(r[key] || 0), 0);
 export const allInventoryRows = (repository, query) => queryInventoryRows(repository, filters(query));
 export const allFlowRows     = (repository, query) => queryStockFlows(repository, filters(query));
 export async function allAlarmRows(repository, query) {
-  // 3号交付 queryAlarms 后会自动接入；未交付前返回空，不冒充业务完成。
-  return typeof repository.queryAlarms === 'function' ? repository.queryAlarms(filters(query)) : [];
+  // 复用3号 listAlarms 的筛选口径（depot_id/material_id/kind/status/时间），不另写筛选逻辑。
+  // listAlarms 自带分页，这里传超大 page_size 取全量供 summary 与 CSV 共用，外层再分页。
+  const snapshot = await repository.getSnapshot();
+  const { items } = listAlarms(snapshot, { ...filters(query), page: 1, page_size: Number.MAX_SAFE_INTEGER });
+  return items;
 }
 // 流水/告警的 CSV 需要粮库名、物资名，从快照补齐（2号查询函数只返回 id）。
 export async function attachNames(repository, rows) {
@@ -75,6 +79,6 @@ export async function alarmReport(repository, query) {
     },
     items: all.slice(offset, offset + pageSize),
     total: all.length, page, page_size: pageSize, data_mode: repository.mode,
-    pending: typeof repository.queryAlarms !== 'function',   // true = 等3号接入
+    pending: false,   // 3号 listAlarms 已接入
   };
 }

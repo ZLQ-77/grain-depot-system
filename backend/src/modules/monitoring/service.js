@@ -1,0 +1,155 @@
+import { HttpError } from '../../shared/http.js';
+import { parseTime } from '../gis/service.js';
+const STALE_MS = 24 * 3600 * 1000;
+const KINDS = ['temperature','humidity'];
+
+// 把一条内部告警记录补成契约中的 Alarm 视图（material_id 由 inventory_id 关联得出）。
+export function toAlarmView(alarm, snapshot = { inventories: [] }) {
+  const inventory = (snapshot.inventories || []).find(item => String(item.inventory_id) === String(alarm.inventory_id));
+  return {
+    alarm_id:String(alarm.alarm_id), kind:alarm.kind, depot_id:String(alarm.depot_id),
+    inventory_id: alarm.inventory_id == null ? null : String(alarm.inventory_id),
+    material_id: inventory ? String(inventory.material_id) : null,
+    status:alarm.status, trigger_value:Number(alarm.trigger_value), latest_value:Number(alarm.latest_value),
+    lower_limit_snapshot: alarm.lower_limit_snapshot == null ? null : Number(alarm.lower_limit_snapshot),
+    upper_limit_snapshot: alarm.upper_limit_snapshot == null ? null : Number(alarm.upper_limit_snapshot),
+    triggered_at:alarm.triggered_at, last_seen_at:alarm.last_seen_at, last_sample_time:alarm.last_sample_time,
+    recovered_at:alarm.recovered_at ?? null
+  };
+}
+export function toThresholdView(threshold) {
+  return {
+    threshold_id:String(threshold.threshold_id), depot_id:String(threshold.depot_id),
+    temperature_min:Number(threshold.temperature_min), temperature_max:Number(threshold.temperature_max),
+    humidity_min:Number(threshold.humidity_min), humidity_max:Number(threshold.humidity_max),
+    configured:true, updated_by:String(threshold.updated_by), update_time:threshold.update_time
+  };
+}
+
+// 纯函数：用一条采集样本推进告警状态机。返回新告警全集以及需要持久化的增删改。
+export function applySample(alarms, threshold, sample, now = Date.now(), nextId = () => '0') {
+  const next = alarms.map(item => ({ ...item }));
+  const inserts = [];
+  const updates = [];
+  if (!threshold || sample.data_status === '关联异常') return { alarms:next, inserts, updates };
+  const sampleTime = parseTime(sample.collect_time);
+  if (!Number.isFinite(sampleTime)) return { alarms:next, inserts, updates };
+  const depotId = String(sample.depot_id);
+  const stamp = new Date(now).toISOString();
+  for (const kind of KINDS) {
+    const value = Number(sample[kind]);
+    if (!Number.isFinite(value)) continue;
+    const key = `${kind}:${depotId}`;
+    const active = next.find(item => item.active_key === key && item.status === 'active');
+    // 迟到的历史数据不能清除较新告警：早于活跃告警最近样本时间的样本直接跳过。
+    if (active && sampleTime < parseTime(active.last_sample_time)) continue;
+    const lower = Number(threshold[kind + '_min']);
+    const upper = Number(threshold[kind + '_max']);
+    const violated = value < lower || value > upper;
+    if (violated) {
+      if (active) {
+        // 持续超限只更新最近值和时间，不新增事件，也不改触发快照。
+        const patch = { latest_value:value, last_seen_at:stamp, last_sample_time:sample.collect_time };
+        Object.assign(active, patch);
+        updates.push({ id:active.alarm_id, patch });
+      } else {
+        const alarm = {
+          alarm_id:nextId(), kind, depot_id:depotId, inventory_id:null,
+          source_iot_id: sample.iot_id == null ? null : String(sample.iot_id),
+          trigger_value:value, latest_value:value, lower_limit_snapshot:lower, upper_limit_snapshot:upper,
+          status:'active', triggered_at:sample.collect_time, last_seen_at:stamp,
+          last_sample_time:sample.collect_time, recovered_at:null, active_key:key
+        };
+        next.push(alarm);
+        inserts.push(alarm);
+      }
+    } else if (active) {
+      // 恢复正常：记录恢复时间、清空 active_key 以保留历史并允许下次生成新事件。
+      const patch = { status:'recovered', recovered_at:sample.collect_time, active_key:null,
+        latest_value:value, last_seen_at:stamp, last_sample_time:sample.collect_time };
+      Object.assign(active, patch);
+      updates.push({ id:active.alarm_id, patch });
+    }
+  }
+  return { alarms:next, inserts, updates };
+}
+
+// 把状态机的结果持久化，并返回最新的告警全集。
+export async function evaluateSample(repository, sample, now = Date.now()) {
+  const snapshot = await repository.getSnapshot();
+  const threshold = (snapshot.envThresholds || []).find(item => String(item.depot_id) === String(sample.depot_id)) || null;
+  const result = applySample(snapshot.alarms || [], threshold, sample, now,
+    () => repository.nextId('alarms','alarm_id'));
+  for (const row of result.inserts) await repository.insertRow('alarms', row);
+  for (const change of result.updates) await repository.updateRow('alarms','alarm_id',change.id,change.patch);
+  return result.alarms;
+}
+
+function classify(value, threshold, kind, isStale) {
+  if (!threshold) return 'unconfigured';
+  if (value === null || value === undefined || value === '' || !Number.isFinite(Number(value))) return 'no_data';
+  if (isStale) return 'stale';
+  const number = Number(value);
+  if (number < Number(threshold[kind + '_min'])) return 'low';
+  if (number > Number(threshold[kind + '_max'])) return 'high';
+  return 'normal';
+}
+
+function latestIotFor(snapshot, depotId) {
+  let latest = null;
+  for (const row of snapshot.iot || []) {
+    if (String(row.depot_id) !== String(depotId) || row.data_status === '关联异常') continue;
+    const time = parseTime(row.collect_time);
+    if (!Number.isFinite(time)) continue;
+    if (!latest || time > parseTime(latest.collect_time) ||
+      (time === parseTime(latest.collect_time) && Number(row.iot_id) > Number(latest.iot_id))) latest = row;
+  }
+  return latest;
+}
+
+export function buildMonitoringLatest(snapshot, query = {}, now = Date.now()) {
+  const page = Number(query.page || 1);
+  const pageSize = Number(query.page_size || 20);
+  let depots = snapshot.depots || [];
+  if (query.depot_id) depots = depots.filter(row => String(row.depot_id) === String(query.depot_id));
+  const items = depots.map(depot => {
+    const threshold = (snapshot.envThresholds || []).find(row => String(row.depot_id) === String(depot.depot_id)) || null;
+    const latest = latestIotFor(snapshot, depot.depot_id);
+    const isStale = !!latest && now - parseTime(latest.collect_time) > STALE_MS;
+    const row = {
+      depot_id:String(depot.depot_id),
+      latest_iot:latest,
+      threshold:threshold ? toThresholdView(threshold) : null,
+      temperature_status:classify(latest?.temperature, threshold, 'temperature', isStale),
+      humidity_status:classify(latest?.humidity, threshold, 'humidity', isStale),
+      is_stale:isStale,
+      active_alarms:(snapshot.alarms || [])
+        .filter(alarm => String(alarm.depot_id) === String(depot.depot_id) && alarm.status === 'active')
+        .map(alarm => toAlarmView(alarm, snapshot))
+    };
+    return row;
+  });
+  return { items:items.slice((page-1)*pageSize, page*pageSize), total:items.length, page, page_size:pageSize };
+}
+
+export function listAlarms(snapshot, query = {}) {
+  const page = Number(query.page || 1);
+  const pageSize = Number(query.page_size || 20);
+  let rows = snapshot.alarms || [];
+  for (const field of ['depot_id','material_id','kind','status'])
+    if (query[field]) rows = rows.filter(row => String(toAlarmView(row, snapshot)[field]) === String(query[field]));
+  if (query.start_time || query.end_time) rows = rows.filter(row => {
+    const time = parseTime(row.triggered_at);
+    return Number.isFinite(time) && (!query.start_time || time >= Date.parse(query.start_time)) &&
+      (!query.end_time || time < Date.parse(query.end_time));
+  });
+  const views = rows.map(row => toAlarmView(row, snapshot));
+  views.sort((a,b) => parseTime(b.triggered_at) - parseTime(a.triggered_at));
+  return { items:views.slice((page-1)*pageSize, page*pageSize), total:views.length, page, page_size:pageSize };
+}
+
+export function findAlarm(snapshot, id) {
+  const alarm = (snapshot.alarms || []).find(row => String(row.alarm_id) === String(id));
+  if (!alarm) throw new HttpError(404,'告警不存在');
+  return toAlarmView(alarm, snapshot);
+}

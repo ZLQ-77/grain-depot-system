@@ -1793,7 +1793,7 @@ export const apiDefinitions = [
     "permission": "logistics:write",
     "owner": "3号",
     "summary": "新增vehicles",
-    "state": "scaffold",
+    "state": "implemented",
     "body": "VehicleWrite",
     "response": "Vehicle"
   },
@@ -1803,7 +1803,7 @@ export const apiDefinitions = [
     "permission": "logistics:write",
     "owner": "3号",
     "summary": "修改vehicles",
-    "state": "scaffold",
+    "state": "implemented",
     "body": "VehicleWrite",
     "response": "Vehicle"
   },
@@ -1813,7 +1813,7 @@ export const apiDefinitions = [
     "permission": "logistics:write",
     "owner": "3号",
     "summary": "删除vehicles",
-    "state": "scaffold",
+    "state": "implemented",
     "response": "Vehicle"
   },
   {
@@ -1873,7 +1873,7 @@ export const apiDefinitions = [
     "permission": "logistics:write",
     "owner": "3号",
     "summary": "新增routes",
-    "state": "scaffold",
+    "state": "implemented",
     "body": "RouteWrite",
     "response": "Route"
   },
@@ -1883,7 +1883,7 @@ export const apiDefinitions = [
     "permission": "logistics:write",
     "owner": "3号",
     "summary": "修改routes",
-    "state": "scaffold",
+    "state": "implemented",
     "body": "RouteWrite",
     "response": "Route"
   },
@@ -1893,7 +1893,7 @@ export const apiDefinitions = [
     "permission": "logistics:write",
     "owner": "3号",
     "summary": "删除routes",
-    "state": "scaffold",
+    "state": "implemented",
     "response": "Route"
   },
   {
@@ -1952,7 +1952,7 @@ export const apiDefinitions = [
     "permission": "collection:create",
     "owner": "3号",
     "summary": "新增采集记录",
-    "state": "scaffold",
+    "state": "implemented",
     "body": "IotWrite"
   },
   {
@@ -2008,7 +2008,7 @@ export const apiDefinitions = [
     "permission": "collection:create",
     "owner": "3号",
     "summary": "新增采集记录",
-    "state": "scaffold",
+    "state": "implemented",
     "body": "WeatherWrite"
   },
   {
@@ -2063,7 +2063,7 @@ export const apiDefinitions = [
     "permission": "collection:create",
     "owner": "3号",
     "summary": "新增采集记录",
-    "state": "scaffold",
+    "state": "implemented",
     "body": "LocationWrite"
   },
   {
@@ -2072,7 +2072,7 @@ export const apiDefinitions = [
     "permission": "collection:create",
     "owner": "3号",
     "summary": "模拟采集",
-    "state": "scaffold",
+    "state": "implemented",
     "body": "SimulateIot"
   },
   {
@@ -2258,7 +2258,7 @@ export const apiDefinitions = [
     "permission": "threshold:read",
     "owner": "3号",
     "summary": "温湿度阈值查询",
-    "state": "scaffold",
+    "state": "implemented",
     "extension": true,
     "query": {
       "page": {
@@ -2286,7 +2286,7 @@ export const apiDefinitions = [
     "permission": "threshold:write",
     "owner": "3号",
     "summary": "设置温湿度阈值",
-    "state": "scaffold",
+    "state": "implemented",
     "extension": true,
     "body": "EnvironmentThresholdWrite",
     "response": "EnvironmentThreshold"
@@ -2297,7 +2297,7 @@ export const apiDefinitions = [
     "permission": "monitoring:read",
     "owner": "3号",
     "summary": "最新温湿度与超限状态",
-    "state": "scaffold",
+    "state": "implemented",
     "extension": true,
     "query": {
       "page": {
@@ -2325,7 +2325,7 @@ export const apiDefinitions = [
     "permission": "alarm:read",
     "owner": "3号（复用2号库存告警）",
     "summary": "告警列表",
-    "state": "scaffold",
+    "state": "implemented",
     "extension": true,
     "query": {
       "page": {
@@ -2377,7 +2377,7 @@ export const apiDefinitions = [
     "permission": "alarm:read",
     "owner": "3号",
     "summary": "告警详情",
-    "state": "scaffold",
+    "state": "implemented",
     "extension": true,
     "response": "Alarm"
   },

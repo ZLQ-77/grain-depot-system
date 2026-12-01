@@ -1,0 +1,181 @@
+// 6号：统计报表页面，挂进1号的动态页面框架（app.js 已预留 ./pages/reports/index.js）。
+// 三类报表（库存/流水/告警）共用同一套：筛选表单 + summary + 表格 + 分页 + CSV 导出。
+// 筛选口径与后端完全一致，CSV 用同一份筛选参数，只去掉 page/page_size。
+import { api, setToken } from '../../shared/api.js';
+import { h, field, table, pager, params, readForm, options, toISO8601, fail } from '../master/common.js';
+
+export const pages = [{ id: 'reports', label: '统计报表', view: 'report:read', file: '/pages/reports/index.js' }];
+
+// 三个报表的列定义、筛选字段、接口路径
+const REPORTS = {
+  inventory: {
+    label: '库存报表',
+    endpoint: '/reports/inventory',
+    filters: [['depot_id', '粮库'], ['material_id', '品种']],
+    columns: [
+      ['depot_name', '粮库'], ['material_name', '品种'], ['stock_quantity', '库存/吨'],
+      ['available_quantity', '可用/吨'], ['min_quantity', '最低库存'], ['is_low_text', '低库存']
+    ],
+    summary: [['stock_quantity', '库存合计/吨'], ['available_quantity', '可用合计/吨'], ['inventory_count', '库存组合数'], ['low_inventory_count', '低库存数']]
+  },
+  'stock-flows': {
+    label: '出入库流水报表',
+    endpoint: '/reports/stock-flows',
+    filters: [['depot_id', '粮库'], ['material_id', '品种'], ['flow_type', '类型'], ['start_time', '开始时间'], ['end_time', '结束时间']],
+    columns: [
+      ['depot_name', '粮库'], ['material_name', '品种'], ['flow_type_text', '类型'],
+      ['quantity', '数量/吨'], ['before_stock', '变更前'], ['after_stock', '变更后'],
+      ['operator_name', '经办人'], ['operation_time_text', '业务时间']
+    ],
+    summary: [['in_quantity', '入库合计/吨'], ['out_quantity', '出库合计/吨'], ['net_quantity', '净变动/吨'], ['flow_count', '流水笔数']]
+  },
+  alarms: {
+    label: '告警报表',
+    endpoint: '/reports/alarms',
+    filters: [['depot_id', '粮库'], ['material_id', '品种'], ['kind', '类别'], ['status', '状态'], ['start_time', '开始时间'], ['end_time', '结束时间']],
+    columns: [
+      ['depot_name', '粮库'], ['material_name', '品种'], ['kind', '类别'],
+      ['trigger_value', '触发值'], ['latest_value', '最新值'], ['status_text', '状态'],
+      ['triggered_at_text', '触发时间'], ['recovered_at_text', '恢复时间']
+    ],
+    summary: [['event_count', '告警总数'], ['active_count', '活跃告警'], ['recovered_count', '已恢复']]
+  }
+};
+const FILTER_LABELS = {
+  depot_id: label => field(label, 'depot_id', { tag: 'select', options: [['', '全部']] }),
+  material_id: label => field(label, 'material_id', { tag: 'select', options: [['', '全部']] }),
+  flow_type: label => field(label, 'flow_type', { tag: 'select', options: [['', '全部'], ['in', '入库'], ['out', '出库']] }),
+  kind: label => field(label, 'kind', { tag: 'select', options: [['', '全部'], ['stock', '库存'], ['temperature', '温度'], ['humidity', '湿度']] }),
+  status: label => field(label, 'status', { tag: 'select', options: [['', '全部'], ['active', '活跃'], ['recovered', '已恢复']] }),
+  start_time: label => field(label, 'start_time', { attrs: { type: 'datetime-local' } }),
+  end_time: label => field(label, 'end_time', { attrs: { type: 'datetime-local' } })
+};
+const percent = v => v === null || v === undefined ? '—' : v;
+
+// CSV 导出：api() 强制解析 JSON，不能用于 text/csv，这里单独 fetch + blob 下载。
+// 带 token，筛选参数与查询共用同一份，仅去掉 page/page_size。
+async function downloadCsv(ctx, endpoint, query) {
+  const exportQuery = { ...query };
+  delete exportQuery.page; delete exportQuery.page_size;
+  const token = sessionStorage.getItem('grain_token');
+  let response;
+  try {
+    response = await fetch('/api' + endpoint + '/export?' + params(exportQuery), {
+      headers: token ? { Authorization: 'Bearer ' + token } : {}
+    });
+  } catch {
+    ctx.notice('无法连接后端，导出失败', 'error'); return;
+  }
+  if (response.status === 401) { setToken(null); location.reload(); return; }
+  if (!response.ok) {
+    let message = '导出失败';
+    try { message = (await response.json()).message || message; } catch {}
+    ctx.notice(message, 'error'); return;
+  }
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const a = h('a', { href: url, download: endpoint.split('/').pop() + '-report.csv' });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  ctx.notice('CSV 已开始下载（含 UTF-8 BOM，可直接用 Excel 打开）');
+}
+
+export async function render(root, ctx) {
+  root.classList.add('reports-page');
+  root.replaceChildren();
+  const state = { current: 'inventory', page: 1 };
+
+  const tabs = h('div', { class: 'tabs' });
+  const filterBox = h('div');
+  const summaryBox = h('div', { class: 'metrics' });
+  const listBox = h('div', { class: 'table-wrap' });
+  const pagerBox = h('div');
+  const exportBox = h('div', { class: 'report-footer' });
+
+  // 预拉粮库、品种下拉（与流水页同一个来源）
+  let depots = [], materials = [];
+  try {
+    [depots, materials] = await Promise.all([
+      options('/depots', 'depot_id', 'depot_name'),
+      options('/materials', 'material_id', 'material_name')
+    ]);
+  } catch (error) { fail(ctx, error); }
+  const dn = Object.fromEntries(depots), mn = Object.fromEntries(materials);
+
+  function buildTabs() {
+    tabs.replaceChildren(...Object.entries(REPORTS).map(([id, r]) =>
+      h('button', {
+        type: 'button', class: 'tab' + (id === state.current ? ' active' : ''),
+        text: r.label,
+        onclick: () => { if (state.current === id) return; state.current = id; state.page = 1; buildTabs(); buildFilter(); load(); }
+      })
+    ));
+  }
+
+  function buildFilter() {
+    const cfg = REPORTS[state.current];
+    const form = h('form', { class: 'filters', onsubmit: async e => { e.preventDefault(); state.page = 1; await load(); } });
+    for (const [key, label] of cfg.filters) {
+      const node = FILTER_LABELS[key](label);
+      const control = node.querySelector('input,select');
+      if (key === 'depot_id') control.replaceChildren(h('option', { value: '', text: '全部粮库' }), ...depots.map(([v, t]) => h('option', { value: v, text: t })));
+      if (key === 'material_id') control.replaceChildren(h('option', { value: '', text: '全部品种' }), ...materials.map(([v, t]) => h('option', { value: v, text: t })));
+      form.append(node);
+    }
+    form.append(h('button', { type: 'submit', text: '查询' }));
+    form.append(h('button', { type: 'button', text: '重置', onclick: () => { form.reset(); state.page = 1; load(); } }));
+    filterBox.replaceChildren(form);
+  }
+
+  // 收集筛选参数，供查询与导出共用（唯一口径）
+  function currentQuery() {
+    const form = filterBox.querySelector('form');
+    const v = readForm(form);
+    const q = { page: state.page, page_size: 20 };
+    for (const [key] of REPORTS[state.current].filters) {
+      const value = v[key];
+      q[key] = (key === 'start_time' || key === 'end_time') && value ? toISO8601(value) : (value || '');
+    }
+    return q;
+  }
+
+  async function load() {
+    const cfg = REPORTS[state.current];
+    const query = currentQuery();
+    try {
+      const data = await api(cfg.endpoint + '?' + params(query));
+      summaryBox.replaceChildren(...cfg.summary.map(([key, label]) =>
+        h('article', { class: 'metric' }, h('small', { text: label }), h('strong', { text: String(data.summary?.[key] ?? 0) }))
+      ));
+      const rows = (data.items || []).map(r => ({
+        ...r,
+        depot_name: r.depot_name || dn[String(r.depot_id)] || r.depot_id || '—',
+        material_name: r.material_name || (r.material_id ? mn[String(r.material_id)] || r.material_id : '—'),
+        flow_type_text: r.flow_type === 'in' ? '入库' : r.flow_type === 'out' ? '出库' : '—',
+        is_low_text: r.is_low === true ? '是' : '否',
+        status_text: r.status === 'active' ? '活跃' : r.status === 'recovered' ? '已恢复' : '—',
+        operation_time_text: r.operation_time ? new Date(r.operation_time).toLocaleString('zh-CN', { hour12: false }) : '—',
+        triggered_at_text: r.triggered_at ? new Date(r.triggered_at).toLocaleString('zh-CN', { hour12: false }) : '—',
+        recovered_at_text: r.recovered_at ? new Date(r.recovered_at).toLocaleString('zh-CN', { hour12: false }) : '—'
+      }));
+      listBox.replaceChildren(table(cfg.columns, rows));
+      pagerBox.replaceChildren(pager(data, p => { state.page = p; load(); }));
+      if (data.pending) ctx.notice('告警数据待接口接入；当前显示为 0 属正常，不代表没有告警。');
+      exportBox.replaceChildren(
+        h('span', { text: `共 ${data.total ?? 0} 条 · 导出最多 10000 条，超限请缩小筛选范围` }),
+        h('button', {
+          type: 'button', text: '导出 CSV',
+          onclick: () => downloadCsv(ctx, cfg.endpoint, query)
+        })
+      );
+    } catch (error) { fail(ctx, error); }
+  }
+
+  root.append(
+    tabs,
+    h('p', { class: 'hint', text: '数据说明：库存为当前库存快照；流水与告警可按时间筛选。summary 基于全部筛选结果，不是当前页。导出与页面使用同一份筛选条件。' }),
+    filterBox, summaryBox, listBox, pagerBox, exportBox
+  );
+  buildTabs(); buildFilter();
+  await load();
+}
