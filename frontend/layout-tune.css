@@ -79,3 +79,10 @@ body .page-content .filters>button{min-width:110px}
   body .overview-page .ov-hero{padding:30px 22px}
   body .overview-page .ov-hero-mode{position:static;display:inline-block;margin-top:14px}
 }
+
+/* 单库账号不预留第二张卡片的位置，详情紧邻列表。 */
+body .overview-page .ov-split.is-single-depot{grid-template-columns:minmax(280px,.85fr) minmax(0,1.4fr);gap:24px}
+body .overview-page .is-single-depot .ov-waterfall{display:grid;grid-template-columns:minmax(0,1fr);columns:auto;gap:16px}
+body .overview-page .is-single-depot .ov-depot-card{width:100%;max-width:none;box-sizing:border-box;margin:0}
+body .overview-page .is-single-depot .ov-section-head{flex-wrap:wrap;gap:12px}
+@media(max-width:1150px){body .overview-page .ov-split.is-single-depot{grid-template-columns:minmax(0,1fr)}}

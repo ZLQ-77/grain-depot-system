@@ -156,6 +156,7 @@ export async function render(container, ctx) {
       node.dataset.id = String(d.depot_id);
       return node;
     });
+    split.classList.toggle('is-single-depot', cards.length === 1);
     waterfall.replaceChildren(...cards);
     if (cards.length) {
       cards[0].classList.add('selected');

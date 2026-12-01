@@ -164,3 +164,25 @@ body .gis-command .gis-dialog-body .gis-stock-row small{font-size:11px}
 body .gis-command .gis-dialog-footer{padding:14px 25px;border-top:1px solid #2a5062;display:flex;justify-content:flex-end;flex-shrink:0}
 body .gis-command .gis-dialog-footer button{min-width:85px;font-size:12px;padding:7px 19px;min-height:36px}
 @media(max-width:600px){body .gis-reserve-dialog{max-height:90dvh;width:calc(100vw - 24px)}body .gis-command .gis-dialog-header{padding:17px 18px}body .gis-command .gis-dialog-body{padding:18px}body .gis-command .gis-dialog-body .gis-selected-title h3{font-size:20px}body .gis-command .gis-dialog-footer{padding:12px 18px}}
+
+/* 调度视图：标题固定、详情独立滚动，路线收进目录。 */
+body .gis-command .gis-side{display:flex;flex-direction:column;overflow:hidden;padding-top:16px}
+body .gis-command .gis-side>.gis-panel-title{flex:0 0 auto;margin:0 0 12px;background:#0c2535;position:relative;z-index:1}
+body .gis-command .gis-side>.gis-details{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;columns:auto;padding-right:7px;scrollbar-gutter:stable}
+body .gis-command .gis-layout{height:max(560px,calc(100dvh - 260px))}
+body .gis-command .gis-directory-routes{margin-top:16px;border-top:1px solid #285064;padding-top:12px;flex:0 0 auto}
+body .gis-command .gis-directory-routes summary{cursor:pointer;font-size:13px;color:#bcdce5;padding:5px 0 10px}
+body .gis-command .gis-directory-routes .gis-route-list{grid-template-columns:1fr;gap:10px}
+body .gis-command .gis-directory-routes .gis-logistics-item{padding:10px;background:#08202e;border:1px solid #254c5f;border-radius:6px;gap:8px}
+body .gis-command .gis-directory-routes .gis-logistics-item>strong{width:100%;line-height:1.6}
+body .gis-command .gis-directory-routes .gis-logistics-item>button{margin-left:0;font-size:11px}
+body .gis-command .gis-transport-dock{padding:8px 12px;margin-top:10px}
+body .gis-command .gis-transport-dock .gis-message{border:0;margin:0;padding:0;font-size:11px;line-height:1.6}
+body .gis-command .gis-more{border:1px solid #285b70;border-radius:7px;background:#0b2534;margin-top:10px;padding:10px 14px}
+body .gis-command .gis-more summary{text-align:left;font-size:12px;color:#b8dae4;cursor:pointer;padding:3px}
+body .gis-command .alarm-metric[role=button]{cursor:pointer}
+body .gis-command .alarm-metric[role=button]:hover{border-color:#e5bb65;box-shadow:0 0 16px #e5bb651c}
+body .gis-command .alarm-metric[role=button]:focus-visible{outline:2px solid #f0cf86;outline-offset:3px}
+body .gis-command .gis-chip.disabled{color:#ffc2c2;border-color:#ad5555;background:#682d3a66}
+@media(max-width:950px){body .gis-command .gis-layout{height:auto}body .gis-command .gis-side{height:520px;max-height:none}body .gis-command .gis-side>.gis-details{columns:auto}body .gis-command .gis-directory{height:620px}body .gis-command .gis-map-column{height:620px}}
+@media(max-width:600px){body .gis-command .gis-directory{height:auto;max-height:none}body .gis-command .gis-map-column{height:480px}body .gis-command .gis-side{height:auto}body .gis-command .gis-side>.gis-details{overflow:visible}body .gis-command .gis-directory-routes .gis-route-list{grid-template-columns:1fr}}

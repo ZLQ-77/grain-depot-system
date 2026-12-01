@@ -174,7 +174,7 @@ try {
   const health = await api('/health');
   state.mode = health.data_mode;
   $('login-help').textContent = state.mode === 'demo' ? '只读演示账号：admin / keeper / dispatcher；密码 GrainDemo123!。保存业务数据请使用MySQL模式。' : '已连接数据库。请使用组内分配的账号和系统登录密码。';
-  $('mode').textContent = state.mode === 'demo' ? '只读演示模式' : 'MySQL 模式';
+  $('mode').textContent = state.mode === 'demo' ? '只读演示' : '业务服务已连接';
   if (sessionStorage.getItem('grain_token')) {
     state.user = await sessionUser(await api('/auth/me'));
     renderMenu();
