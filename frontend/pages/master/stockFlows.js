@@ -108,6 +108,6 @@ export async function render(root, ctx) {
     } catch (error) { fail(ctx, error); }
   }
 
-  root.append(h('p', { class: 'hint', text: '登记失败（如库存不足）时重试会沿用同一个请求号，后端保证不会重复扣库。' }), filter, form, listBox, pagerBox);
+  root.append(filter, form, listBox, pagerBox);
   await load();
 }

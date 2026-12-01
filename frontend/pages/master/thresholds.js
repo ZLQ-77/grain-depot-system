@@ -79,6 +79,6 @@ export async function render(root, ctx) {
     } catch (error) { fail(ctx, error); }
   }
 
-  root.append(h('p', { class: 'hint', text: '阈值按粮库 + 品种组合设置；严格低于最低值才预警，等于最低值视为正常；未配置显示"未配置"。' }), filter, form, listBox, pagerBox);
+  root.append(filter, form, listBox, pagerBox);
   await load();
 }
