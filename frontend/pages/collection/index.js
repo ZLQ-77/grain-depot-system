@@ -8,5 +8,5 @@ export const pages = [
   { id: 'collection-alarms', label: '温湿度告警', view: 'alarm:read', file: '/pages/collection/alarms.js' },
   { id: 'collection-prices', label: '粮食价格与预警', view: 'alarm:read', file: '/pages/collection/prices.js' },
   { id: 'collection-conditions', label: '实时天气与路况', view: 'data:read', file: '/pages/collection/conditions.js' },
-  { id: 'collection-backups', label: '备份还原', view: 'user:read', file: '/pages/collection/backups.js' }
+  { id: 'collection-backups', label: '备份还原', view: 'backup:read', file: '/pages/collection/backups.js' }
 ];

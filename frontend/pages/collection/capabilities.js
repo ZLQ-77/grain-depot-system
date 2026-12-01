@@ -12,23 +12,20 @@ export function serverContract(ctx) {
 
 export const supplemental = Object.freeze({
   prices: '/prices', priceAlarms: '/prices/alarms', weather: '/weather/current', traffic: '/traffic/routes',
-  rooms: '/storage-rooms', backups: '/backups', restore: '/backups/{backup_id}/restore'
+  rooms: '/storage-rooms'
 });
 
-export function supports(contract, method, path, { query = [], body = [], permission, fixed = {} } = {}) {
+export function supports(contract, method, path, { query = [], body = [], permission } = {}) {
   const operation = contract?.paths?.[`/api${path}`]?.[method];
   if (!['implemented', 'readonly'].includes(operation?.['x-implementation'])) return false;
   if (method !== 'get' && operation['x-implementation'] !== 'implemented') return false;
   if (permission && operation['x-permission'] !== permission) return false;
   if (!query.every(name => operation.parameters?.some(field => field.in === 'query' && field.name === name))) return false;
-  if (!body.length && !Object.keys(fixed).length) return true;
+  if (!body.length) return true;
   const schema = operation.requestBody?.content?.['application/json']?.schema;
   const properties = (schema?.$ref?.startsWith('#/components/schemas/')
     ? contract.components?.schemas?.[schema.$ref.split('/').at(-1)] : schema)?.properties;
-  return body.every(name => Object.hasOwn(properties ?? {}, name)) && Object.entries(fixed).every(([name, value]) => {
-    const field = properties?.[name];
-    return field?.const === value || (field?.enum?.length === 1 && field.enum[0] === value);
-  });
+  return body.every(name => Object.hasOwn(properties ?? {}, name));
 }
 
 export function hasRoomDirectory(contract) {
