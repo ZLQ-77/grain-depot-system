@@ -6,16 +6,16 @@
   <title>Grain Shield · 粮库数据中心</title>
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./pages/master/master.css">
-  <link rel="stylesheet" href="./technology.css?v=1">
+  <link rel="stylesheet" href="./technology.css?v=4">
   <script src="./bootstrap.js" defer></script>
 </head>
-<body>
+<body class="theme-dark">
   <noscript>此系统需要启用JavaScript，请启用后通过后端启动地址访问。</noscript>
   <aside>
     <div class="brand"><span class="brand-mark" aria-hidden="true">GS</span><span>Grain Shield</span></div>
     <p class="subtitle">粮库数据中心</p>
     <nav id="nav" aria-label="模块导航"></nav>
-    <footer>粮库管理平台<br>粮库 / 出入库 / 预警</footer>
+    <footer><b>GRAIN SHIELD</b>智慧粮库管理平台<span> · 第 11 组</span></footer>
   </aside>
   <main>
     <header>
@@ -29,13 +29,22 @@
     <p class="notice" id="notice" role="status">正在检查服务状态…</p>
 
     <section id="login-panel" class="panel">
-      <h2>登录系统</h2>
-      <p id="login-help">请使用组内分配的账号登录。系统正在检查运行模式。</p>
-      <form id="login">
-        <label>用户名<input name="username" value="dispatcher" autocomplete="username" required maxlength="50"></label>
-        <label>密码<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
-        <button type="submit">登录并查看</button>
-      </form>
+      <div class="login-aside">
+        <span class="la-kicker">GRAIN SHIELD · WMS</span>
+        <h2>粮食仓储<br>数据管理中心</h2>
+        <p>主数据、库存流转、阈值预警一体化管理，让每一吨粮食都有据可查。</p>
+        <span class="la-foot">第 11 组 · 信息系统分析与设计</span>
+      </div>
+      <div class="login-main">
+        <span class="lm-kicker">SECURE ACCESS</span>
+        <h3>登录系统</h3>
+        <p id="login-help">请使用组内分配的账号登录。系统正在检查运行模式。</p>
+        <form id="login">
+          <label>用户名<input name="username" value="dispatcher" autocomplete="username" required maxlength="50"></label>
+          <label>密码<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
+          <button type="submit">登录并查看</button>
+        </form>
+      </div>
     </section>
 
     <div id="workspace" hidden>

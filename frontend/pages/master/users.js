@@ -83,6 +83,6 @@ export async function render(root, ctx) {
     } catch (error) { fail(ctx, error); }
   }
 
-  root.append(h('p', { class: 'hint', text: '用户停用后，旧令牌下次请求即失效（后端实时读取用户状态）。' }), filter, form, listBox, pagerBox);
+  root.append(filter, form, listBox, pagerBox);
   await load();
 }

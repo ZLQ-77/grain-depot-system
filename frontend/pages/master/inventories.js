@@ -80,6 +80,6 @@ export async function render(root, ctx) {
     } catch (error) { fail(ctx, error); }
   }
 
-  root.append(h('p', { class: 'hint', text: '提示：库存数量只能通过「出入库登记」改变，创建组合时固定为 0。' }), filter, form, listBox, pagerBox);
+  root.append(filter, form, listBox, pagerBox);
   await load();
 }

@@ -7,6 +7,7 @@ const $ = id => document.getElementById(id);
 // 4号负责的菜单。view 是"能看到菜单"的权限，页面内部的写按钮再单独判断。
 // 1号定稿：公共导航由4号统一维护，5/6号只提供页面入口，不各自重写侧边栏。
 const MENU = [
+  { id: 'overview',    label: '工作台',              view: 'data:read',        file: 'overview' },
   { id: 'depots',      label: '粮库管理',            view: 'data:read',        file: 'depots' },
   { id: 'materials',   label: '粮食品种管理',        view: 'data:read',        file: 'materials' },
   { id: 'inventories', label: '库存管理',            view: 'data:read',        file: 'inventories' },
