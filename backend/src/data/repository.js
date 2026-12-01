@@ -4,7 +4,8 @@ import { demoSnapshot, demoUsers } from './demo.js';
 export const tables = Object.freeze({
   depots:'t_grain_depot', materials:'t_grain_material', inventories:'t_grain_inventory',
   weather:'t_weather_data', iot:'t_iot_data', vehicles:'t_vehicle',
-  locations:'t_vehicle_location', routes:'t_route'
+  locations:'t_vehicle_location', routes:'t_route',
+  envThresholds:'t_environment_threshold', alarms:'t_alarm_event'
 });
 function normalize(row) {
   return Object.fromEntries(Object.entries(row).map(([key, value]) =>
@@ -12,12 +13,63 @@ function normalize(row) {
 }
 export function createRepository(mode = config.mode) {
   const pool = mode === 'mysql' ? mysql.createPool(config.db) : null;
+  // demo 模式也要可写，因此保留一份可变副本；mysql 模式仍以数据库为准。
+  const state = structuredClone(demoSnapshot);
+  let sequence = 0;
+  function nextId(key, idKey) {
+    if (pool) return String(Date.now() * 1000 + (sequence++ % 1000));
+    let max = 0;
+    for (const row of state[key] || []) { const n = Number(row[idKey]); if (Number.isFinite(n) && n > max) max = n; }
+    return String(max + 1);
+  }
+  async function selectTable(key) {
+    if (!pool) return structuredClone(state[key] || []);
+    const [rows] = await pool.query('SELECT * FROM ' + tables[key]);
+    return rows.map(normalize);
+  }
+  async function selectRow(key, idKey, id) {
+    const rows = await selectTable(key);
+    return rows.find(row => String(row[idKey]) === String(id)) || null;
+  }
+  async function insertRow(key, row) {
+    if (!pool) {
+      const copy = structuredClone(row);
+      (state[key] ||= []).push(copy);
+      return structuredClone(copy);
+    }
+    const columns = Object.keys(row);
+    await pool.execute(`INSERT INTO ${tables[key]} (${columns.join(',')}) VALUES (${columns.map(()=>'?').join(',')})`,
+      columns.map(column => row[column] === undefined ? null : row[column]));
+    return row;
+  }
+  async function updateRow(key, idKey, id, patch) {
+    if (!pool) {
+      const row = (state[key] || []).find(item => String(item[idKey]) === String(id));
+      if (!row) return null;
+      Object.assign(row, patch);
+      return structuredClone(row);
+    }
+    const columns = Object.keys(patch);
+    if (!columns.length) return selectRow(key, idKey, id);
+    await pool.execute(`UPDATE ${tables[key]} SET ${columns.map(column=>column+'=?').join(',')} WHERE ${idKey}=?`,
+      [...columns.map(column => patch[column] === undefined ? null : patch[column]), id]);
+    return selectRow(key, idKey, id);
+  }
+  async function deleteRow(key, idKey, id) {
+    if (!pool) {
+      const index = (state[key] || []).findIndex(item => String(item[idKey]) === String(id));
+      if (index < 0) return false;
+      state[key].splice(index, 1);
+      return true;
+    }
+    const [result] = await pool.execute(`DELETE FROM ${tables[key]} WHERE ${idKey}=?`, [id]);
+    return result.affectedRows > 0;
+  }
   return {
-    mode,
-    pool,
+    mode, pool, tables, nextId,
     async ping() { if (pool) await pool.query('SELECT 1'); return true; },
     async getSnapshot() {
-      if (!pool) return structuredClone(demoSnapshot);
+      if (!pool) return structuredClone(state);
       const connection = await pool.getConnection();
       try {
         await connection.query("SET time_zone = '+08:00'");
@@ -44,6 +96,7 @@ export function createRepository(mode = config.mode) {
       const [rows] = await pool.execute('SELECT * FROM t_user WHERE user_id = ? LIMIT 1', [id]);
       return rows[0] && normalize(rows[0]);
     },
+    selectTable, selectRow, insertRow, updateRow, deleteRow,
     async close() { if (pool) await pool.end(); }
   };
 }
