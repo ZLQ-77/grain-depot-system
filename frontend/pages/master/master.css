@@ -1,0 +1,12 @@
+/* 4号业务页面的补充样式；公共样式仍用 /style.css */
+.filters, .edit-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 14px 0; }
+.edit-form { border-top: 1px solid var(--border, #dce6df); padding-top: 16px; }
+.edit-form legend { font-size: 14px; color: #3d6d50; }
+.table-wrap { overflow: auto; }
+.row-actions { display: flex; gap: 8px; }
+.row-actions button { min-height: 32px; padding: 4px 10px; font-size: 13px; }
+.pager { display: flex; align-items: center; gap: 12px; margin: 14px 0; }
+.pager button { min-height: 32px; padding: 4px 12px; }
+tr.low td { background: #fff2f0; color: #b42318; }
+.notice[data-kind="error"] { border-color: #f3b7b0; background: #fff2f0; color: #b42318; }
+.hint { font-size: 13px; color: #657b70; }

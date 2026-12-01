@@ -37,7 +37,12 @@ test('最终权限矩阵：管理员维护、仓管员作业、调度员只读�
  }
  for(const who of ['admin','keeper','dispatcher']){
    assert.equal((await call(who,'GET','/alarms')).status,501);
-   assert.equal((await call(who,'GET','/reports/inventory/export')).status,501);
+   const csv=await fetch(base+'/api/reports/inventory/export',{headers:{Authorization:'Bearer '+sessions[who].token}});
+   assert.equal(csv.status,200);
+   assert.match(csv.headers.get('Content-Type'),/text\/csv/);
+   const bytes=Buffer.from(await csv.arrayBuffer());
+   assert.deepEqual([...bytes.subarray(0,3)],[0xef,0xbb,0xbf]);
+   assert.match(bytes.toString('utf8'),/粮库编码/);
    assert.equal((await call(who,'GET','/meta/permissions')).data.data.role,sessions[who].user.role);
  }
  assert.equal((await call('keeper','POST','/stock-flows',{...flow,operator_user_id:'1'})).status,400);
@@ -66,7 +71,7 @@ test('会话沿用当前数据库角色；角色变更、停用即时生效',asy
  const base='http://127.0.0.1:'+server.address().port;
  const login=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'admin',password:'GrainDemo123!'})});
  const headers={Authorization:'Bearer '+(await login.json()).data.token,'Content-Type':'application/json'};
- assert.equal((await fetch(base+'/api/users',{headers})).status,501);
+ assert.equal((await fetch(base+'/api/users',{headers})).status,200);
  role='调度员';assert.equal((await fetch(base+'/api/users',{headers})).status,403);
  status='停用';assert.equal((await fetch(base+'/api/auth/me',{headers})).status,401);
 });

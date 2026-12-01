@@ -5964,7 +5964,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -6092,7 +6092,7 @@
         },
         "x-owner": "1号/用户管理接手人",
         "x-permission": "user:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       },
       "post": {
         "summary": "新增用户",
@@ -6105,7 +6105,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -6218,7 +6218,7 @@
         },
         "x-owner": "1号/用户管理接手人",
         "x-permission": "user:write",
-        "x-implementation": "scaffold",
+        "x-implementation": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -6252,7 +6252,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -6363,7 +6363,7 @@
         },
         "x-owner": "1号/用户管理接手人",
         "x-permission": "user:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       },
       "put": {
         "summary": "修改用户或停用",
@@ -6385,7 +6385,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -6498,7 +6498,7 @@
         },
         "x-owner": "1号/用户管理接手人",
         "x-permission": "user:write",
-        "x-implementation": "scaffold",
+        "x-implementation": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -9759,6 +9759,21 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "phone": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "正常",
+              "停用"
+            ]
+          },
+          "create_time": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
           "user_id": {
             "$ref": "#/components/schemas/Id"
           },
@@ -10628,6 +10643,13 @@
           },
           "time": {
             "$ref": "#/components/schemas/Timestamp"
+          },
+          "api_contract_version": {
+            "type": "string",
+            "description": "前端启动所需接口版本",
+            "enum": [
+              "1.0"
+            ]
           }
         }
       },

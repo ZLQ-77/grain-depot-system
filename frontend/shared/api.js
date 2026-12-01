@@ -4,16 +4,27 @@ export function setToken(token) {
   else sessionStorage.removeItem('grain_token');
 }
 export async function api(path, options = {}) {
+  const {withResponse=false,...requestOptions}=options;
   const token=sessionStorage.getItem('grain_token');
-  const body=options.body===undefined ? undefined : typeof options.body==='string' ? options.body : JSON.stringify(options.body);
-  const response=await fetch(path.startsWith('/api/') ? path : '/api'+path, {
-    ...options, body, headers:{
-      ...(body!==undefined ? {'Content-Type':'application/json'} : {}),
-      ...(token ? {Authorization:'Bearer '+token} : {}),
-      ...options.headers
-    }
-  });
-  const payload=await response.json();
+  const body=requestOptions.body===undefined ? undefined : typeof requestOptions.body==='string' ? requestOptions.body : JSON.stringify(requestOptions.body);
+  let response;
+  try {
+    response=await fetch(path.startsWith('/api/') ? path : '/api'+path, {
+      ...requestOptions,body,headers:{
+        ...(body!==undefined ? {'Content-Type':'application/json'} : {}),
+        ...(token ? {Authorization:'Bearer '+token} : {}),
+        ...requestOptions.headers
+      }
+    });
+  }catch{
+    throw new Error('无法连接后端，请确认已启动系统，并通过系统地址访问。');
+  }
+  let payload;
+  try{payload=await response.json();}
+  catch{
+    const error=new Error('接口没有返回有效数据，请通过系统启动地址访问，不要使用HTML静态预览。');
+    error.status=response.status;throw error;
+  }
   if(!response.ok || payload.code!==0) {
     if(response.status===401) setToken(null);
     const error=new Error(payload.message || '请求失败');
@@ -21,5 +32,5 @@ export async function api(path, options = {}) {
     error.details=payload.data;
     throw error;
   }
-  return payload.data;
+  return withResponse ? {data:payload.data,status:response.status,headers:response.headers} : payload.data;
 }

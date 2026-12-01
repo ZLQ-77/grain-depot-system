@@ -1,84 +1,169 @@
-import { api } from './api.js';
+// 公共壳：登录/会话、按权限生成菜单、页面切换、统一错误提示。
+// 业务页面一律动态 import，避免把业务代码堆在本文件里。
+import { api, setToken } from './shared/api.js';
+
 const $ = id => document.getElementById(id);
-const modules = [
-  ['GIS聚合数据','/gis/overview'],
-  ['粮库管理','/depots'],['粮食物资','/materials'],['库存管理','/inventories'],
-  ['粮情采集','/collections/iot'],['气象采集','/collections/weather'],
-  ['车辆定位','/collections/locations'],['车辆档案','/vehicles'],['运输路线','/routes']
+
+// 4号负责的菜单。view 是"能看到菜单"的权限，页面内部的写按钮再单独判断。
+// 1号定稿：公共导航由4号统一维护，5/6号只提供页面入口，不各自重写侧边栏。
+const MENU = [
+  { id: 'depots',      label: '粮库管理',            view: 'data:read',        file: 'depots' },
+  { id: 'materials',   label: '粮食品种管理',        view: 'data:read',        file: 'materials' },
+  { id: 'inventories', label: '库存管理',            view: 'data:read',        file: 'inventories' },
+  { id: 'stockFlows',  label: '出入库登记与流水',    view: 'stock-flow:read',  file: 'stockFlows' },
+  { id: 'thresholds',  label: '最低库存与预警',      view: 'threshold:read',   file: 'thresholds' },
+  { id: 'users',       label: '用户管理',            view: 'user:read',        file: 'users' }
 ];
-let selected = 0;
-let currentMode = 'demo';
-const showMessage = message => { $('notice').textContent=message; };
+
+// 5/6号的页面用"可选动态导入"接进来：他们把文件放好即可，不用改本文件。
+// 每个模块导出 pages = [{id,label,view,file}]，file 可写 '/pages/gis/index.js' 这类以 / 开头的路径。
+// 这是4号独占的挂载机制：新增 GIS/报表/监测菜单项只能由你在下面的列表里加路径。
+const extraPages = [];
+for (const path of [
+  './pages/collection/index.js',
+  './pages/logistics/index.js',
+  './pages/gis/index.js',
+  './pages/reports/index.js'
+]) {
+  try {
+    const mod = await import(path);
+    if (Array.isArray(mod.pages)) extraPages.push(...mod.pages);
+  } catch (_) {
+    // 文件还不存在时忽略；不影响 4 号页面运行
+  }
+}
+
+const state = { user: null, mode: 'demo', current: null };
+let pageGeneration = 0;
+
+function notice(message, kind = 'info') {
+  $('notice').textContent = message;
+  $('notice').dataset.kind = kind;
+}
+
+async function sessionUser(user) {
+  if(Array.isArray(user?.permissions)) return user;
+  try {
+    const access=await api('/meta/permissions');
+    if(access.role===user?.role && Array.isArray(access.permissions)) return {...user,permissions:access.permissions};
+  } catch (_) {}
+  throw new Error('当前后端仍是旧版本，请在原终端按Ctrl+C停止，再运行npm.cmd start后重新登录。');
+}
 function setLoggedIn(value) {
-  $('login-panel').hidden=value; $('workspace').hidden=!value; $('logout').hidden=!value;
-}
-function drawTable(rows, columns) {
-  $('table').replaceChildren(); $('empty').hidden=rows.length>0;
-  if (!rows.length) return;
-  const table=document.createElement('table'); const head=document.createElement('tr');
-  for (const [key,label] of columns) { const th=document.createElement('th'); th.textContent=label||key; head.append(th); }
-  const thead=document.createElement('thead'); thead.append(head); table.append(thead);
-  const tbody=document.createElement('tbody');
-  for (const row of rows) {
-    const tr=document.createElement('tr');
-    for (const [key] of columns) { const td=document.createElement('td'); td.textContent=row[key]??'—'; tr.append(td); }
-    tbody.append(tr);
-  }
-  table.append(tbody); $('table').append(table);
-}
-function metrics(summary) {
-  $('metrics').replaceChildren();
-  for (const [label,value] of [['粮库数量',summary.depot_count],['库存总量 / 吨',summary.stock_quantity],['可用库存 / 吨',summary.available_quantity],['车辆数量',summary.vehicle_count]]) {
-    const card=document.createElement('article'); card.className='metric';
-    const small=document.createElement('small'); small.textContent=label;
-    const strong=document.createElement('strong'); strong.textContent=Number(value).toLocaleString('zh-CN');
-    card.append(small,strong); $('metrics').append(card);
+  $('login-panel').hidden = value;
+  $('workspace').hidden = !value;
+  $('logout').hidden = !value;
+  $('user-info').hidden = !value;
+  if (value && state.user) {
+    $('user-info').textContent = `${state.user.real_name || state.user.username}（${state.user.role}）`;
   }
 }
-async function load() {
-  const [title,path]=modules[selected];
-  $('section-title').textContent=title;
-  $('filters').hidden=selected!==0;
-  $('section-note').textContent=selected===0?'粮库及库存数据联调入口，正式地图由6号接入。':'当前为只读联调列表，业务管理表单待接入。';
-  $('refresh').disabled=true;
-  try {
-    const query=selected===0?'?'+new URLSearchParams(new FormData($('filters'))):'';
-    const data=await api(path+query);
-    if (selected===0) {
-      metrics(data.summary);
-      drawTable(data.depots,[['depot_name','粮库'],['area_code','地区'],['status','运行状态'],['stock_quantity','库存 / 吨'],['available_quantity','可用 / 吨'],['longitude','经度'],['latitude','纬度']]);
-    } else {
-      const rows=data.items;
-      drawTable(rows,rows.length?Object.keys(rows[0]).map(key=>[key,key]):[]);
-    }
-    $('json').textContent=JSON.stringify(data,null,2);
-    document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('active',i===selected));
-    showMessage((currentMode==='demo'?'只读演示模式 · 使用虚构样例，未连接MySQL。':'MySQL模式 · 已读取数据库。')+' 当前数据加载成功。');
-  } catch(error) {
-    showMessage(error.message);
-    if(error.status===401) setLoggedIn(false);
-  } finally { $('refresh').disabled=false; }
+
+// 传给每个业务页面的上下文：拿 api、拿权限、写提示，页面里不再自己造轮子。
+function ctx() {
+  return {
+    api,
+    user: state.user,
+    mode: state.mode,
+    notice,
+    can: perm => !!state.user?.permissions?.includes(perm)
+  };
 }
-modules.forEach(([label],index)=>{
-  const button=document.createElement('button'); button.textContent=label; button.type='button';
-  button.onclick=()=>{selected=index;if(!$('workspace').hidden)load();}; $('nav').append(button);
-});
-$('login').onsubmit=async event=>{
-  event.preventDefault(); const button=event.submitter; button.disabled=true;
+
+function renderMenu() {
+  const nav = $('nav');
+  nav.replaceChildren();
+  const all = [...MENU, ...extraPages].filter(p => ctx().can(p.view));
+  state.current = null;
+  all.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = p.label;
+    b.dataset.id = p.id;
+    b.onclick = () => loadPage(p.id);
+    nav.append(b);
+    if (i === 0) state.current = p.id;
+  });
+  return all;
+}
+
+async function loadPage(id) {
+  const all = [...MENU, ...extraPages];
+  const page = all.find(p => p.id === id);
+  if (!page) return;
+  state.current = id;
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.id === id));
+  $('page-title').textContent = page.label;
+  notice('正在加载：' + page.label);
+  const target = $('page');
+  const generation = ++pageGeneration;
+  const container = document.createElement('section');
+  container.className = 'panel page-content';
+  target.replaceChildren(container);
   try {
-    const data=await api('/auth/login',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(event.target)))});
-    sessionStorage.setItem('grain_token',data.token); currentMode=data.data_mode;
-    event.target.elements.password.value=''; setLoggedIn(true); await load();
-  } catch(error){showMessage(error.message);}finally{button.disabled=false;}
+    const file = page.file.startsWith('/') ? page.file : './pages/master/' + page.file + '.js';
+    const mod = await import(file);
+    if(generation !== pageGeneration) return;
+    const pageCtx = ctx();
+    pageCtx.notice = (message,kind) => { if(generation === pageGeneration) notice(message,kind); };
+    if(typeof mod.render !== 'function') throw new Error('页面模块没有提供入口');
+    await mod.render(container, pageCtx);
+    if(generation === pageGeneration && $('notice').textContent === '正在加载：' + page.label) notice(page.label + '已加载');
+  } catch (error) {
+    if(generation === pageGeneration) notice('页面加载失败：' + error.message, 'error');
+  }
+}
+
+$('login').onsubmit = async event => {
+  event.preventDefault();
+  const button = event.submitter;
+  button.disabled = true;
+  try {
+    const data = await api('/auth/login', {
+      method: 'POST',
+      body: Object.fromEntries(new FormData(event.target))
+    });
+    setToken(data.token);
+    state.user = await sessionUser(data.user);
+    state.mode = data.data_mode;
+    event.target.elements.password.value = '';
+    renderMenu();
+    setLoggedIn(true);
+    await loadPage(state.current);
+  } catch (error) {
+    if(!state.user) setToken(null);
+    notice(error.message, 'error');
+  } finally {
+    button.disabled = false;
+  }
 };
-$('logout').onclick=async()=>{
-  try{await api('/auth/logout',{method:'POST'});}catch{}finally{sessionStorage.removeItem('grain_token');setLoggedIn(false);showMessage('已退出登录');}
+
+$('logout').onclick = async () => {
+  try { await api('/auth/logout', { method: 'POST' }); } catch (_) {}
+  setToken(null);
+  state.user = null;
+  pageGeneration++;
+  setLoggedIn(false);
+  $('page').replaceChildren();
+  notice('已退出登录');
 };
-$('refresh').onclick=load;
-$('filters').onsubmit=event=>{event.preventDefault();load();};
+
+// 页面加载时：先看健康状态，再尝试用已有 token 恢复登录
 try {
-  const health=await api('/health'); currentMode=health.data_mode;
-  $('mode').textContent=currentMode==='demo'?'只读演示模式':'MySQL模式';
-  showMessage('服务已启动，请登录查看数据。');
-  if(sessionStorage.getItem('grain_token')){await api('/auth/me');setLoggedIn(true);await load();}
-}catch(error){showMessage(error.message);setLoggedIn(false);}
+  const health = await api('/health');
+  state.mode = health.data_mode;
+  $('login-help').textContent = state.mode === 'demo' ? '只读演示账号：admin / keeper / dispatcher；密码 GrainDemo123!。保存业务数据请使用MySQL模式。' : '已连接数据库。请使用组内分配的账号和系统登录密码。';
+  $('mode').textContent = state.mode === 'demo' ? '只读演示模式' : 'MySQL 模式';
+  if (sessionStorage.getItem('grain_token')) {
+    state.user = await sessionUser(await api('/auth/me'));
+    renderMenu();
+    setLoggedIn(true);
+    await loadPage(state.current);
+  } else {
+    notice('服务已启动，请登录查看数据。');
+  }
+} catch (error) {
+  $('mode').textContent = '服务未连接';
+  notice('无法连接系统服务，请使用一键启动入口并检查后端：' + error.message, 'error');
+  setLoggedIn(false);
+}

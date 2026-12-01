@@ -16,7 +16,8 @@
     "check": "node --check backend/src/app.js && node --check backend/src/server.js",
     "db:migrate": "node backend/scripts/migrate-db.js",
     "contracts:build": "node backend/scripts/build-contracts.js",
-    "test:mysql": "node backend/scripts/run-tests.js backend/integration"
+    "test:mysql": "node backend/scripts/run-tests.js backend/integration",
+    "open": "node backend/scripts/launch.js"
   },
   "dependencies": {
     "express": "^4.21.2",

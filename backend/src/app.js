@@ -36,7 +36,7 @@ export function createApp(repository = createRepository()) {
   app.use(express.json({limit:'256kb'}));
   app.get('/api/health', asyncRoute(async (_req,res) => {
     try { await repository.ping(); } catch { throw new HttpError(503,'数据库未连接，请检查 .env 并运行 npm run db:check'); }
-    ok(res,{ status:'ok', data_mode:repository.mode, database:repository.mode === 'mysql' ? 'connected' : 'not_used', time:new Date().toISOString() });
+    ok(res,{ status:'ok', api_contract_version:'1.0', data_mode:repository.mode, database:repository.mode === 'mysql' ? 'connected' : 'not_used', time:new Date().toISOString() });
   }));
   const auth = createAuth(repository);
   app.use('/api/auth',auth.router);
@@ -48,7 +48,7 @@ export function createApp(repository = createRepository()) {
   app.use('/api',masterRoutes(repository,auth));
   app.use('/api/collections',collectionRoutes(repository,auth));
   app.use('/api',logisticsRoutes(repository,auth));
-  app.use('/api/users',userRoutes(auth));
+  app.use('/api/users',userRoutes(repository,auth));
   app.use('/api/reports', reportsRoutes(repository));   // 必须放在 extensionRoutes 之前，否则会被501占位抢先匹配
   app.use('/api',extensionRoutes());
   app.use('/api',(_req,_res,next) => next(new HttpError(404,'接口不存在')));
