@@ -12,8 +12,8 @@ export async function render(root, ctx) {
   const filter = h('form', { class: 'filters', onsubmit: async e => {
     e.preventDefault(); state.page = 1; await load();
   } }, [
-    field('粮库编号', 'depot_id', { attrs: { placeholder: '可选，如 1' } }),
-    field('品种编号', 'material_id', { attrs: { placeholder: '可选，如 2' } }),
+    field('粮库', 'depot_id', { tag:'select',options:[['','全部粮库']] }),
+    field('品种', 'material_id', { tag:'select',options:[['','全部品种']] }),
     h('button', { type: 'submit', text: '查询' })
   ]);
 
@@ -33,7 +33,7 @@ export async function render(root, ctx) {
   } }, [
     h('legend', { text: '设置最低库存（按粮库 + 品种组合）' }),
     field('库存组合 *', 'inventory_id', { tag: 'select', options: [['', '请选择']], attrs: { required: true } }),
-    field('最低库存/吨 *', 'min_quantity', { attrs: { required: true, pattern: '\\d+(\\.\\d{1,2})?', title: '最多两位小数' } }),
+    field('最低库存/吨 *', 'min_quantity', { attrs: { required: true, pattern: '[0-9]+([.][0-9]{1,2})?', title: '最多两位小数' } }),
     h('button', { type: 'submit', text: '保存阈值' })
   ]);
   if (!ctx.can('threshold:write')) form.hidden = true;
@@ -46,6 +46,8 @@ export async function render(root, ctx) {
       api('/inventories?page_size=100').then(d => d.items)
     ]);
   } catch (error) { fail(ctx, error); }
+  filter.elements.depot_id.replaceChildren(h('option',{value:'',text:'全部粮库'}),...depots.map(d=>h('option',{value:d.depot_id,text:d.depot_name})));
+  filter.elements.material_id.replaceChildren(h('option',{value:'',text:'全部品种'}),...materials.map(m=>h('option',{value:m.material_id,text:m.material_name})));
   const dn = Object.fromEntries(depots.map(r => [String(r.depot_id), r.depot_name]));
   const mn = Object.fromEntries(materials.map(r => [String(r.material_id), r.material_name]));
   form.elements.inventory_id.replaceChildren(

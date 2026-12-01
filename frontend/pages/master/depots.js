@@ -56,7 +56,7 @@ export async function render(root, ctx) {
     field('详细地址', 'address', { attrs: { maxlength: 200 } }),
     field('经度 *', 'longitude', { attrs: { required: true, type: 'number', step: 'any', min: -180, max: 180 } }),
     field('纬度 *', 'latitude', { attrs: { required: true, type: 'number', step: 'any', min: -90, max: 90 } }),
-    field('总库容/吨 *', 'total_capacity', { attrs: { required: true, pattern: '\\d+(\\.\\d{1,2})?', title: '最多两位小数' } }),
+    field('总库容/吨 *', 'total_capacity', { attrs: { required: true, pattern: '[0-9]+([.][0-9]{1,2})?', title: '最多两位小数' } }),
     field('状态', 'status', { tag: 'select', options: [['正常', '正常'], ['维护中', '维护中'], ['停用', '停用']] }),
     h('button', { type: 'submit', text: '保存' })
   ]);

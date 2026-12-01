@@ -4,6 +4,8 @@
 import { api } from '../../shared/api.js';
 import { h, field, table, pager, params, readForm, fail } from './common.js';
 
+const permissionNames={'data:read':'资料查询','gis:read':'地图查询','stock-flow:read':'流水查询','threshold:read':'预警查询','monitoring:read':'粮情查询','alarm:read':'告警查询','report:read':'报表查询','report:export':'报表导出','user:read':'用户查询','user:write':'账号管理','master:write':'资料维护','inventory:initialize':'库存建档','threshold:write':'阈值设置','logistics:write':'车辆路线管理','stock-flow:create':'出入库登记','collection:create':'粮情采集'};
+
 export async function render(root, ctx) {
   root.classList.add('users-page');
   root.replaceChildren();
@@ -42,10 +44,10 @@ export async function render(root, ctx) {
     } catch (error) { fail(ctx, error); } finally { if(submit) submit.disabled=false; }
   } }, [
     h('legend', { text: '新增 / 编辑用户（停用请改状态，不提供删除）' }), idField,
-    field('用户名 *', 'username', { attrs: { required: true, pattern: '[A-Za-z0-9_-]{3,50}' } }),
+    field('用户名 *', 'username', { attrs: { required: true, pattern: '(?:[A-Za-z0-9_]|-){3,50}' } }),
     field('密码（新增必填，编辑可留空）', 'password', { attrs: { type: 'password', minlength: 8, maxlength: 128 } }),
     field('姓名', 'real_name', { attrs: { maxlength: 50 } }),
-    field('角色 *', 'role', { tag: 'select', options: [['系统管理员', '系统管理员'], ['粮库管理员', '粮库管理员'], ['调度员', '调度员']], attrs: { required: true } }),
+    field('角色 *', 'role', { tag: 'select', options: [['调度员', '调度员'], ['粮库管理员', '粮库管理员'], ['系统管理员', '系统管理员']], attrs: { required: true } }),
     field('电话', 'phone', { attrs: { maxlength: 30 } }),
     field('状态', 'status', { tag: 'select', options: [['正常', '正常'], ['停用', '停用']] }),
     h('button', { type: 'submit', text: '保存', disabled:ctx.mode==='demo' }),
@@ -57,7 +59,7 @@ export async function render(root, ctx) {
       const data = await api('/users?' + params({ ...readForm(filter), page: state.page, page_size: 20 }));
       const rows = data.items.map(r => ({
         ...r,
-        permissions_text: (r.permissions || []).join('、'),
+        permissions_text: h('div',{class:'permission-tags'},(r.permissions || []).filter(p=>permissionNames[p]).map(p=>h('span',{},permissionNames[p]))),
         __op: h('span', { class: 'row-actions' },
           h('button', { type: 'button', text: '编辑', onclick: () => {
             for (const k of ['user_id', 'username', 'real_name', 'role', 'phone', 'status']) {

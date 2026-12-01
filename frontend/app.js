@@ -38,6 +38,7 @@ const state = { user: null, mode: 'demo', current: null };
 let pageGeneration = 0;
 
 function notice(message, kind = 'info') {
+  $('notice').hidden = !message;
   $('notice').textContent = message;
   $('notice').dataset.kind = kind;
 }
@@ -82,6 +83,10 @@ function renderMenu() {
     b.textContent = p.label;
     b.dataset.id = p.id;
     b.onclick = () => loadPage(p.id);
+    const icon=document.createElement('span');icon.className='nav-icon command-nav-icon';icon.setAttribute('aria-hidden','true');
+    const paths={"overview":"M3 3h7v7H3Z M14 3h7v7h-7Z M3 14h7v7H3Z M14 14h7v7h-7Z","depots":"M3 9 12 3l9 6v12H3Z M8 21V11h8v10","materials":"M12 22V2 M12 9C5 9 4 3 4 3s8 0 8 6Zm0 6c7 0 8-6 8-6s-8 0-8 6Z","inventories":"m3 7 9-4 9 4-9 4Z M3 12l9 4 9-4 M3 17l9 4 9-4","stockFlows":"M3 7h17m-4-4 4 4-4 4 M21 17H4m4-4-4 4 4 4","thresholds":"m12 3 10 18H2Z M12 9v5 M12 17h.01","users":"M20 21v-3a5 5 0 0 0-5-5H9a5 5 0 0 0-5 5v3 M16 6a4 4 0 1 1-8 0 4 4 0 0 1 8 0","gis":"M19 10c0 6-7 11-7 11S5 16 5 10a7 7 0 1 1 14 0Z M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0","reports":"M4 20V10 M10 20V4 M16 20v-7 M22 21H2"};
+    icon.innerHTML='<svg viewBox="0 0 24 24"><path d="'+(paths[p.id]||paths.overview)+'"/></svg>';
+    b.prepend(icon);
     nav.append(b);
     if (i === 0) state.current = p.id;
   });
@@ -93,7 +98,7 @@ async function loadPage(id) {
   const page = all.find(p => p.id === id);
   if (!page) return;
   state.current = id;
-  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.id === id));
+  document.querySelectorAll('#nav button').forEach(b => {const active=b.dataset.id===id;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   $('page-title').textContent = page.label;
   notice('正在加载：' + page.label);
   const target = $('page');
@@ -109,7 +114,7 @@ async function loadPage(id) {
     pageCtx.notice = (message,kind) => { if(generation === pageGeneration) notice(message,kind); };
     if(typeof mod.render !== 'function') throw new Error('页面模块没有提供入口');
     await mod.render(container, pageCtx);
-    if(generation === pageGeneration && $('notice').textContent === '正在加载：' + page.label) notice(page.label + '已加载');
+    if(generation === pageGeneration && $('notice').textContent === '正在加载：' + page.label) notice('');
   } catch (error) {
     if(generation === pageGeneration) notice('页面加载失败：' + error.message, 'error');
   }

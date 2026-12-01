@@ -30,13 +30,13 @@ function metricCard({ label, value, unit, note, kind, primary }) {
 }
 
 // 粮库瀑布流卡片：高度随库容/备注自然不同，形成高低错落。
-function depotCard(depot, invMap, onPick) {
-  const inv = invMap[depot.depot_id] || { stock: 0, kinds: 0 };
+function depotCard(depot, inventory, onPick) {
+  const inv = inventory || { stock: 0, kinds: 0 };
   const rate = depot.total_capacity ? Math.min(100, Math.round(inv.stock / depot.total_capacity * 100)) : 0;
   const isMaintenance = depot.status === '维护中';
   const node = h('button', {
     type: 'button',
-    class: 'ov-depot-card' + (isMaintenance ? ' is-maint' : ''),
+    class: 'ov-depot-card' + (isMaintenance ? ' is-maint' : depot.status==='停用'?' is-disabled':''),
     onclick: () => onPick(depot, inv)
   },
     h('span', { class: 'ov-depot-top' },
@@ -56,7 +56,7 @@ function depotCard(depot, invMap, onPick) {
 function detailPanel() {
   return h('aside', { class: 'ov-detail' },
     h('div', { class: 'ov-detail-empty' },
-      h('span', { class: 'ov-detail-kicker', text: 'DEPOT PROFILE' }),
+      h('span', { class: 'ov-detail-kicker', text: '粮库详情' }),
       h('h3', { text: '选择一个粮库' }),
       h('p', { text: '点击左侧粮库卡片，查看库存构成与库容使用情况。' })));
 }
@@ -67,7 +67,7 @@ function renderDetail(panel, depot, inv, materialNames, flows) {
     h('span', { class: 'ov-detail-row-val', text: `${fmtNum(item.stock_quantity)} 吨` })));
   const rate = depot.total_capacity ? Math.min(100, Math.round(inv.stock / depot.total_capacity * 100)) : 0;
   panel.replaceChildren(
-    h('span', { class: 'ov-detail-kicker', text: 'DEPOT PROFILE' }),
+    h('span', { class: 'ov-detail-kicker', text: '粮库详情' }),
     h('h3', { class: 'ov-detail-title', text: depot.depot_name }),
     h('span', { class: 'ov-detail-code', text: `${depot.depot_code} · ${depot.area_code}` }),
     h('div', { class: 'ov-detail-stat' },
@@ -89,17 +89,17 @@ export async function render(container, ctx) {
 
   // 全出血横幅：用负 margin 突破 .panel 内边距，铺满内容区（第 6/7 条）。
   const hero = h('section', { class: 'ov-hero' },
-    h('span', { class: 'ov-hero-tag', text: 'OVERVIEW · 实时概览' }),
+    h('span', { class: 'ov-hero-tag', text: '库存与粮库' }),
     h('h2', { text: '粮库运营总览' }),
-    h('p', { text: '主数据、库存与出入库一屏掌握。以下数据来自当前运行模式，随业务操作实时刷新。' }),
-    h('span', { class: 'ov-hero-mode', text: ctx.mode === 'demo' ? '演示数据' : '数据库实时' }));
+    h('p', { text: '查看当前库存、粮库资料与最近出入库记录。' }),
+    h('span', { class: 'ov-hero-mode', text: ctx.mode === 'demo' ? '演示数据' : '已连接数据库' }));
 
   // 便当盒指标区：先放骨架，数据到了再替换（第 1/2 条）。
   const bento = h('section', { class: 'ov-bento' });
   // 40/60 主体：左瀑布流，右粘性详情（第 3/4/5/8 条）。
   const left = h('div', { class: 'ov-left' },
     h('div', { class: 'ov-section-head' },
-      h('div', {}, h('span', { class: 'ov-sec-kicker', text: 'DEPOTS' }), h('h3', { text: '粮库分布' })),
+      h('div', {}, h('span', { class: 'ov-sec-kicker', text: '粮库列表' }), h('h3', { text: '粮库分布' })),
       h('span', { class: 'ov-sec-hint', text: '点击卡片查看详情' })),
     h('div', { class: 'ov-waterfall' }));
   const detail = detailPanel();

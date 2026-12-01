@@ -1,7 +1,7 @@
 /* Shared midnight theme: retains existing layout and business handlers. */
 :root{color-scheme:dark;--ink:#e3eef5;--green:#41d4b2;--border:#254757;--surface:#0d2333;--muted:#8da9ba}
 body{color:#deebf3!important;background-color:#07131f!important;background-image:radial-gradient(ellipse at 90% 0%,#123c4755,transparent 50%),linear-gradient(#32677a08 1px,transparent 1px),linear-gradient(90deg,#32677a08 1px,transparent 1px)!important}
-body aside{background:linear-gradient(160deg,#0a2030,#071623)!important;border-color:#234859;box-shadow:8px 0 32px #0002}
+body>aside{background:linear-gradient(160deg,#0a2030,#071623)!important;border-color:#234859;box-shadow:8px 0 32px #0002}
 body .brand span:not(.brand-mark){color:#eaf7fa}body .brand .brand-mark{background:#0b3e37;border-color:#2b9177;color:#6aecc1}
 body .subtitle,body footer{color:#7d9eaf;border-color:#254757}
 .home-link{font-size:12px;color:#61c8b4;text-decoration:none;margin:-14px 0 24px;display:block}
@@ -81,3 +81,80 @@ body .reports-page .report-export-copy span{font-size:12px;color:#7ea2b5}
 body .reports-page .report-footer>button{flex-shrink:0;min-width:132px;padding:10px 24px;min-height:44px}
 @media(max-width:1100px){body .reports-page{padding:24px}body .reports-page .filters{grid-template-columns:repeat(2,minmax(0,1fr))}body .reports-page .filters[data-report=inventory]{grid-template-columns:repeat(2,minmax(0,1fr))}body .reports-page .report-filter-actions{grid-column:1/-1;justify-content:flex-end}}
 @media(max-width:600px){body .reports-page{padding:20px 14px}body .reports-page .tabs{gap:9px;margin-bottom:17px;padding-bottom:17px}body .reports-page .tabs .tab{padding:9px 12px;font-size:12px;flex:1;white-space:nowrap}body .reports-page .filters,body .reports-page .filters[data-report=inventory]{grid-template-columns:1fr;padding:16px;gap:17px}body .reports-page .report-filter-actions{justify-content:stretch}body .reports-page .report-filter-actions button{flex:1;min-width:0}body .reports-page .metrics{gap:12px}body .reports-page .metric{padding:18px 14px;min-height:110px}body .reports-page .report-footer{align-items:stretch;flex-direction:column;padding:18px;gap:17px}body .reports-page .report-footer>button{width:100%}}
+
+/* Consistent spacing across the management pages. */
+body:not(.gis-command-mode)>aside{width:232px;padding:26px 18px 22px}
+body:not(.gis-command-mode) main{margin-left:232px;padding:25px 30px 34px}
+body:not(.gis-command-mode) header{min-height:65px;margin-bottom:18px;padding-bottom:15px}
+body:not(.gis-command-mode) header h1{font-size:27px;line-height:1.4}
+body:not(.gis-command-mode) .page-content{margin-top:18px}
+body .home-link{margin:-8px 0 23px;line-height:1.6}
+body .notice{font-size:13px;padding:11px 15px;line-height:1.7}
+body .page-content>.hint{line-height:1.9;margin:0 0 18px;max-width:900px}
+body .page-content .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:end;gap:16px;padding:19px;margin:0 0 22px}
+body .page-content .filters label,body .page-content .edit-form label{min-width:0;gap:7px;font-size:13px;line-height:1.5}
+body .page-content .filters input,body .page-content .filters select,body .page-content .edit-form input,body .page-content .edit-form select{width:100%;min-width:0;min-height:42px}
+body .page-content .filters>button{align-self:end;height:42px}
+body .page-content .edit-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;padding:22px;margin:22px 0}
+body .page-content .edit-form legend{grid-column:1/-1;margin-bottom:2px;padding-bottom:13px;font-size:14px}
+body .page-content .edit-form>button{width:auto;justify-self:start;min-width:112px;min-height:42px;margin-top:4px}
+body .page-content .table-wrap{margin-top:22px}
+body .page-content th{padding:14px 16px;font-size:12px}
+body .page-content td{padding:16px;line-height:1.7;font-size:13px}
+body .page-content .row-actions{gap:9px}
+body .page-content .row-actions button{min-height:32px;padding:5px 11px}
+body .page-content .pager{margin:18px 0 0;padding-top:16px}
+body .stock-flow-page .filters{grid-template-columns:repeat(3,minmax(0,1fr))}
+body .users-page .permission-tags{display:flex;flex-wrap:wrap;gap:6px;max-width:350px}
+.permission-tags>span{padding:2px 7px;background:#123741;border:1px solid #24515b;border-radius:4px;color:#94c6bf;font-size:10px;white-space:nowrap}
+body .users-page td:nth-child(5){min-width:230px}
+body .overview-page{padding:0!important;margin-top:18px;min-height:0;background:none!important;border:0!important;box-shadow:none!important}
+body .overview-page::after{display:none}
+body .overview-page .ov-hero{margin:0 0 20px;padding:25px 28px;border:1px solid #285362;border-radius:9px;background:linear-gradient(120deg,#11363c,#0b2231)}
+body .overview-page .ov-hero h2{font-size:29px;line-height:1.4;margin:0 0 8px}
+body .overview-page .ov-hero-tag{font-family:inherit;letter-spacing:1px;font-size:10px;margin-bottom:12px}
+body .overview-page .ov-hero p{max-width:75%;font-size:13px;line-height:1.8}
+body .overview-page .ov-hero-mode{right:26px;top:27px;border-radius:5px;font-size:10px}
+body .overview-page .ov-bento{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto;gap:16px;margin-bottom:25px}
+body .overview-page .ov-metric,body .overview-page .ov-metric.is-primary{grid-row:auto;min-height:145px;padding:20px 22px;border-radius:8px}
+body .overview-page .ov-metric-value strong,body .overview-page .ov-metric.is-primary .ov-metric-value strong{font-size:35px;line-height:1.25}
+body .overview-page .ov-metric-value{margin:12px 0}
+body .overview-page .ov-metric-note{font-size:11px}
+body .overview-page .ov-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,1.05fr);gap:22px;align-items:start}
+body .overview-page .ov-waterfall{columns:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+body .overview-page .ov-depot-card{margin:0;padding:18px 16px;border-radius:7px;min-width:0}
+body .overview-page .ov-depot-card.is-disabled .ov-depot-status{color:#f2a395;background:#492b31;border-color:#74444a}
+body .overview-page .ov-depot-foot{gap:8px;flex-wrap:wrap;font-size:11px}
+body .overview-page .ov-detail{position:sticky;inset:auto;top:20px;width:auto;max-width:none;display:block;min-height:410px;padding:23px 25px;background:#0d2433!important;border:1px solid #2a5264;box-shadow:0 6px 22px #0002;z-index:auto;overflow:visible}
+body .overview-page .ov-detail::before,body .overview-page .ov-detail::after{display:none}
+body .overview-page .ov-detail-kicker,body .overview-page .ov-sec-kicker{font-family:inherit;font-size:10px;letter-spacing:1px;color:#67bcae}
+body .overview-page .ov-detail h3{font-size:23px;margin:8px 0 5px}
+body .overview-page .ov-detail-stat strong{font-size:25px}
+body .overview-page .ov-section-head{margin-bottom:15px}
+body .overview-page .ov-section-head h3{font-size:17px}
+body .overview-page .ov-detail-row{font-size:12px;line-height:1.7;padding:10px 0}
+body .reports-page .filters{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:22px}
+body .reports-page .filters[data-report=inventory]{grid-template-columns:repeat(2,minmax(0,1fr)) auto}
+body .reports-page .table-wrap{margin-top:0}
+body .reports-page td{padding:18px 20px}
+body .reports-page th{padding:16px 20px}
+body .reports-page .pager{padding:17px 0}
+@media(max-width:1150px){body:not(.gis-command-mode)>aside{width:212px;padding:24px 15px}body:not(.gis-command-mode) main{margin-left:212px;padding:23px}body .overview-page .ov-split{grid-template-columns:1fr}body .overview-page .ov-detail{position:relative;top:auto}body .overview-page .ov-metric,body .overview-page .ov-metric.is-primary{padding:17px 15px}body .overview-page .ov-metric-value strong,body .overview-page .ov-metric.is-primary .ov-metric-value strong{font-size:30px}body .page-content .edit-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:950px){body:not(.gis-command-mode)>aside{position:relative;inset:auto;width:auto;padding:18px 22px}body:not(.gis-command-mode) main{margin:0;padding:23px}body:not(.gis-command-mode) nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}body:not(.gis-command-mode) nav button{font-size:12px;padding:10px 12px 10px 30px}body .home-link{margin:0 0 15px}body .overview-page .ov-hero-mode{position:static;display:inline-block;margin-top:15px}body .overview-page .ov-hero p{max-width:none}body .stock-flow-page .filters{grid-template-columns:repeat(2,minmax(0,1fr))}body .overview-page .ov-bento{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){body:not(.gis-command-mode)>aside{padding:16px 14px}body:not(.gis-command-mode) main{padding:18px 14px}body:not(.gis-command-mode) nav{grid-template-columns:repeat(2,minmax(0,1fr))}body:not(.gis-command-mode) header{gap:12px;min-height:0}body:not(.gis-command-mode) header h1{font-size:23px}body .page-content{padding:19px 14px}body .page-content .filters,body .stock-flow-page .filters,body .reports-page .filters,body .reports-page .filters[data-report=inventory]{grid-template-columns:1fr;padding:16px;gap:15px}body .page-content .edit-form{grid-template-columns:1fr;padding:16px;gap:16px}body .page-content .edit-form>button{width:100%;justify-self:stretch}body .overview-page .ov-hero{padding:22px 19px}body .overview-page .ov-hero h2{font-size:25px}body .overview-page .ov-hero-tag{font-size:9px}body .overview-page .ov-bento{gap:11px}body .overview-page .ov-metric,body .overview-page .ov-metric.is-primary{min-height:135px;padding:16px 13px}body .overview-page .ov-metric-value strong,body .overview-page .ov-metric.is-primary .ov-metric-value strong{font-size:28px}body .overview-page .ov-waterfall{grid-template-columns:1fr}body .overview-page .ov-detail{padding:21px 18px;min-height:0}body .overview-page .ov-detail h3{font-size:22px}body .overview-page .ov-detail-stat{gap:9px}body .overview-page .ov-detail-stat strong{font-size:23px}body .users-page .permission-tags{min-width:230px}body .reports-page .report-filter-actions button{min-width:0;flex:1}}
+/* Final navigation and action consistency. */
+body>aside nav button{display:flex;align-items:center;gap:12px;padding-left:12px}
+body>aside nav button::before{display:none}
+body:not(.gis-command-mode)>aside .nav-icon.command-nav-icon{display:inline-flex;flex-shrink:0;color:#87bac6}
+body>aside .nav-icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+body>aside nav button.active .nav-icon{color:#66e4bf}
+body:not(.gis-command-mode) header .eyebrow{display:none}
+body:not(.gis-command-mode) header h1{margin:0}
+body .page-content .edit-form>button[type=button]{background:#122c3b;border-color:#355c6b;color:#a5c6d0}
+body .page-content input[type=tel]{font-variant-numeric:tabular-nums}
+body .page-content select{cursor:pointer}
+body .page-content button:disabled{opacity:.5;cursor:not-allowed}
+body .users-page .edit-form legend{letter-spacing:.2px}
+body .page-content .date-control{width:100%}
+@media(max-width:950px){body>aside nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}body:not(.gis-command-mode)>aside nav button{padding:9px 11px;gap:9px;font-size:12px}}
+@media(max-width:600px){body>aside nav{grid-template-columns:repeat(2,minmax(0,1fr))}body:not(.gis-command-mode)>aside nav button{padding:9px;gap:8px;font-size:11px}body>aside .nav-icon svg{width:16px;height:16px}body .page-content input,body .page-content select{min-height:44px}body .notice{font-size:12px}body .home-link{font-size:11px}}

@@ -55,7 +55,7 @@ export async function render(root, ctx) {
     h('legend', { text: '出入库登记（经办人自动取当前登录用户）' }), requestField,
     field('库存组合 *', 'inventory_id', { tag: 'select', options: [['', '请选择']], attrs: { required: true } }),
     field('类型 *', 'flow_type', { tag: 'select', options: [['in', '入库'], ['out', '出库']], attrs: { required: true } }),
-    field('数量/吨 *', 'quantity', { attrs: { required: true, pattern: '\\d+(\\.\\d{1,2})?', title: '正数，最多两位小数' } }),
+    field('数量/吨 *', 'quantity', { attrs: { required: true, pattern: '[0-9]+([.][0-9]{1,2})?', title: '正数，最多两位小数' } }),
     field('业务时间 *', 'operation_time', { attrs: { required: true, type: 'datetime-local' } }),
     field('备注', 'remark', { attrs: { maxlength: 200 } }),
     h('button', { type: 'submit', text: '登记' })
