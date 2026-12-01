@@ -4,7 +4,7 @@ export function setToken(token) {
   else sessionStorage.removeItem('grain_token');
 }
 export async function api(path, options = {}) {
-  const {withResponse=false,...requestOptions}=options;
+  const {withResponse=false,rawJson=false,...requestOptions}=options;
   const token=sessionStorage.getItem('grain_token');
   const body=requestOptions.body===undefined ? undefined : typeof requestOptions.body==='string' ? requestOptions.body : JSON.stringify(requestOptions.body);
   let response;
@@ -25,6 +25,7 @@ export async function api(path, options = {}) {
     const error=new Error('接口没有返回有效数据，请通过系统启动地址访问，不要使用HTML静态预览。');
     error.status=response.status;throw error;
   }
+  if (response.ok && rawJson) return withResponse ? {data:payload,status:response.status,headers:response.headers} : payload;
   if(!response.ok || payload.code!==0) {
     if(response.status===401) setToken(null);
     const error=new Error(payload.message || '请求失败');
