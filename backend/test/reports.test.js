@@ -63,16 +63,25 @@ test('demo模式流水报表汇总为零', async () => {
   const r = await flowReport(repo(), {});
   assert.deepEqual(r.summary, { in_quantity: 0, out_quantity: 0, net_quantity: 0, flow_count: 0 });
 });
-test('告警未接入时pending=true，接入后为false', async () => {
-  const pending = await alarmReport(repo(), {});
-  assert.equal(pending.pending, true);
-  const ready = await alarmReport(repo({ queryAlarms: async () => [] }), {});
-  assert.equal(ready.pending, false);
+test('告警报表已接入3号listAlarms，pending=false', async () => {
+  const r = await alarmReport(repo(), {});
+  assert.equal(r.pending, false);
+  assert.equal(r.summary.event_count, 1);       // demo 快照有 1 条活跃告警
+  assert.equal(r.summary.active_count, 1);
+  assert.equal(r.summary.recovered_count, 0);
 });
-test('allAlarmRows 复用 repository.queryAlarms，未接入返回空', async () => {
-  assert.deepEqual(await allAlarmRows(repo(), {}), []);
-  const rows = await allAlarmRows(repo({ queryAlarms: async f => [{ depot_id: f.depot_id }] }), { depot_id: '1' });
-  assert.deepEqual(rows, [{ depot_id: '1' }]);
+test('allAlarmRows 复用3号listAlarms筛选，返回带名称的视图', async () => {
+  const all = await allAlarmRows(repo(), {});
+  assert.equal(all.length, 1);
+  assert.equal(all[0].kind, 'temperature');
+  assert.equal(all[0].status, 'active');
+  assert.equal(all[0].alarm_id, '1');
+  // 按 kind 筛选：命中 temperature、不命中 humidity
+  assert.equal((await allAlarmRows(repo(), { kind: 'temperature' })).length, 1);
+  assert.equal((await allAlarmRows(repo(), { kind: 'humidity' })).length, 0);
+  // 按 depot_id 筛选
+  assert.equal((await allAlarmRows(repo(), { depot_id: '1' })).length, 1);
+  assert.equal((await allAlarmRows(repo(), { depot_id: '999' })).length, 0);
 });
 test('attachNames 按快照补齐粮库/物资名称，保留已有名称', async () => {
   const rows = await attachNames(repo(), [
