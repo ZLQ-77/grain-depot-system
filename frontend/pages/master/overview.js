@@ -12,10 +12,9 @@
 import { api } from '../../shared/api.js';
 import { h } from './common.js';
 
-// 数字格式化：万位以上用"万"，保持大卡片数字不换行。
+// 数字格式化：保留千分位，参考图中 23,500 这种完整数字比缩写更直观。
 function fmtNum(n) {
-  const v = Number(n) || 0;
-  return v >= 10000 ? (v / 10000).toFixed(1).replace(/\.0$/, '') + ' 万' : v.toLocaleString('zh-CN');
+  return (Number(n) || 0).toLocaleString('zh-CN');
 }
 
 // 便当盒指标卡：kind 决定配色与大小，主卡 primary 占更大网格。
@@ -56,7 +55,7 @@ function depotCard(depot, inventory, onPick) {
 function detailPanel() {
   return h('aside', { class: 'ov-detail' },
     h('div', { class: 'ov-detail-empty' },
-      h('span', { class: 'ov-detail-kicker', text: '粮库详情' }),
+      h('span', { class: 'ov-detail-kicker', text: 'DEPOT PROFILE' }),
       h('h3', { text: '选择一个粮库' }),
       h('p', { text: '点击左侧粮库卡片，查看库存构成与库容使用情况。' })));
 }
@@ -67,7 +66,7 @@ function renderDetail(panel, depot, inv, materialNames, flows) {
     h('span', { class: 'ov-detail-row-val', text: `${fmtNum(item.stock_quantity)} 吨` })));
   const rate = depot.total_capacity ? Math.min(100, Math.round(inv.stock / depot.total_capacity * 100)) : 0;
   panel.replaceChildren(
-    h('span', { class: 'ov-detail-kicker', text: '粮库详情' }),
+    h('span', { class: 'ov-detail-kicker', text: 'DEPOT PROFILE' }),
     h('h3', { class: 'ov-detail-title', text: depot.depot_name }),
     h('span', { class: 'ov-detail-code', text: `${depot.depot_code} · ${depot.area_code}` }),
     h('div', { class: 'ov-detail-stat' },
@@ -89,7 +88,7 @@ export async function render(container, ctx) {
 
   // 全出血横幅：用负 margin 突破 .panel 内边距，铺满内容区（第 6/7 条）。
   const hero = h('section', { class: 'ov-hero' },
-    h('span', { class: 'ov-hero-tag', text: '库存与粮库' }),
+    h('span', { class: 'ov-hero-tag', text: 'OVERVIEW · 实时概览' }),
     h('h2', { text: '粮库运营总览' }),
     h('p', { text: '查看当前库存、粮库资料与最近出入库记录。' }),
     h('span', { class: 'ov-hero-mode', text: ctx.mode === 'demo' ? '演示数据' : '已连接数据库' }));

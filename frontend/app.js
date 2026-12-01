@@ -16,6 +16,19 @@ const MENU = [
   { id: 'users',       label: '用户管理',            view: 'user:read',        file: 'users' }
 ];
 
+// 参考图中的栏目眉题；5/6 号的页面没有配置时回退到菜单名。
+const EYEBROW = {
+  overview: 'OVERVIEW · 实时概览',
+  depots: 'MASTER DATA · DEPOTS',
+  materials: 'MASTER DATA · MATERIALS',
+  inventories: 'INVENTORY · CURRENT STOCK',
+  stockFlows: 'STOCK FLOW · IN / OUT',
+  thresholds: 'THRESHOLD · LOW STOCK ALERT',
+  users: 'USER · ACCESS CONTROL',
+  gis: 'GIS · RESERVE MAP',
+  reports: 'REPORTS · ANALYTICS'
+};
+
 // 5/6号的页面用"可选动态导入"接进来：他们把文件放好即可，不用改本文件。
 // 每个模块导出 pages = [{id,label,view,file}]，file 可写 '/pages/gis/index.js' 这类以 / 开头的路径。
 // 这是4号独占的挂载机制：新增 GIS/报表/监测菜单项只能由你在下面的列表里加路径。
@@ -100,6 +113,8 @@ async function loadPage(id) {
   state.current = id;
   document.querySelectorAll('#nav button').forEach(b => {const active=b.dataset.id===id;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   $('page-title').textContent = page.label;
+  const eyebrow = $('page-eyebrow');
+  if (eyebrow) eyebrow.textContent = EYEBROW[page.id] || page.label;
   notice('正在加载：' + page.label);
   const target = $('page');
   const generation = ++pageGeneration;
