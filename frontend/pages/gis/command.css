@@ -186,3 +186,8 @@ body .gis-command .alarm-metric[role=button]:focus-visible{outline:2px solid #f0
 body .gis-command .gis-chip.disabled{color:#ffc2c2;border-color:#ad5555;background:#682d3a66}
 @media(max-width:950px){body .gis-command .gis-layout{height:auto}body .gis-command .gis-side{height:520px;max-height:none}body .gis-command .gis-side>.gis-details{columns:auto}body .gis-command .gis-directory{height:620px}body .gis-command .gis-map-column{height:620px}}
 @media(max-width:600px){body .gis-command .gis-directory{height:auto;max-height:none}body .gis-command .gis-map-column{height:480px}body .gis-command .gis-side{height:auto}body .gis-command .gis-side>.gis-details{overflow:visible}body .gis-command .gis-directory-routes .gis-route-list{grid-template-columns:1fr}}
+/* 展开路线时目录保持内容高度，由左栏统一滚动，避免 flex 将其压成 0。 */
+body .gis-command .gis-directory{display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden}
+body .gis-command .gis-directory> *{flex-shrink:0}
+body .gis-command .gis-directory>.gis-depot-list{flex:0 0 auto;min-height:min-content;max-height:none;overflow:visible;align-content:start}
+body .gis-command .gis-directory>.gis-directory-routes{flex:0 0 auto}

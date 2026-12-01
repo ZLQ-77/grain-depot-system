@@ -106,3 +106,79 @@ dialog{border-color:#367282;background:linear-gradient(140deg,#153344,#0a1c2b)}
 @media(max-width:950px){body.theme-dark:not(.gis-command-mode)>aside{box-shadow:none}body.theme-dark:not(.gis-command-mode)>aside nav button{padding:9px 11px}body.theme-dark:not(.gis-command-mode)>aside .subtitle{margin-bottom:14px}}
 @media(max-width:600px){body.theme-dark:not(.gis-command-mode) .page-content:not(.overview-page){padding:21px 15px}body.theme-dark:not(.gis-command-mode) main>header h1{font-size:23px}body.theme-dark #user-info{font-size:11px;padding:5px 8px;margin:0}body.theme-dark:not(.gis-command-mode) main>header{gap:13px;margin-bottom:18px}body.theme-dark:not(.gis-command-mode)>aside nav button{padding:9px;font-size:11px}body.theme-dark .overview-page .ov-metric-value strong{font-size:28px}.hero .hero-tags{gap:8px}.hero .hero-tags>span{font-size:9px;padding:5px 7px}.feature-grid{gap:14px}.feature-card{padding:23px}.feature-card>svg{width:43px;height:43px;padding:9px}.feature-card p{font-size:12px}.feature-number{font-size:20px;right:23px}.hero .access-card{border-radius:10px}.hero .hero-actions{margin-top:25px}}
 @media(prefers-reduced-motion:reduce){.site-header nav a::after,.feature-card,.primary-button,body.theme-dark button{transition:none!important}}
+
+/* 门户精修：层次、业务标签与可访问的地图预览。 */
+.hero{position:relative;isolation:isolate}
+.hero .access-card{backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);background:linear-gradient(145deg,#163648cc,#091e2cdb);border:1px solid #70c5c266;border-top-color:#a3f3da99;box-shadow:0 24px 70px #0006,inset 0 1px 0 #d8fff025}
+.hero .hero-actions{align-items:center;flex-wrap:wrap;gap:18px}
+.hero-access-hint{font-size:12px;line-height:1.7;color:#91b3be;max-width:175px}
+.hero-sensor-pulses{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
+.hero-sensor-pulses i{position:absolute;left:26%;top:73%;width:90px;height:90px;border:1px solid #6befc36b;border-radius:50%;box-shadow:0 0 30px #43e6ba22,inset 0 0 25px #43e6ba16;animation:sensor-breathe 6s ease-out infinite}
+.hero-sensor-pulses i:nth-child(2){left:43%;top:85%;width:60px;height:60px;animation-delay:-2s}
+.hero-sensor-pulses i:nth-child(3){left:12%;top:84%;width:50px;height:50px;animation-delay:-4s}
+@keyframes sensor-breathe{0%{transform:scale(.6);opacity:0}25%{opacity:.65}100%{transform:scale(1.8);opacity:0}}
+.feature-grid{gap:20px}
+.feature-card{display:flex;flex-direction:column;min-height:225px;padding:27px}
+.feature-card>svg{margin-bottom:18px}
+.feature-card p{max-width:none;min-height:50px;line-height:1.85}
+.feature-tags{display:flex;flex-wrap:wrap;gap:7px;margin-top:auto;padding-top:20px}
+.feature-tags span{font-size:10px;color:#9bc9c7;border:1px solid #32625e80;background:#173b3b55;border-radius:4px;padding:4px 8px;line-height:1.6}
+.network-preview{position:relative}
+.preview-depot{cursor:pointer;outline:none}
+.preview-depot:hover circle,.preview-depot:focus-visible circle{stroke:#bcffe8;stroke-width:2;filter:drop-shadow(0 0 5px #54e6b8)}
+.network-tooltip{position:absolute;right:18px;bottom:58px;max-width:260px;padding:14px 17px;border:1px solid #4c9b9c;border-radius:7px;background:#092231ee;backdrop-filter:blur(12px);box-shadow:0 10px 30px #0005;pointer-events:none;display:grid;gap:7px}
+.network-tooltip[hidden]{display:none}
+.network-tooltip strong{font-size:14px;color:#b6f7df}
+.network-tooltip span{font-size:12px;color:#b5d3dc}
+.network-tooltip small{font-size:10px;color:#82a9b9}
+.site-footer>span{line-height:1.9;text-align:center}
+.site-footer>span small{font-size:10px;color:#648a9a}
+@media(max-width:850px){.hero-access-hint{max-width:none}.hero-sensor-pulses{max-height:550px}.feature-card{min-height:215px}.site-footer{flex-wrap:wrap}.site-footer>span{display:block;order:3;flex-basis:100%;text-align:left}}
+@media(max-width:480px){.hero-access-hint{font-size:11px}.feature-card{min-height:0}.feature-card p{min-height:0}.network-tooltip{right:10px;bottom:65px;max-width:220px;padding:10px 13px}.feature-tags{padding-top:16px}.site-footer>span{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.hero-sensor-pulses i{animation:none;opacity:.2}}
+/* 储运网络展示：空间底纹、流光联系与快照 HUD。 */
+.network-section{gap:48px;grid-template-columns:minmax(250px,.9fr) minmax(0,1.8fr)}
+.network-preview{isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 45% 45%,#123c47,#061521 77%);box-shadow:0 20px 60px #0004,inset 0 0 80px #2bd4b908}
+.preview-grid{position:absolute;inset:0;z-index:-1;background-image:radial-gradient(#81daca45 .7px,transparent .7px),linear-gradient(#65afbf09 1px,transparent 1px),linear-gradient(90deg,#65afbf09 1px,transparent 1px);background-size:13px 13px,65px 65px,65px 65px;opacity:.45;pointer-events:none}
+.preview-heading,.preview-footer{position:relative;z-index:1;background:#0b25317a}
+.preview-heading .signal{animation:network-signal 3s ease-in-out infinite}
+.preview-province{filter:drop-shadow(0 7px 1px #03121f) drop-shadow(0 0 7px #3ce0c33d)}
+.preview-flow{animation:logistics-flow 8s linear infinite;filter:drop-shadow(0 0 3px #69ffdc77)}
+@keyframes logistics-flow{to{stroke-dashoffset:-104}}
+@keyframes network-signal{50%{opacity:.45;box-shadow:0 0 12px #67efd9}}
+.preview-depot.selected .preview-node-ring{stroke:#a1ffe3;fill-opacity:.18;filter:drop-shadow(0 0 6px #6cf4cd);animation:network-signal 3s ease-in-out infinite}
+.preview-depot.selected text{fill:#c6ffed;font-weight:600}
+.network-tooltip{right:16px;bottom:56px;width:250px;max-width:calc(100% - 32px);padding:16px;gap:12px;background:linear-gradient(145deg,#123f48df,#061c2aeb);border-color:#5bb8a966;box-shadow:0 16px 40px #0005,inset 0 1px 0 #baffdf20;backdrop-filter:blur(18px)}
+.preview-hud-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.network-tooltip .preview-status{font-size:9px;background:#236e5755;border:1px solid #54b49c55;color:#9de7cb;border-radius:20px;padding:2px 7px}
+.preview-hud-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid #43867e44;padding-top:11px}
+.preview-hud-stats>div{display:grid;gap:5px}
+.network-tooltip .preview-hud-stats small{font-size:9px;color:#8fb6bf}
+.preview-hud-stats b{font:600 15px/1.3 'Segoe UI',sans-serif;color:#aff5dc;white-space:nowrap}
+.preview-mini-bars{display:grid;gap:6px}
+.preview-mini-bars>div{display:flex;align-items:center;gap:9px}
+.network-tooltip .preview-mini-bars span{font-size:9px;min-width:48px;color:#8bb4be}
+.preview-mini-bars>div>i{height:3px;background:#1e4a53;flex:1;border-radius:5px;overflow:hidden}
+.preview-mini-bars i i{display:block;height:100%;background:linear-gradient(90deg,#4bcba6,#75e4d5)}
+.network-tooltip .preview-snapshot-time{display:block;font-size:8px;color:#769eab;line-height:1.5}
+.network-numbers{display:flex;gap:0;margin:27px 0 30px;padding:18px 0;border-top:1px solid #2a4e5b;border-bottom:1px solid #2a4e5b}
+.network-numbers>div{padding:0 17px;border-right:1px solid #315460;display:grid;gap:8px}
+.network-numbers>div:first-child{padding-left:0}.network-numbers>div:last-child{border:0;padding-right:0}
+.network-numbers strong{font:600 clamp(18px,1.6vw,25px)/1.25 'Segoe UI','Microsoft YaHei',sans-serif;color:#8ae5c6;white-space:nowrap}
+.network-numbers strong small{font-size:13px}.network-numbers span{font-size:10px;color:#7da5b3;line-height:1.6}
+@media(max-width:1150px){.network-section{gap:25px;grid-template-columns:minmax(240px,.8fr) minmax(0,1.4fr)}.network-numbers>div{padding:0 10px}.network-tooltip{position:relative;right:auto;bottom:auto;width:auto;max-width:none;margin:0 16px 16px;grid-template-columns:1fr 1fr}.preview-hud-head{grid-column:1/-1}.preview-hud-stats{border:0;padding:0}.preview-snapshot-time{grid-column:1/-1}}
+@media(max-width:850px){.network-section{grid-template-columns:1fr}.network-numbers{max-width:450px;justify-content:space-between}.network-numbers>div{padding:0 20px}.network-tooltip{grid-template-columns:1fr 1fr}.network-copy ul{margin-bottom:12px}}
+@media(max-width:480px){.network-tooltip{grid-template-columns:1fr;margin:0 12px 12px;padding:13px}.preview-heading{gap:8px;flex-wrap:wrap}.preview-hud-stats b{font-size:18px}.network-numbers strong{font-size:20px}.network-numbers>div{padding:0 12px}.network-numbers span{font-size:9px}.preview-snapshot-time{grid-column:auto}.preview-hud-head{grid-column:auto}}
+@media(prefers-reduced-motion:reduce){.preview-flow,.preview-heading .signal,.preview-depot.selected .preview-node-ring{animation:none!important}}/* 将宽屏快照放在东北角空白处，避免遮住武汉节点。 */
+@media(min-width:1151px){.network-tooltip{top:70px;bottom:auto}}
+/* 粮食安全主题：以企业日常储粮业务承接首屏主张。 */
+.hero-positioning{font-size:12px;letter-spacing:1px;color:#8dc0bc;margin:22px 0 0;padding-left:12px;border-left:2px solid #5bd8ae;line-height:1.6}
+.hero .hero-description{max-width:650px;line-height:1.95;margin-top:17px}
+.section-kicker{font-size:12px;letter-spacing:1px;color:#72bcac;margin-bottom:12px}
+.value-strip{background:linear-gradient(110deg,#102b32,#091e2b);border-top:1px solid #35605e55;border-bottom:1px solid #35605e55}
+.value-strip article{padding-top:28px;padding-bottom:28px}
+.value-strip h2{font-size:18px;letter-spacing:1px}
+.value-strip p{line-height:1.8;max-width:300px}
+.value-strip .value-index{color:#61b9a7;border:1px solid #3a6a6555;border-radius:5px;padding:5px 7px;align-self:center;margin:0;background:#19504422}
+@media(max-width:850px){.hero-positioning{font-size:11px;margin-top:18px}.value-strip p{font-size:11px}.value-strip article{padding-top:23px;padding-bottom:23px}.section-heading h2{font-size:25px}}
+@media(max-width:480px){.hero-positioning{font-size:10px;letter-spacing:.3px}.hero .hero-description{font-size:12px;line-height:1.9}.hero h1{font-size:30px}.value-strip h2{font-size:16px}.section-heading h2{font-size:22px}}

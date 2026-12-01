@@ -84,7 +84,7 @@ if(location.protocol==='file:'){
 } else {
  try {
   const health=await api('/health');mode=health.data_mode;
-  $('service-state').textContent=mode==='demo'?'只读演示':'服务已连接';
+  $('service-state').textContent=mode==='demo'?'只读演示':'账号服务可用';
   $('mode-help').textContent=mode==='demo'?'演示账号：admin / keeper / dispatcher，密码 GrainDemo123!。':'';
   $('register-submit').disabled=mode==='demo';
   if(sessionStorage.getItem('grain_token')) {
@@ -94,21 +94,25 @@ if(location.protocol==='file:'){
 }
 const svg=$('network-map'),NS='http://www.w3.org/2000/svg';
 function shape(tag,attrs={},text) {const el=document.createElementNS(NS,tag);for(const [k,v]of Object.entries(attrs))el.setAttribute(k,v);if(text)el.textContent=text;return el;}
-function renderNetwork(geo){
+
+function renderNetwork(geo,snapshot,districts){
  const project=([lng,lat])=>[(lng-108.2)*78+30,(33.8-lat)*76+15];
- const features=geo.features.filter(f=>['湖北省','湖南省','河南省','安徽省','江西省','重庆市','陕西省'].includes(f.properties.name));
- for(const feature of features) {
-  const polys=feature.geometry.type==='MultiPolygon'?feature.geometry.coordinates:[feature.geometry.coordinates];
-  const d=polys.map(poly=>poly.map(ring=>ring.map((c,i)=>{const p=project(c);return (i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1);}).join(' ')+' Z').join(' ')).join(' ');
-  const selected=feature.properties.name==='湖北省';
-  svg.append(shape('path',{d,fill:selected?'#12414d':'#102633',stroke:selected?'#3db5b4':'#264655','stroke-width':selected?'1.5':'.7','fill-opacity':selected?'.8':'.6'}));
- }
+ const pathOf=geometry=>{const polys=geometry.type==='MultiPolygon'?geometry.coordinates:[geometry.coordinates];return polys.map(poly=>poly.map(ring=>ring.map((c,i)=>{const p=project(c);return(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1);}).join(' ')+' Z').join(' ')).join(' ');};
+ const defs=shape('defs');const clip=shape('clipPath',{id:'portal-hubei-clip'});const province=geo.features.find(f=>f.properties.name==='湖北省');if(province)clip.append(shape('path',{d:pathOf(province.geometry)}));defs.append(clip);svg.append(defs);
+ for(const f of geo.features.filter(f=>['湖北省','湖南省','河南省','安徽省','江西省','重庆市','陕西省'].includes(f.properties.name))){const selected=f.properties.name==='湖北省';svg.append(shape('path',{d:pathOf(f.geometry),class:selected?'preview-province':'preview-neighbor',fill:selected?'#12414d':'#102633',stroke:selected?'#51e6cd':'#264655','stroke-width':selected?'1.7':'.7','fill-opacity':selected?'.85':'.5'}));}
+ const boundaries=shape('g',{'clip-path':'url(#portal-hubei-clip)','aria-hidden':'true'});for(const f of districts?.features||[])boundaries.append(shape('path',{d:pathOf(f.geometry),fill:'none',stroke:'#3e8a9255','stroke-width':'.45'}));svg.append(boundaries);
  const cities=[['宜昌',111.286471,30.691967],['襄阳',112.122426,32.009016],['武汉',114.305393,30.593099]];
- for(const [a,b]of [[0,1],[1,2]]){const start=project(cities[a].slice(1)),end=project(cities[b].slice(1));svg.append(shape('path',{d:'M'+start+' L'+end,stroke:'#54e5d1','stroke-width':'2','stroke-dasharray':'5 6',fill:'none'}));}
- svg.append(shape('text',{x:180,y:150,fill:'#80b0b7',stroke:'none','font-size':18,'letter-spacing':5},'湖北省'));
- for(const [i,[name,lng,lat]]of cities.entries()){
-  const [x,y]=project([lng,lat]),tone=i===3?'#e6bf78':'#59e4bf';
-  svg.append(shape('circle',{cx:x,cy:y,r:16,fill:tone,'fill-opacity':'.1',stroke:tone,'stroke-opacity':'.25'}),shape('circle',{cx:x,cy:y,r:8,fill:'#102d36',stroke:tone,'stroke-width':'1.5'}),shape('circle',{cx:x,cy:y,r:2.5,fill:tone,stroke:'none'}),shape('text',{x:x+(i===1?-10:i===3?22:0),y:y+(i===1?-25:i===3?49:28),'text-anchor':'middle',fill:'#c3dedf',stroke:'none','font-size':12},name+'示范粮库'));
- }
+ for(const [a,b]of [[0,1],[0,2]]){const start=project(cities[a].slice(1)),end=project(cities[b].slice(1));const d='M'+start+' L'+end;svg.append(shape('path',{d,stroke:'#277377','stroke-width':'5',opacity:'.35',fill:'none'}),shape('path',{d,class:'preview-flow',stroke:'#72f0d9','stroke-width':'2','stroke-dasharray':'4 9',fill:'none'}));const x=(start[0]+end[0])/2,y=(start[1]+end[1])/2+(b===1?-4:16);const label=shape('g',{'aria-hidden':'true'});label.append(shape('rect',{x:x-42,y:y-12,width:84,height:22,rx:5,fill:'#082331',stroke:'#317575','stroke-width':'.6'}),shape('text',{x,y:y+2,'text-anchor':'middle',fill:'#a2d7d5',stroke:'none','font-size':9},b===1?'宜襄联系 · 示意':'宜汉联系 · 示意'));svg.append(label);}
+ svg.append(shape('text',{x:170,y:145,fill:'#8bc6c6',stroke:'none','font-size':17,'letter-spacing':5},'湖北省'));
+ const card=$('network-tooltip');card.hidden=false;card.setAttribute('aria-live','polite');
+ const fmt=n=>Number(n).toLocaleString('zh-CN',{maximumFractionDigits:1});
+ const text=(tag,value,cls)=>{const e=document.createElement(tag);e.textContent=value;if(cls)e.className=cls;return e;};
+ const choose=(name,group)=>{svg.querySelectorAll('.preview-depot').forEach(g=>{g.classList.toggle('selected',g===group);g.setAttribute('aria-pressed',String(g===group));});card.replaceChildren();const d=snapshot?.depots?.find(d=>d.name===name+'粮库');const head=text('div','', 'preview-hud-head');head.append(text('strong',name+'粮库'),text('span',d?.status||'资料预览','preview-status'));card.append(head);
+ if(d){const stats=text('div','','preview-hud-stats');for(const [label,value]of [['在库 / 吨',fmt(d.stock)],['利用率',d.capacity>0?(d.stock/d.capacity*100).toFixed(1)+'%':'待核实'],['仓内温度',d.temperature==null?'未采集':fmt(d.temperature)+'℃']]){const cell=text('div','');cell.append(text('small',label),text('b',value));stats.append(cell);}card.append(stats);
+ const total=d.inventory.reduce((n,i)=>n+i.quantity,0);const bars=text('div','','preview-mini-bars');for(const item of d.inventory){const row=text('div','');row.append(text('span',item.name));const track=text('i','');const fill=text('i','');fill.style.width=(total?item.quantity/total*100:0)+'%';track.append(fill);row.append(track);bars.append(row);}card.append(bars);card.append(text('small','展示快照 · '+new Date(snapshot.captured_at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}),'preview-snapshot-time'));if(d.collected_at)card.append(text('small','仓温采集：'+new Date(d.collected_at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}),'preview-snapshot-time'));
+ }else card.append(text('small','业务数据登录后查看'));};
+ for(const [i,[name,lng,lat]]of cities.entries()){const[x,y]=project([lng,lat]);const group=shape('g',{class:'preview-depot',tabindex:'0',role:'button','aria-label':name+'粮库，切换展示快照','aria-pressed':'false'});group.append(shape('circle',{class:'preview-node-ring',cx:x,cy:y,r:18,fill:'#59e4bf','fill-opacity':'.08',stroke:'#59e4bf','stroke-opacity':'.45'}),shape('circle',{cx:x,cy:y,r:9,fill:'#102d36',stroke:'#7cf0cc','stroke-width':'1.7'}),shape('circle',{cx:x,cy:y,r:3,fill:'#a2ffe0',stroke:'none'}),shape('text',{x,y:y+(i===1?-28:30),'text-anchor':'middle',fill:'#d1efec',stroke:'none','font-size':12},name+'粮库'));svg.append(group);const show=()=>choose(name,group);group.addEventListener('mouseenter',show);group.addEventListener('focus',show);group.addEventListener('click',show);group.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show();}});if(name==='武汉')show();}
+ if(snapshot){const capacities=snapshot.depots.reduce((n,d)=>n+d.capacity,0);$('network-scale').textContent=(capacities/10000).toFixed(1)+' 万吨';}
 }
-fetch('/pages/gis/regions.geojson').then(r=>{if(!r.ok)throw Error();return r.json();}).then(renderNetwork).catch(()=>{svg.append(shape('text',{x:350,y:195,'text-anchor':'middle',fill:'#8eb9bd',stroke:'none','font-size':16},'登录后查看粮库分布与运输联系'));});
+const readJson=async url=>{const r=await fetch(url);if(!r.ok)throw Error('预览资源未加载');return r.json();};
+Promise.all([readJson('/pages/gis/regions.geojson'),readJson('/assets/portal-snapshot.json').catch(()=>null),readJson('/pages/gis/hubei-districts.geojson').catch(()=>null)]).then(([geo,snapshot,districts])=>renderNetwork(geo,snapshot,districts)).catch(()=>{svg.append(shape('text',{x:350,y:195,'text-anchor':'middle',fill:'#8eb9bd',stroke:'none','font-size':16},'登录后查看粮库分布与运输联系'));});

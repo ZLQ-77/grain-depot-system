@@ -86,3 +86,39 @@ body .overview-page .is-single-depot .ov-waterfall{display:grid;grid-template-co
 body .overview-page .is-single-depot .ov-depot-card{width:100%;max-width:none;box-sizing:border-box;margin:0}
 body .overview-page .is-single-depot .ov-section-head{flex-wrap:wrap;gap:12px}
 @media(max-width:1150px){body .overview-page .ov-split.is-single-depot{grid-template-columns:minmax(0,1fr)}}
+
+/* 工作台：等高指标与业务动态。 */
+body .overview-page .ov-bento{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto;gap:16px}
+body .overview-page .ov-metric,body .overview-page .ov-metric.is-primary{grid-row:auto;min-height:148px;padding:22px;display:flex;flex-direction:column;justify-content:center}
+body .overview-page .ov-metric-value strong,body .overview-page .ov-metric.is-primary .ov-metric-value strong{font-size:clamp(28px,2.7vw,42px);line-height:1.2}
+body .overview-page .ov-metric::before,body .overview-page .ov-metric::after,body .overview-page .ov-metric-corner{display:none}
+body .overview-page .ov-hero{padding:24px 28px;margin-bottom:20px;overflow:hidden;border-radius:9px}
+body .overview-page .ov-hero h2{font-size:27px}
+body .overview-page .ov-hero p{margin-bottom:0}
+body .overview-page .ov-hero-mode{top:26px;right:28px}
+body .overview-page .ov-split{grid-template-columns:minmax(0,1fr) minmax(320px,1fr);gap:22px;align-items:stretch}
+body .overview-page .ov-left{min-width:0;display:flex;flex-direction:column}
+body .overview-page .ov-waterfall{flex:1;align-content:start}
+body .overview-page .has-three-depots .ov-waterfall{grid-template-columns:1fr;gap:12px}
+body .overview-page .has-three-depots .ov-depot-card{min-height:0;padding:16px 20px;margin:0}
+body .overview-page .has-three-depots .ov-depot-top{margin-bottom:7px}
+body .overview-page .has-three-depots .ov-depot-meta{margin-bottom:9px}
+body .overview-page .ov-detail{position:relative;top:auto;min-height:0;height:100%;box-sizing:border-box}
+body .overview-page .ov-detail-code{font-family:inherit;letter-spacing:0}
+body .overview-page .ov-business-section{margin-top:22px;padding:22px;border:1px solid #2c5263;border-radius:9px;background:linear-gradient(140deg,#0d2736,#091e2b);min-width:0}
+body .overview-page .ov-business-heading{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:17px}
+body .overview-page .ov-business-heading h3{margin:0 auto 0 0;font-size:17px;color:#d9edf3}
+body .overview-page .ov-section-link{padding:7px 12px;min-height:32px;font-size:12px}
+body .overview-page .ov-table-scroll{overflow-x:auto}
+body .overview-page table{width:100%;border-collapse:collapse;min-width:740px}
+body .overview-page th,body .overview-page td{text-align:left;padding:13px 12px;border-bottom:1px solid #244354;white-space:nowrap;font-size:12px}
+body .overview-page th{color:#94becb;background:#12303f;font-weight:500}
+body .overview-page td{color:#bed6df}
+body .overview-page .ov-empty{padding:20px;color:#8caebc;font-size:13px;text-align:center;white-space:normal}
+body .overview-page .ov-risk-list{display:grid;gap:10px}
+body .overview-page .ov-risk-item{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:13px 15px;border:1px solid #8e643f66;border-radius:6px;background:#71513418;font-size:13px;color:#d3e4e8}
+body .overview-page .ov-risk-dot{height:8px;width:8px;border-radius:50%;background:#edbd67}
+body .overview-page .ov-risk-item time{margin-left:auto;color:#92aebb;font-size:12px}
+body:not(.gis-command-mode) main>header{display:flex!important;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+@media(max-width:1150px){body .overview-page .ov-bento{grid-template-columns:repeat(2,minmax(0,1fr))}body .overview-page .ov-split{grid-template-columns:1fr}body .overview-page .has-three-depots .ov-waterfall{grid-template-columns:repeat(3,minmax(0,1fr))}body .overview-page .ov-detail{height:auto}}
+@media(max-width:700px){body .overview-page .has-three-depots .ov-waterfall{grid-template-columns:1fr}body .overview-page .ov-hero{padding:22px 18px}body .overview-page .ov-hero h2{font-size:23px}body .overview-page .ov-hero-mode{position:static;margin-top:12px}body .overview-page .ov-metric,body .overview-page .ov-metric.is-primary{min-height:130px;padding:17px}body .overview-page .ov-business-section{padding:16px}body .overview-page .ov-risk-item time{margin-left:0;width:100%}}

@@ -1,0 +1,57 @@
+{
+  "captured_at": "2026-12-01T06:55:05.575Z",
+  "depots": [
+    {
+      "name": "武汉粮库",
+      "longitude": 114.305393,
+      "latitude": 30.593099,
+      "capacity": 20000,
+      "stock": 8500,
+      "status": "正常",
+      "temperature": 21.6,
+      "collected_at": "2026-11-30T04:54:17.000Z",
+      "inventory": [
+        {
+          "name": "一级小麦",
+          "quantity": 8000
+        },
+        {
+          "name": "一级稻谷",
+          "quantity": 500
+        }
+      ]
+    },
+    {
+      "name": "宜昌粮库",
+      "longitude": 111.286471,
+      "latitude": 30.691967,
+      "capacity": 25000,
+      "stock": 6000,
+      "status": "正常",
+      "temperature": 22.1,
+      "collected_at": "2026-11-30T04:54:17.000Z",
+      "inventory": [
+        {
+          "name": "一级小麦",
+          "quantity": 6000
+        }
+      ]
+    },
+    {
+      "name": "襄阳粮库",
+      "longitude": 112.122426,
+      "latitude": 32.009016,
+      "capacity": 18000,
+      "stock": 9000,
+      "status": "正常",
+      "temperature": null,
+      "collected_at": null,
+      "inventory": [
+        {
+          "name": "一级稻谷",
+          "quantity": 9000
+        }
+      ]
+    }
+  ]
+}
