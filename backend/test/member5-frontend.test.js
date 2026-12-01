@@ -37,7 +37,9 @@ test('写入表单要求 MySQL 模式和实际接口权限', () => {
 });
 
 test('时间筛选按北京时间发给接口，拒绝倒置范围', context => {
-  context.mock.method(globalThis, 'FormData', function (form) { return new Map(Object.entries(form)); });
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'FormData');
+  Object.defineProperty(globalThis, 'FormData', { configurable: true, writable: true, value: function (form) { return new Map(Object.entries(form)); } });
+  context.after(() => { if (original) Object.defineProperty(globalThis, 'FormData', original); else delete globalThis.FormData; });
   assert.deepEqual(values({ start_time: '2026-12-01T09:30', end_time: '2026-12-01T10:00' }, timeFilters), {
     start_time: '2026-12-01T09:30:00+08:00', end_time: '2026-12-01T10:00:00+08:00'
   });
