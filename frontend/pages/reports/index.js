@@ -77,7 +77,7 @@ async function downloadCsv(ctx, endpoint, query) {
   const a = h('a', { href: url, download: endpoint.split('/').pop() + '-report.csv' });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  ctx.notice('CSV 已开始下载（含 UTF-8 BOM，可直接用 Excel 打开）');
+  ctx.notice('报表已开始下载，可用 Excel 打开。');
 }
 
 export async function render(root, ctx) {
@@ -114,7 +114,7 @@ export async function render(root, ctx) {
 
   function buildFilter() {
     const cfg = REPORTS[state.current];
-    const form = h('form', { class: 'filters', onsubmit: async e => { e.preventDefault(); state.page = 1; await load(); } });
+    const form = h('form', { class: 'filters', 'data-report':state.current, onsubmit: async e => { e.preventDefault(); state.page = 1; await load(); } });
     for (const [key, label] of cfg.filters) {
       const node = FILTER_LABELS[key](label);
       const control = node.querySelector('input,select');
@@ -122,8 +122,10 @@ export async function render(root, ctx) {
       if (key === 'material_id') control.replaceChildren(h('option', { value: '', text: '全部品种' }), ...materials.map(([v, t]) => h('option', { value: v, text: t })));
       form.append(node);
     }
-    form.append(h('button', { type: 'submit', text: '查询' }));
-    form.append(h('button', { type: 'button', text: '重置', onclick: () => { form.reset(); state.page = 1; load(); } }));
+    form.append(h('div',{class:'report-filter-actions'},
+      h('button', { type:'submit', text:'查询' }),
+      h('button', { type:'button', class:'report-reset', text:'重置', onclick:()=>{form.reset();state.page=1;load();} })
+    ));
     filterBox.replaceChildren(form);
   }
 
@@ -162,7 +164,7 @@ export async function render(root, ctx) {
       pagerBox.replaceChildren(pager(data, p => { state.page = p; load(); }));
       if (data.pending) ctx.notice('告警数据待接口接入；当前显示为 0 属正常，不代表没有告警。');
       exportBox.replaceChildren(
-        h('span', { text: `共 ${data.total ?? 0} 条 · 导出最多 10000 条，超限请缩小筛选范围` }),
+        h('div', {class:'report-export-copy'}, h('strong', {text:'导出筛选结果'}), h('span', {text:`共 ${data.total ?? 0} 条，单次最多导出 10000 条`})),
         h('button', {
           type: 'button', text: '导出 CSV',
           onclick: () => downloadCsv(ctx, cfg.endpoint, query)
@@ -173,7 +175,7 @@ export async function render(root, ctx) {
 
   root.append(
     tabs,
-    h('p', { class: 'hint', text: '数据说明：库存为当前库存快照；流水与告警可按时间筛选。summary 基于全部筛选结果，不是当前页。导出与页面使用同一份筛选条件。' }),
+    h('p', { class: 'hint', text: '库存报表显示当前库存，流水和告警可按时间查询。合计与导出均按全部筛选结果计算。' }),
     filterBox, summaryBox, listBox, pagerBox, exportBox
   );
   buildTabs(); buildFilter();

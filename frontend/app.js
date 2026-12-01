@@ -145,7 +145,7 @@ $('logout').onclick = async () => {
   pageGeneration++;
   setLoggedIn(false);
   $('page').replaceChildren();
-  notice('已退出登录');
+  location.assign('/');
 };
 
 // 页面加载时：先看健康状态，再尝试用已有 token 恢复登录

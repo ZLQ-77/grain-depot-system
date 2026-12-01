@@ -1,0 +1,83 @@
+/* Shared midnight theme: retains existing layout and business handlers. */
+:root{color-scheme:dark;--ink:#e3eef5;--green:#41d4b2;--border:#254757;--surface:#0d2333;--muted:#8da9ba}
+body{color:#deebf3!important;background-color:#07131f!important;background-image:radial-gradient(ellipse at 90% 0%,#123c4755,transparent 50%),linear-gradient(#32677a08 1px,transparent 1px),linear-gradient(90deg,#32677a08 1px,transparent 1px)!important}
+body aside{background:linear-gradient(160deg,#0a2030,#071623)!important;border-color:#234859;box-shadow:8px 0 32px #0002}
+body .brand span:not(.brand-mark){color:#eaf7fa}body .brand .brand-mark{background:#0b3e37;border-color:#2b9177;color:#6aecc1}
+body .subtitle,body footer{color:#7d9eaf;border-color:#254757}
+.home-link{font-size:12px;color:#61c8b4;text-decoration:none;margin:-14px 0 24px;display:block}
+body nav button{background:transparent!important;color:#9eb8c7!important;border-color:transparent!important;box-shadow:none}
+body nav button.active{color:#dcfff4!important;background:linear-gradient(90deg,#0d594e80,#0a343b55)!important;border-color:#267a70!important;box-shadow:inset 3px 0 #54e0bb}
+body nav button:hover{background:#123846!important}body nav button::before{border-color:#608d9c;box-shadow:none}body nav button.active::before{background:#5ce6be;border-color:#5ce6be}
+body main header{border-color:#24485a}body h1,body h2,body h3,body h4,body legend{color:#e4f1f7}body .eyebrow{color:#69afa8}
+body p,body .hint{color:#8aa5b6}body #user-info{color:#a1c1ca}body #mode{background:#113936;color:#8fe5cb;border-color:#28665a}
+body #logout{color:#a5d9d2;background:#102d3b;border-color:#2e5669}
+body .panel,body .metric,body .gis-metric{background:linear-gradient(140deg,#102838,#0b1d2c)!important;border-color:#274f61!important;box-shadow:0 6px 24px #0002}
+body .panel::before{background:#39b9ac}body .panel::after{border-color:#386a7c}body .notice{color:#9acbbf;background:linear-gradient(90deg,#102f32,#0d2331)!important;border-color:#23514e;border-left-color:#42ba9e}
+body .notice[data-kind=error]{background:#38242c!important;color:#ffc1ad;border-color:#744a48}
+body .page-content .filters,body .page-content .edit-form{background:#0a1c2a!important;border-color:#234354}
+body label{color:#a6c1cc}body input,body select{color:#dcecf3;background:#081826!important;border-color:#2b4a5d;box-shadow:none}
+body input::placeholder{color:#688999}body input:hover,body select:hover{border-color:#487e85}body input:focus,body select:focus{border-color:#42c4ac}
+body button{background:linear-gradient(110deg,#166651,#165e62);border-color:#2d8879;color:#e1fff5;box-shadow:none}
+body .row-actions button,body .pager button{background:#102f3b;color:#91d2c2;border-color:#2b5262}
+body .edit-form legend{border-color:#274958;color:#9ad2c3}body .table-wrap{border-color:#254859}
+body th{color:#91bdc9;background:#12303f!important}body td{color:#c1d4df;border-color:#203d4e!important}
+body tbody tr:nth-child(even){background:#0e263580}body tbody tr:hover{background:#19415380}body .pager{color:#85a9b8;border-color:#264958}
+body tr.low td{color:#ffb49f;background:#3c252c!important}body .metric strong,body .gis-metric strong{color:#56e3c0}
+body .metric small,body .gis-metric span,body .gis-metric small{color:#82a7b8}
+body .date-placeholder{color:#6b8c9f}body #login-panel{background:linear-gradient(140deg,#112f40,#0b1e2e)!important;border-color:#2a5e6a}
+body .gis-page .gis-coordinate{color:#91c8c3;background:#14333d;border-color:#2a5b68}
+body .gis-page .gis-map{background-color:#071a28!important;background-image:linear-gradient(#3c819610 1px,transparent 1px),linear-gradient(90deg,#3c819610 1px,transparent 1px)!important;border-color:#2c6375;box-shadow:0 0 0 3px #0d2a39}
+body .gis-page .gis-side,body .gis-page .gis-directory,body .gis-page .gis-detail-panel,body .gis-page .gis-map-column{background:#0b2130!important;border-color:#254c5c!important}
+body .gis-page .gis-depot-item{color:#b8d9dd;background:#102b3a!important;border-color:#244c5b}
+body .gis-page .gis-depot-item.selected{background:#124338!important;border-color:#348b76;box-shadow:inset 3px 0 #52dfb2}
+body .gis-page .gis-depot-item small,body .gis-page .gis-muted,body .gis-page .gis-detail-line>span,body .gis-page .gis-map-caption{color:#7da3b1}
+body .gis-page .gis-secondary{color:#9bdbc9;background:#102f3c;border-color:#306071}
+body .gis-page .gis-message{color:#92c5b9;background:#123238}
+body .gis-page .gis-message[data-kind=error]{color:#ffc1ae;background:#3c272e}
+body .gis-page .gis-chip.normal{background:#125039;color:#8ae6b9}body .gis-page .gis-chip.maintenance{background:#4b3e24;color:#ebc982}
+body .gis-page .gis-chip.disabled{background:#512c33;color:#f8aa9e}body .gis-page .gis-chip.stale{background:#283945;color:#a9bdcb}
+body .gis-page .gis-chip.vehicle{background:#153d55;color:#8bcde4}
+body .gis-page .gis-depot-label{color:#b6e5de;background:#0c2a38e8;border-color:#367270;box-shadow:0 2px 10px #0004}
+body .gis-page .gis-region-label{color:#6896a4;text-shadow:0 1px #06141d}
+body .gis-page .gis-inventory th{background:#12313e!important}
+body .gis-page .leaflet-popup-content-wrapper,body .gis-page .leaflet-popup-tip{background:#102b3b;color:#cee6ee;border:1px solid #305c6c}
+body .gis-page .leaflet-popup-content,body .gis-page .leaflet-popup-content p{color:#b3d2dc}
+body .gis-page .leaflet-control-zoom a{background:#0e2a3c;color:#aee5df;border-color:#2c5667}
+body .gis-page .leaflet-control-attribution{background:#081c29d9;color:#819ead}
+body .gis-page .leaflet-control-attribution a{color:#76b6ba}
+body .gis-page .gis-details,body .gis-page .gis-logistics,body .gis-page .gis-logistics-item{border-color:#254959}
+body .gis-page .gis-utilization-track,body .gis-page .gis-share-track{background:#1a3b4b}
+body .gis-page .gis-kicker{color:#6dafb1}
+body pre{background:#071a28;color:#b2d4de;border-color:#254859}
+body .home-link:hover{color:#93f3d4}
+body ::selection{background:#235f58;color:white}
+
+body .gis-page .gis-capacity-heading{color:#91b3c0}body .gis-page .gis-capacity-heading strong,body .gis-page .gis-stock-row strong{color:#5ce1bd}body .gis-page .gis-capacity-bar,body .gis-page .gis-stock-track{background:#1c3b4b}body .gis-page .gis-capacity-bar>span,body .gis-page .gis-stock-track>span,body .gis-page .gis-stock-row:nth-child(even) .gis-stock-track>span{background:linear-gradient(90deg,#1bb7ac,#62e3bc)}body .gis-page .gis-stock-row small{color:#7da8b5}body .gis-page .gis-iot-pair>div{background:#133240;border-color:#295666}body .gis-page .gis-iot-pair strong{color:#8aead3}body .gis-page .gis-iot-pair small{color:#8bb0bf}body .gis-page .gis-details h4,body .gis-page .gis-layer-controls,body .gis-page .gis-alarm-section{border-color:#2b4d5e}body .gis-page .gis-map{border-color:#2c6375!important}
+
+/* Report spacing and action groups. */
+body .reports-page{padding:28px 30px}
+body .reports-page .tabs{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 20px;padding-bottom:20px;border-bottom:1px solid #254757}
+body .reports-page .tabs .tab{min-height:44px;padding:10px 23px;border-radius:6px;background:#102b3b;color:#8fb3c3;border-color:#2a4d60}
+body .reports-page .tabs .tab.active{background:#145346;color:#a6f0d5;border-color:#379e86;box-shadow:inset 0 -2px #4cdbb5}
+body .reports-page>.hint{margin:0 0 22px;line-height:1.9;max-width:100%;font-size:13px}
+body .reports-page .filters{grid-template-columns:repeat(3,minmax(0,1fr));padding:22px;gap:20px;margin:0 0 26px;align-items:end}
+body .reports-page .filters[data-report=inventory]{grid-template-columns:repeat(2,minmax(0,1fr)) auto}
+body .reports-page .filters[data-report=alarms] .report-filter-actions{grid-column:1/-1;justify-content:flex-end}
+body .reports-page .report-filter-actions{display:flex;gap:12px;align-items:center}
+body .reports-page .report-filter-actions button{min-width:88px;height:42px;padding:8px 22px}
+body .reports-page .report-reset{background:#102a3a;color:#a6c7d2;border-color:#355b6e}
+body .reports-page .metrics{gap:20px;margin:0 0 26px}
+body .reports-page .metric{padding:22px 24px;min-height:123px}
+body .reports-page .metric small{display:block;margin-bottom:10px}
+body .reports-page .metric strong{line-height:1.35}
+body .reports-page .table-wrap{margin-top:0}
+body .reports-page th{padding:17px 20px}
+body .reports-page td{padding:19px 20px}
+body .reports-page .pager{margin:20px 0 0;padding:17px 0;gap:16px}
+body .reports-page .report-footer{display:flex;align-items:center;justify-content:space-between;gap:28px;padding:20px 24px;margin-top:14px;border:1px solid #254b5d;border-radius:8px;background:#0a1e2c}
+body .reports-page .report-export-copy{display:grid;gap:6px;line-height:1.7}
+body .reports-page .report-export-copy strong{font-size:14px;font-weight:500;color:#c5dce5}
+body .reports-page .report-export-copy span{font-size:12px;color:#7ea2b5}
+body .reports-page .report-footer>button{flex-shrink:0;min-width:132px;padding:10px 24px;min-height:44px}
+@media(max-width:1100px){body .reports-page{padding:24px}body .reports-page .filters{grid-template-columns:repeat(2,minmax(0,1fr))}body .reports-page .filters[data-report=inventory]{grid-template-columns:repeat(2,minmax(0,1fr))}body .reports-page .report-filter-actions{grid-column:1/-1;justify-content:flex-end}}
+@media(max-width:600px){body .reports-page{padding:20px 14px}body .reports-page .tabs{gap:9px;margin-bottom:17px;padding-bottom:17px}body .reports-page .tabs .tab{padding:9px 12px;font-size:12px;flex:1;white-space:nowrap}body .reports-page .filters,body .reports-page .filters[data-report=inventory]{grid-template-columns:1fr;padding:16px;gap:17px}body .reports-page .report-filter-actions{justify-content:stretch}body .reports-page .report-filter-actions button{flex:1;min-width:0}body .reports-page .metrics{gap:12px}body .reports-page .metric{padding:18px 14px;min-height:110px}body .reports-page .report-footer{align-items:stretch;flex-direction:column;padding:18px;gap:17px}body .reports-page .report-footer>button{width:100%}}

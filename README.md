@@ -9,7 +9,7 @@ npm.cmd ci
 npm.cmd start
 ```
 
-打开http://127.0.0.1:3000。无.env时默认只读demo模式，admin/keeper/dispatcher的演示密码均为GrainDemo123!。
+打开http://127.0.0.1:3000进入粮食安全展示首页，右侧登录后跳转到/console.html管理后台。MySQL模式可自助注册，默认角色为只读调度员；管理员可在用户管理中调整角色。注册需姓名、有效用户名、包含字母和数字的8至128位密码及一致的确认密码，重复用户名返回409，注册请求按IP限流。忘记密码请联系管理员重置，不提供虚构的短信或邮件找回。无.env时默认只读demo模式，admin/keeper/dispatcher的演示密码均为GrainDemo123!。
 
 连接真实数据库：复制.env.example为.env并填写DB_HOST、DB_PORT、DB_USER、DB_PASSWORD、DB_NAME，设置SEED_PASSWORD（新建账号密码，至少8位）。已有.env不要覆盖。真实账号密码取初始化时配置，不一定与演示密码相同。
 

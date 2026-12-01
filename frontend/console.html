@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Grain Shield · 粮库数据中心</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./pages/master/master.css">
+  <link rel="stylesheet" href="./technology.css?v=1">
+  <script src="./bootstrap.js" defer></script>
+  <link rel="stylesheet" href="./dark-console.css">
+</head>
+<body>
+  <noscript>此系统需要启用JavaScript，请启用后通过后端启动地址访问。</noscript>
+  <aside>
+    <div class="brand"><span class="brand-mark" aria-hidden="true">GS</span><span>Grain Shield</span></div>
+    <p class="subtitle">粮库数据中心</p><a class="home-link" href="/">← 返回展示首页</a>
+    <nav id="nav" aria-label="模块导航"></nav>
+    <footer>粮库管理平台<br>粮库 / 出入库 / 预警</footer>
+  </aside>
+  <main>
+    <header>
+      <div><p class="eyebrow">GRAIN SHIELD</p><h1 id="page-title">粮库数据中心</h1></div>
+      <div>
+        <span id="mode">连接中</span>
+        <span id="user-info" hidden></span>
+        <button id="logout" hidden>退出登录</button>
+      </div>
+    </header>
+    <p class="notice" id="notice" role="status">正在检查服务状态…</p>
+
+    <section id="login-panel" class="panel">
+      <h2>登录系统</h2>
+      <p id="login-help">请使用组内分配的账号登录。系统正在检查运行模式。</p>
+      <form id="login">
+        <label>用户名<input name="username" value="dispatcher" autocomplete="username" required maxlength="50"></label>
+        <label>密码<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
+        <button type="submit">登录并查看</button>
+      </form>
+    </section>
+
+    <div id="workspace" hidden>
+      <div id="page"></div>
+    </div>
+  </main>
+</body>
+</html>

@@ -2594,3 +2594,7 @@ export const apiDefinitions = [
     "csv": true
   }
 ];
+
+// 公共自助注册：身份固定，不能提交管理员角色。
+schemas.Register = {"type":"object","additionalProperties":false,"properties":{"username":{"type":"string","pattern":"^[A-Za-z0-9_-]{3,50}$"},"real_name":{"type":"string","minLength":1,"maxLength":50},"phone":{"type":"string","maxLength":30},"password":{"type":"string","minLength":8,"maxLength":128,"pattern":"^(?=.*[A-Za-z])(?=.*[0-9]).+$"},"confirm_password":{"type":"string","minLength":8,"maxLength":128}},"required":["username","real_name","password","confirm_password"]};
+apiDefinitions.push({"method":"post","path":"/auth/register","permission":null,"owner":"1号","summary":"注册普通只读账号（调度员）","state":"implemented","body":"Register"});

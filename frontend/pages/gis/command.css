@@ -1,0 +1,149 @@
+/* GIS command workspace; deliberately scoped to this page. */
+.command-nav-icon{display:none}
+body.gis-command-mode{background:#061320!important}
+body.gis-command-mode aside{width:194px;padding:23px 16px 18px}
+body.gis-command-mode .brand{gap:8px;white-space:nowrap}
+body.gis-command-mode .brand .brand-mark{width:32px;height:35px;font-size:15px;clip-path:none;border-radius:6px}
+body.gis-command-mode .brand span:not(.brand-mark){font-size:16px}
+body.gis-command-mode .subtitle{font-size:10px;letter-spacing:1px;margin:13px 0 20px;padding-bottom:15px}
+body.gis-command-mode .home-link{margin:0 0 20px;font-size:10px}
+body.gis-command-mode nav{gap:10px}
+body.gis-command-mode nav button{display:flex;gap:12px;align-items:center;padding:11px 10px;font-size:12px;letter-spacing:0}
+body.gis-command-mode nav button::before{display:none}
+body.gis-command-mode .command-nav-icon{display:inline-flex;color:#91cdd5;flex-shrink:0}
+.command-nav-icon svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+body.gis-command-mode nav button.active .command-nav-icon{color:#51edbb}
+body.gis-command-mode footer{font-size:10px}
+body.gis-command-mode main{margin-left:194px;padding:14px 18px 24px}
+body.gis-command-mode header{min-height:45px;padding-bottom:12px;margin-bottom:14px;gap:12px}
+body.gis-command-mode header .eyebrow{display:none}
+body.gis-command-mode header h1{font-size:23px;margin:0;letter-spacing:1px}
+body.gis-command-mode #notice{display:none}
+body.gis-command-mode #mode{font-size:10px;padding:5px 9px}
+body.gis-command-mode #user-info{font-size:11px}
+body.gis-command-mode #logout{min-height:30px;font-size:11px}
+body .gis-command.page-content{padding:0!important;background:none!important;border:0!important;box-shadow:none!important;margin:0!important;min-height:0}
+body .gis-command.page-content::before,body .gis-command.page-content::after{display:none}
+body .gis-command .gis-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 14px}
+body .gis-command .gis-metric{display:flex;align-items:center;gap:15px;padding:17px 18px!important;min-height:98px;border-color:#24728a!important;border-radius:8px;background:linear-gradient(120deg,#0e2c3b,#071d2c)!important}
+body .gis-command .gis-metric::after{display:none}
+.gis-metric-icon{display:grid;place-items:center;flex-shrink:0;width:52px;height:54px;background:linear-gradient(135deg,#126357,#0c333e);border:1px solid #246d64;border-radius:9px;color:#8bf0d2;box-shadow:inset 0 0 18px #3ee5ac14}
+.gis-metric-icon svg{width:35px;height:35px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+body .gis-command .alarm-metric .gis-metric-icon{background:#3b3728;border-color:#71603b;color:#efc777}
+body .gis-command .alarm-metric .gis-metric-copy strong{color:#efce8c}
+.gis-metric-copy{min-width:0}
+body .gis-command .gis-metric-copy>span{font-size:12px;color:#c4dce7}
+body .gis-command .gis-metric-copy strong{font-size:30px;line-height:1.3;margin:2px 0 4px;color:#e8fbfb;letter-spacing:-.5px}
+body .gis-command .gis-metric-copy small{font-size:10px;color:#81a2b4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body .gis-command .gis-layout{display:grid;grid-template-columns:220px minmax(0,1fr) 280px;gap:12px;align-items:stretch;height:max(470px,calc(100dvh - 310px))}
+body .gis-command .gis-directory,body .gis-command .gis-side,body .gis-command .gis-map-column{height:100%;max-height:none;min-height:0;border:1px solid #286980!important;border-radius:7px;background:linear-gradient(145deg,#0d2938,#081c2c)!important}
+body .gis-command .gis-directory{padding:15px 12px;display:flex;flex-direction:column;overflow:auto}
+body .gis-command h3{font-size:14px;font-weight:600;letter-spacing:.3px;margin:0}
+body .gis-command .gis-directory>h3{padding-bottom:12px;border-bottom:1px solid #245064}
+body .gis-command .gis-toolbar{gap:9px;margin:12px 0}
+body .gis-command .gis-toolbar label{font-size:11px;gap:4px}
+body .gis-command .gis-toolbar select{height:33px;min-height:33px;font-size:11px;padding:5px 8px}
+body .gis-command .gis-toolbar button{font-size:10px;padding:5px;min-height:29px}
+body .gis-command .gis-layer-controls{padding:12px 0;gap:8px;border-color:#244c5e}
+body .gis-command .gis-layer-controls label{font-size:11px;gap:8px}
+body .gis-command .gis-layer-controls input{width:13px;height:13px;accent-color:#35dbb2}
+body .gis-command .gis-directory-heading{margin:13px 0 10px}
+body .gis-command .gis-directory-heading h4{font-size:12px;margin:0}
+body .gis-command .gis-directory-heading .gis-muted{font-size:9px}
+body .gis-command .gis-depot-list{display:grid;gap:8px;overflow:visible;max-height:none}
+body .gis-command .gis-depot-item{position:relative;min-height:61px;padding:9px 8px 9px 37px;border-radius:5px}
+body .gis-command .gis-depot-item>span:not(.gis-directory-icon){display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+body .gis-command .gis-depot-item strong{font-size:11px}
+body .gis-command .gis-depot-item small{font-size:9px;margin-top:3px}
+body .gis-command .gis-chip{font-size:9px;padding:1px 6px;border-radius:12px}
+.gis-directory-icon{position:absolute;left:9px;top:14px;color:#9ce5d4}
+.gis-directory-icon svg{width:22px;height:24px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+body .gis-command .gis-map-column{display:flex;flex-direction:column;padding:0;overflow:hidden}
+body .gis-command .gis-map-heading{font-size:13px;min-height:42px;padding:10px 13px;border-bottom:1px solid #254d61}
+body .gis-command .gis-map-heading .gis-muted{font-size:9px;letter-spacing:1px}
+body .gis-command .gis-map{height:auto;min-height:0;flex:1;border:0!important;border-radius:0;background-color:#051927!important;background-size:60px 60px;box-shadow:inset 0 0 80px #0003}
+body .gis-command .gis-map-caption{font-size:9px;margin:0;padding:5px 12px;background:#081c2b}
+body .gis-command .gis-legend{gap:7px;margin:0;padding:6px 12px 9px;background:#081c2b}
+.gis-province-outline{filter:drop-shadow(0 0 3px #3cddcf65)}
+.gis-province-label{font-size:20px;color:#c7e7eb;font-weight:600;letter-spacing:3px;text-shadow:0 2px 10px #00121e;white-space:nowrap}
+body .gis-command .gis-side{padding:14px 16px;overflow:auto}
+body .gis-command .gis-panel-title{padding-bottom:12px;border-bottom:1px solid #254d61;margin-bottom:16px}
+body .gis-command .gis-details{columns:auto;display:block;padding:0}
+.gis-selected-title{display:flex;align-items:center;gap:10px;margin:0 0 8px}
+body .gis-command .gis-selected-title h3{font-size:18px;line-height:1.5}
+.gis-detail-icon{display:inline-flex;flex-shrink:0;color:#98f1d5}
+.gis-detail-icon svg{width:35px;height:38px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+body .gis-command .gis-capacity-heading{margin:18px 0 8px;font-size:11px}
+body .gis-command .gis-capacity-heading strong{font-size:27px;color:#38e4d1}
+body .gis-command .gis-capacity-bar{height:8px;border:1px solid #2c566d;border-radius:6px;background:#17394d}
+body .gis-command .gis-details>.gis-muted{font-size:9px;margin:7px 0 10px}
+body .gis-command .gis-detail-line{font-size:11px;margin-top:7px;gap:12px}
+body .gis-command .gis-detail-line strong{font-variant-numeric:tabular-nums}
+body .gis-command .gis-details h4{font-size:12px;margin:16px 0 11px;padding-bottom:9px;border-color:#254d61}
+body .gis-command .gis-stock-bars{gap:12px}
+body .gis-command .gis-stock-row>div:first-child{font-size:11px;margin-bottom:6px}
+body .gis-command .gis-stock-row small{font-size:9px}
+body .gis-command .gis-stock-row strong{color:#d7eeed}
+body .gis-command .gis-stock-track{height:6px;border-radius:4px}
+body .gis-command .gis-iot-pair>div{padding:9px;background:transparent;border:0;border-right:1px solid #254d61;border-radius:0}
+body .gis-command .gis-iot-pair>div:last-child{border:0}
+body .gis-command .gis-iot-pair strong{font-size:23px;color:#e2fbf8}
+body .gis-command .gis-iot-pair small{font-size:10px}
+body .gis-command .gis-related-route{font-size:10px;min-height:30px;padding:6px 8px;background:#10313d;color:#a3d6cd;border-color:#2d6070}
+body .gis-command .gis-symbol{width:48px;height:48px}
+body .gis-command .gis-capacity-ring{width:48px;height:48px}
+body .gis-command .gis-symbol .gis-symbol-core{inset:10px;width:28px;height:28px;background:#0b594d;border-color:#55dfc6;border-radius:7px;box-shadow:0 0 15px #25e0b533}
+body .gis-command .gis-symbol-core>svg{width:21px;height:21px;stroke:#caffef}
+body .gis-command .ring-track{stroke:#246a69;stroke-width:2}
+body .gis-command .ring-value{stroke:#5aefcc;filter:drop-shadow(0 0 2px #43dfb9)}
+body .gis-command .gis-symbol.is-selected .gis-symbol-core{outline:2px solid #45e4bd;outline-offset:4px;box-shadow:0 0 20px #18e7b477}
+body .gis-command .gis-symbol.is-endpoint .gis-symbol-core{outline-color:#39c5dc}
+body .gis-command .gis-symbol.maintenance .gis-symbol-core{background:#514b29;border-color:#e6c77b}
+body .gis-command .gis-symbol.vehicle,body .gis-command .gis-symbol.stale{width:30px;height:30px}
+body .gis-command .gis-symbol.vehicle .gis-symbol-core,body .gis-command .gis-symbol.stale .gis-symbol-core{inset:3px;width:24px;height:24px;border:0;background:#0e4054;box-shadow:none}
+body .gis-command .gis-symbol.vehicle .gis-symbol-core svg{stroke:#80e1ee}
+body .gis-command .gis-symbol.stale .gis-symbol-core{background:#293e4a}
+body .gis-command .gis-symbol.stale .gis-symbol-core svg{stroke:#91a8b4}
+body .gis-command .gis-depot-label{font-size:10px;color:#d7f0f2;background:#071c2de8;border-color:#367d8d;box-shadow:0 3px 9px #0004;padding:3px 7px}
+body .gis-command .gis-route{filter:drop-shadow(0 0 2px #45dec25a)}
+.gis-fit-control{width:30px;height:30px;min-height:0;padding:0;background:#0d2a3c;color:#9ddee0;border:1px solid #30576b;font-size:24px;line-height:1}
+body .gis-command .leaflet-control-scale-line{background:#061b27cc;color:#a5c2cd;border-color:#92b8c3;font-size:9px}
+body .gis-command .gis-transport-dock{margin-top:12px;border:1px solid #286980;border-radius:7px;padding:10px 14px;background:linear-gradient(120deg,#0e2b3b,#081e2d)}
+.gis-dock-heading{display:flex;align-items:center;justify-content:space-between;padding-bottom:6px}
+body .gis-command .gis-dock-heading h3{font-size:12px}
+body .gis-command .gis-dock-heading .gis-muted{font-size:9px}
+body .gis-command .gis-route-list{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
+body .gis-command .gis-route-list .gis-logistics-item{display:flex;align-items:center;flex-wrap:wrap;gap:6px 9px;padding:6px 0;border:0;font-size:10px}
+body .gis-command .gis-route-list .gis-logistics-item>strong{font-size:11px}
+body .gis-command .gis-route-list .gis-logistics-item>p{font-size:10px;margin:0}
+body .gis-command .gis-route-list .gis-logistics-item>button{margin:0 0 0 auto;min-height:25px;padding:3px 8px;font-size:9px}
+body .gis-command .gis-message{background:none!important;border-radius:0;border-top:1px solid #24495b;color:#729aaa;padding:6px 0 0;margin:5px 0 0;font-size:9px}
+body .gis-command .gis-more{margin-top:10px}
+body .gis-command .gis-more summary{font-size:10px;color:#79a8b5;padding:4px;text-align:right}
+body .gis-command .gis-logistics{margin-top:12px}
+body .gis-command .gis-alarm-section{margin:0;padding:0;border:0}
+@media(max-width:1450px){body .gis-command .gis-layout{grid-template-columns:200px minmax(0,1fr) 260px}body .gis-command .gis-metric{padding:14px!important;gap:11px}.gis-metric-icon{width:43px;height:47px}.gis-metric-icon svg{width:30px;height:30px}body .gis-command .gis-metric-copy strong{font-size:26px}}
+@media(max-width:1150px){body.gis-command-mode aside{width:170px;padding-left:12px;padding-right:12px}body.gis-command-mode .brand span:not(.brand-mark){font-size:14px}body.gis-command-mode main{margin-left:170px;padding:13px}body .gis-command .gis-layout{grid-template-columns:175px minmax(0,1fr) 225px}body .gis-command .gis-side{padding:12px}body .gis-command .gis-metric-icon{display:none}body .gis-command .gis-metric-copy strong{font-size:25px}body .gis-command .gis-route-list{grid-template-columns:1fr}}
+@media(max-width:950px){body.gis-command-mode aside{position:relative;width:auto;padding:15px 18px}body.gis-command-mode .subtitle,body.gis-command-mode footer,body.gis-command-mode .home-link{display:none}body.gis-command-mode nav{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}body.gis-command-mode nav button{padding:7px;font-size:10px;gap:7px}body.gis-command-mode main{margin:0;padding:16px}body.gis-command-mode header{min-height:45px}body.gis-command-mode header h1{font-size:20px}body .gis-command .gis-layout{grid-template-columns:190px minmax(0,1fr);height:auto}body .gis-command .gis-directory{height:570px}body .gis-command .gis-map-column{height:570px}body .gis-command .gis-side{grid-column:1/-1;height:auto;max-height:500px}body .gis-command .gis-details{columns:2;column-gap:30px}body .gis-command .gis-details>*{break-inside:avoid}}
+@media(max-width:600px){body.gis-command-mode nav{grid-template-columns:repeat(2,minmax(0,1fr))}body.gis-command-mode main{padding:14px 12px}body.gis-command-mode header{align-items:start}body.gis-command-mode header h1{font-size:18px}body .gis-command .gis-metrics{grid-template-columns:1fr 1fr;gap:9px}body .gis-command .gis-metric{min-height:86px;padding:12px!important}body .gis-command .gis-metric-copy strong{font-size:25px}body .gis-command .gis-metric-copy>span{font-size:11px}body .gis-command .gis-metric-copy small{font-size:9px}body .gis-command .gis-layout{grid-template-columns:1fr;gap:12px}body .gis-command .gis-directory{height:auto;max-height:460px}body .gis-command .gis-toolbar{grid-template-columns:1fr 1fr}body .gis-command .gis-toolbar label{grid-column:auto}body .gis-command .gis-layer-controls{display:flex;flex-wrap:wrap;gap:12px}body .gis-command .gis-depot-list{grid-template-columns:1fr 1fr}body .gis-command .gis-depot-item{padding-left:8px}body .gis-command .gis-directory-icon{display:none}body .gis-command .gis-map-column{height:470px}body .gis-command .gis-side{grid-column:auto;max-height:none}body .gis-command .gis-details{columns:auto}body .gis-command .gis-route-list{grid-template-columns:1fr}body .gis-command .gis-route-list .gis-logistics-item>button{margin-left:0}body .gis-command .gis-province-label{font-size:15px}.gis-metric-icon{display:none}}
+body.gis-command-mode main{padding-bottom:16px}
+body .gis-command .gis-metric{padding:12px 16px!important;min-height:94px}
+body .gis-command .gis-metric-copy>span{line-height:1.5}
+body .gis-command .gis-metric-copy strong{line-height:1.1;margin:3px 0 5px}
+body .gis-command .gis-metric-copy small{line-height:1.3}
+body .gis-command .gis-layout{height:max(470px,calc(100dvh - 350px))}
+body .gis-command .gis-panel-title{padding-bottom:9px;margin-bottom:11px}
+body .gis-command .gis-capacity-heading{margin:12px 0 7px}
+body .gis-command .gis-details h4{margin:12px 0 8px;padding-bottom:7px}
+body .gis-command .gis-detail-line{margin-top:6px;font-size:12px;line-height:1.5}
+body .gis-command .gis-stock-bars{gap:9px}
+body .gis-command .gis-stock-row>div:first-child{margin-bottom:4px}
+body .gis-command .gis-stock-row small{margin-top:3px;line-height:1.3}
+body .gis-command .gis-depot-list{min-height:0;overflow:auto;align-content:start;flex:1}
+body .gis-command .gis-layer-controls{gap:7px;padding:10px 0}
+body .gis-command .gis-directory-heading{margin:10px 0 8px}
+body .gis-command .gis-toolbar{margin:10px 0;gap:7px}
+body .gis-command .gis-more summary{padding:1px 4px}
+@media(max-width:950px){body .gis-command .gis-layout{height:auto}body .gis-command .gis-depot-list{flex:initial}}
+
+body.gis-command-mode nav button{font-size:13px}body .gis-command .gis-map-actions{display:flex;gap:7px}body .gis-command .gis-map-actions button{font-size:10px;min-height:25px;padding:3px 9px;border-color:#2b6270}body .gis-command .gis-toolbar{grid-template-columns:1fr;gap:8px}body .gis-command .gis-toolbar label{font-size:12px}body .gis-command .gis-depot-item strong{font-size:12px}body .gis-command .gis-depot-label{font-size:11px}body .gis-command .gis-route-list .gis-logistics-item{font-size:11px}body .gis-command .gis-route-list .gis-logistics-item>p{font-size:11px}body .gis-command .gis-route-list .gis-logistics-item>button{font-size:10px}body .gis-command .gis-metric-copy>span{font-size:13px}@media(max-width:600px){body .gis-command .gis-toolbar{grid-template-columns:1fr 1fr}body .gis-command .gis-map-actions button{font-size:9px;padding:3px 6px}body.gis-command-mode nav button{font-size:11px}}

@@ -1,0 +1,6 @@
+# 首页主题视觉
+
+文件：grain-security-hero.png。使用内置 image_gen 生成，作为装饰性粮食安全主题图，不代表实际粮库或业务数据。
+
+生成提示词：
+Create a premium website hero background illustration for Grain Shield, a Chinese grain security and digital grain depot management platform. Wide landscape 16:9, photorealistic cinematic modern grain silos and clean rectangular storage warehouses at dusk in a golden wheat field, central-right group of four silver grain silos, sweeping wheat foreground, distant low mountains, deep midnight navy atmosphere, subtle turquoise light traces connecting warehouses as a restrained digital logistics network, a few elegant glowing cyan nodes close to the ground, warm amber sunset rim light on wheat and metallic silo edges. Sophisticated corporate agricultural technology editorial photography aesthetic, realistic architecture, quiet confidence, rich material textures. Left half and upper part darker with ample negative space for separately rendered white Chinese headline. Right outer edge also dark enough for an overlaid login card. Buildings most visible around lower middle, not obscured by a giant sci-fi globe. No text, letters, logos, numbers, charts, fake interface, watermark or people. High contrast but not oversaturated. This is a decorative visual asset, not a UI screenshot.

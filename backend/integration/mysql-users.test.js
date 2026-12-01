@@ -58,6 +58,23 @@ test('用户管理MySQL：查询、新增、密码重置、启停用、角色即
   assert.equal((await call('GET','/users/999999')).status,404);
   assert.equal((await call('PUT','/users/999999',{status:'停用'})).status,404);
   assert.equal((await call('DELETE','/users/'+id)).status,404);
+
+  const signup=async body=>{
+    const response=await fetch(base+'/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    return {status:response.status,...await response.json()};
+  };
+  const registration={username:'new_member',real_name:'新成员',phone:'',password:'MemberPass123!',confirm_password:'MemberPass123!'};
+  assert.equal((await signup({...registration,confirm_password:'DifferentPass123!'})).status,400);
+  assert.equal((await signup({...registration,role:'系统管理员'})).status,400);
+  assert.equal((await signup({...registration,password:'12345678',confirm_password:'12345678'})).status,400);
+  assert.equal((await signup({...registration,username:'bad name'})).status,400);
+  const registered=await signup(registration);assert.equal(registered.status,200);assert.equal(registered.data.role,'调度员');
+  assert.equal((await signup(registration)).status,409);
+  const signedIn=await login('new_member','MemberPass123!');assert.equal(signedIn.status,200);
+  assert.equal(signedIn.data.user.role,'调度员');assert.ok(!signedIn.data.user.permissions.includes('user:write'));
+  assert.equal((await call('GET','/users',undefined,signedIn.data.token)).status,403);
+  assert.equal((await call('GET','/auth/me',undefined,signedIn.data.token)).status,200);
+
  } finally {
   if(server){server.closeAllConnections();await new Promise(r=>server.close(r));}
   if(repository)await repository.close();

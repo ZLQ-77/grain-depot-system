@@ -2,6 +2,9 @@ import { Router } from 'express';
 import { randomBytes, createHash } from 'node:crypto';
 import { asyncRoute, HttpError, ok } from '../../shared/http.js';
 import { permissionsFor, allowPermissions, ROLE_PERMISSIONS } from '../../shared/permissions.js';
+import { createUser } from '../users/service.js';
+import { validateContract } from '../../contracts/guard.js';
+import { apiDefinitions } from '../../contracts/definitions.js';
 import { verifyPassword } from '../../shared/password.js';
 const publicUser = ({ user_id, username, real_name, role }) => ({ user_id, username, real_name, role, permissions:permissionsFor(role) });
 const digest = token => createHash('sha256').update(token).digest('hex');
@@ -9,6 +12,22 @@ export function createAuth(repository) {
   const sessions = new Map();
   const attempts = new Map();
   const router = Router();
+
+  const registrations = new Map();
+  router.post('/register', asyncRoute(async (req,res) => {
+    const now=Date.now(),key=req.ip;
+    for(const [ip,entry] of registrations) if(entry.until<=now) registrations.delete(ip);
+    const limit=registrations.get(key) || {count:0,until:now+3600000};
+    if(limit.count>=10) throw new HttpError(429,'注册尝试过多，请一小时后重试');
+    limit.count++; registrations.set(key,limit);
+    validateContract(apiDefinitions.find(item=>item.path==='/auth/register'),req);
+    const body=req.body;
+    if(body.password!==body.confirm_password) throw new HttpError(400,'两次输入的密码不一致',{fields:{confirm_password:'请与密码保持一致'}});
+    const user=await createUser(repository,{username:body.username,real_name:body.real_name.trim(),phone:(body.phone || '').trim(),
+      password:body.password,role:'调度员',status:'正常'});
+    ok(res,{username:user.username,role:user.role},'注册成功，请登录');
+  }));
+
   router.post('/login', asyncRoute(async (req, res) => {
     const { username, password } = req.body || {};
     if (typeof username !== 'string' || username.length > 50 || typeof password !== 'string' || password.length > 256)

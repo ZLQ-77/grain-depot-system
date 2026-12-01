@@ -1,46 +1,88 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Grain Shield · 粮库数据中心</title>
-  <link rel="stylesheet" href="./style.css">
-  <link rel="stylesheet" href="./pages/master/master.css">
-  <link rel="stylesheet" href="./technology.css?v=1">
-  <script src="./bootstrap.js" defer></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07121e"><meta name="description" content="Grain Shield粮库管理系统，汇聚粮库、库存、粮情与运输信息，守护粮食安全。">
+<title>Grain Shield · 粮库管理系统</title>
+<link rel="stylesheet" href="/landing.css"><script type="module" src="/landing.js"></script>
 </head>
 <body>
-  <noscript>此系统需要启用JavaScript，请启用后通过后端启动地址访问。</noscript>
-  <aside>
-    <div class="brand"><span class="brand-mark" aria-hidden="true">GS</span><span>Grain Shield</span></div>
-    <p class="subtitle">粮库数据中心</p>
-    <nav id="nav" aria-label="模块导航"></nav>
-    <footer>粮库管理平台<br>粮库 / 出入库 / 预警</footer>
-  </aside>
-  <main>
-    <header>
-      <div><p class="eyebrow">GRAIN SHIELD</p><h1 id="page-title">粮库数据中心</h1></div>
-      <div>
-        <span id="mode">连接中</span>
-        <span id="user-info" hidden></span>
-        <button id="logout" hidden>退出登录</button>
-      </div>
-    </header>
-    <p class="notice" id="notice" role="status">正在检查服务状态…</p>
+<a class="skip-link" href="#access">跳转到登录与注册</a>
+<svg class="icon-defs" aria-hidden="true"><defs>
+<symbol id="i-warehouse" viewBox="0 0 24 24"><path d="m3 9 9-6 9 6v12H3Z M8 21V11h8v10 M6 8h12 M10 15h4"/></symbol>
+<symbol id="i-grain" viewBox="0 0 24 24"><path d="M12 22V3 M12 8C5 9 4 3 4 3s8-1 8 5Zm0 6c-7 1-8-5-8-5s8-1 8 5Zm0-6c7 1 8-5 8-5s-8-1-8 5Zm0 6c7 1 8-5 8-5s-8-1-8 5Z"/></symbol>
+<symbol id="i-flow" viewBox="0 0 24 24"><path d="M3 7h17m-5-5 5 5-5 5 M21 17H4m5-5-5 5 5 5"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 2 9 4v6c0 6-9 10-9 10S3 18 3 12V6Z m-5 9 3 3 6-6"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 2v19h19 M7 16v-5 M12 16V6 M17 16V9"/></symbol>
+</defs></svg>
+<header class="site-header">
+<a class="logo" href="/" aria-label="Grain Shield首页"><span class="logo-mark">GS</span><span>Grain Shield<small>粮库管理系统</small></span></a>
+<nav aria-label="首页导航"><a href="#features">功能介绍</a><a href="#network">地图预览</a></nav>
+<div class="header-actions"><button class="text-button" data-access="login">登录</button><button class="outline-button" data-access="register">注册账号 <span aria-hidden="true">↗</span></button></div>
+</header>
+<main>
+<section class="hero" aria-labelledby="hero-title">
+<div class="hero-background" aria-hidden="true"></div>
+<div class="hero-grid"></div>
+<div class="hero-copy">
+<p class="eyebrow"><span class="signal"></span> 粮食安全 · 粮库管理</p>
+<h1 id="hero-title">粮库管理<br><span>库存、粮情与运输</span></h1>
+<p class="hero-description">管理粮库资料，办理出入库，查询库存和粮情。<br>登录后可查看地图、业务记录与统计报表。</p>
+<div class="hero-actions"><button class="primary-button" data-access="login">进入管理平台 <span aria-hidden="true">↗</span></button><a class="quiet-link" href="#features">查看功能 <span aria-hidden="true">↓</span></a></div>
+<div class="hero-tags"><span><svg><use href="#i-shield"/></svg>库存查询</span><span><svg><use href="#i-flow"/></svg>出入库登记</span><span><svg><use href="#i-pin"/></svg>粮库地图</span></div>
 
-    <section id="login-panel" class="panel">
-      <h2>登录系统</h2>
-      <p id="login-help">请使用组内分配的账号登录。系统正在检查运行模式。</p>
-      <form id="login">
-        <label>用户名<input name="username" value="dispatcher" autocomplete="username" required maxlength="50"></label>
-        <label>密码<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
-        <button type="submit">登录并查看</button>
-      </form>
-    </section>
+</div>
+<section class="access-card" id="access" aria-labelledby="access-title">
+<div class="card-topline"><span>Grain Shield</span><span id="service-state" class="service-state">连接中</span></div>
+<h2 id="access-title">登录管理系统</h2>
+<div class="auth-tabs" role="tablist" aria-label="账号入口"><button id="tab-login" role="tab" aria-selected="true" aria-controls="login-panel" tabindex="0">账号登录</button><button id="tab-register" role="tab" aria-selected="false" aria-controls="register-panel" tabindex="-1">注册账号</button></div>
+<div id="auth-message" class="auth-message" role="status" aria-live="polite" hidden></div>
+<div id="session-shortcut" class="session-shortcut" hidden><span id="session-name"></span><a href="/console.html">继续进入平台 →</a></div>
+<div id="login-panel" role="tabpanel" aria-labelledby="tab-login">
+<form id="login">
+<label>用户名<input name="username" autocomplete="username" placeholder="请输入用户名" required maxlength="50"></label>
+<label>密码<span class="password-control"><input name="password" type="password" autocomplete="current-password" placeholder="请输入登录密码" required maxlength="128"><button type="button" class="password-toggle" aria-label="显示登录密码" aria-pressed="false">显示</button></span></label>
+<div class="form-options"><label class="check-label"><input id="remember-name" type="checkbox">记住用户名</label><button type="button" class="text-button" id="forgot-password">忘记密码？</button></div>
+<p class="caps-warning" hidden>大写锁定已开启，请注意密码大小写。</p>
+<button type="submit" class="primary-button submit-button">登录管理平台 <span aria-hidden="true">→</span></button>
+</form>
+<p class="form-footnote">尚无账号？<button type="button" class="text-button" data-access="register">立即注册</button></p>
+<p id="mode-help" class="mode-help">请使用分配的账号，或注册普通账号。</p>
+</div>
+<div id="register-panel" role="tabpanel" aria-labelledby="tab-register" hidden>
+<form id="register">
+<div class="form-row"><label>用户名<input name="username" autocomplete="username" placeholder="3–50位字母、数字、_或-" pattern="(?:[A-Za-z0-9_]|-){3,50}" minlength="3" maxlength="50" required></label><label>姓名<input name="real_name" autocomplete="name" placeholder="请输入姓名" maxlength="50" required></label></div>
+<label>联系电话 <small>选填</small><input name="phone" type="tel" autocomplete="tel" placeholder="请输入联系电话" maxlength="30"></label>
+<label>设置密码<span class="password-control"><input name="password" type="password" autocomplete="new-password" placeholder="8–128位，至少包含字母和数字" minlength="8" maxlength="128" pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,128}" required aria-describedby="password-strength"><button type="button" class="password-toggle" aria-label="显示注册密码" aria-pressed="false">显示</button></span></label>
+<div class="strength-meter" id="password-strength"><span><i></i></span><small>请使用字母与数字组合，建议加入符号</small></div>
+<label>确认密码<span class="password-control"><input name="confirm_password" type="password" autocomplete="new-password" placeholder="请再次输入密码" minlength="8" maxlength="128" required><button type="button" class="password-toggle" aria-label="显示确认密码" aria-pressed="false">显示</button></span></label>
+<p class="caps-warning" hidden>大写锁定已开启，请注意密码大小写。</p>
+<p class="role-note"><svg><use href="#i-shield"/></svg>注册后为普通调度员，可查询数据；业务操作权限由管理员分配。</p>
+<button type="submit" class="primary-button submit-button" id="register-submit">创建账号 <span aria-hidden="true">→</span></button>
+</form><p class="form-footnote">已有账号？<button class="text-button" data-access="login">返回登录</button></p>
+</div>
 
-    <div id="workspace" hidden>
-      <div id="page"></div>
-    </div>
-  </main>
-</body>
-</html>
+</section>
+</section>
+
+<section class="section-block" id="features">
+<div class="section-heading"><div><h2>主要功能</h2></div></div>
+<div class="feature-grid">
+<article class="feature-card"><svg><use href="#i-warehouse"/></svg><span class="feature-number">01</span><h3>粮库与品种管理</h3><p>维护粮库名称、位置、容量及粮食品种资料。</p></article>
+<article class="feature-card"><svg><use href="#i-flow"/></svg><span class="feature-number">02</span><h3>出入库登记</h3><p>登记出入库，更新库存，保留数量、时间和经办人记录。</p></article>
+<article class="feature-card"><svg><use href="#i-grain"/></svg><span class="feature-number">03</span><h3>库存查询</h3><p>按粮库和品种查询库存，设置最低库存阈值。</p></article>
+<article class="feature-card"><svg><use href="#i-shield"/></svg><span class="feature-number">04</span><h3>粮情监测</h3><p>查看温湿度采集值和历史记录。</p></article>
+<article class="feature-card"><svg><use href="#i-pin"/></svg><span class="feature-number">05</span><h3>粮库地图</h3><p>查看粮库位置、库存详情、车辆定位和路线。</p></article>
+<article class="feature-card"><svg><use href="#i-chart"/></svg><span class="feature-number">06</span><h3>统计报表</h3><p>查询库存及出入库统计，导出报表。</p></article>
+</div></section>
+<section class="network-section section-block" id="network">
+<div class="network-copy"><h2>粮库分布<br>与<span>运输路线</span></h2><p>按地区查看粮库，点击标点查看库存和粮情。</p><ul><li>按地区与运行状态筛选粮库</li><li>点击节点查看库存、粮情与容量</li><li>区分最近定位与过期定位</li></ul><button class="outline-button" data-access="login">登录查看业务地图 <span aria-hidden="true">↗</span></button></div>
+<div class="network-preview"><div class="preview-heading"><span><i class="signal"></i> 储备网络预览</span><span class="preview-badge">示意点位</span></div><svg id="network-map" viewBox="0 0 700 400" role="img" aria-label="湖北地区粮库网络示意图"></svg><div class="preview-footer"><span><i></i> 粮库节点　 <b>┄</b> 示意联系</span><small>示例数据 · 路线为示意连线</small></div></div>
+</section>
+
+</main>
+<footer class="site-footer"><a class="logo" href="/"><span class="logo-mark">GS</span><span>Grain Shield</span></a><span>粮库管理系统</span><a href="#hero-title">返回顶部 ↑</a></footer>
+<dialog id="recovery-dialog"><button class="dialog-close" aria-label="关闭说明">×</button><h2>忘记密码</h2><p>请联系管理员重置密码。</p><p>暂不支持短信或邮件找回。</p><button class="primary-button dialog-close">我知道了</button></dialog>
+<noscript>请启用JavaScript，并通过系统服务地址访问，以使用登录与注册功能。</noscript>
+</body></html>
