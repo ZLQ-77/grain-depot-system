@@ -1,3 +1,4 @@
+import {scopedSnapshot} from '../modules/platform/scope.js';
 import mysql from 'mysql2/promise';
 import { config } from '../config.js';
 import { demoSnapshot, demoUsers } from './demo.js';
@@ -7,6 +8,7 @@ export const tables = Object.freeze({
   locations:'t_vehicle_location', routes:'t_route',
   envThresholds:'t_environment_threshold', alarms:'t_alarm_event'
 });
+export const foundationTables={enterprises:'t_enterprise',warehouses:'t_warehouse',warehouseThresholds:'t_warehouse_environment_threshold'};
 function normalize(row) {
   return Object.fromEntries(Object.entries(row).map(([key, value]) =>
     [key, key.endsWith('_id') && value !== null ? String(value) : (typeof value==='string' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value) ? new Date(value.replace(' ','T')+'+08:00').toISOString() : value)]));
@@ -16,6 +18,10 @@ export function createRepository(mode = config.mode) {
   // demo 模式也要可写，因此保留一份可变副本；mysql 模式仍以数据库为准。
   const state = structuredClone(demoSnapshot);
   let sequence = 0;
+  let ready=false;
+  async function hasFoundation(){if(!pool)return false;if(ready)return true;const [tables]=await pool.execute('SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?',['t_foundation_migration']);if(!tables.length)return false;const [rows]=await pool.execute('SELECT version FROM t_foundation_migration WHERE version=?',['002_multi_depot_warehouse']);ready=!!rows.length;return ready;}
+  async function withDepot(user){if(!user||!await hasFoundation())return user;const [rows]=await pool.execute('SELECT depot_id FROM t_user_depot_access WHERE user_id=?',[user.user_id]);const [dispatch]=await pool.execute('SELECT enabled FROM t_user_dispatch_access WHERE user_id=?',[user.user_id]);return {...user,depot_id:rows.length?String(rows[0].depot_id):null,dispatch_enabled:!!dispatch[0]?.enabled};}
+
   function nextId(key, idKey) {
     if (pool) return String(Date.now() * 1000 + (sequence++ % 1000));
     let max = 0;
@@ -66,7 +72,7 @@ export function createRepository(mode = config.mode) {
     return result.affectedRows > 0;
   }
   return {
-    mode, pool, tables, nextId,
+    mode, pool, tables, nextId, hasFoundation,
     async ping() { if (pool) await pool.query('SELECT 1'); return true; },
     async getSnapshot() {
       if (!pool) return structuredClone(state);
@@ -76,25 +82,25 @@ export function createRepository(mode = config.mode) {
         await connection.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
         await connection.beginTransaction();
         const snapshot = {};
-        for (const [key, table] of Object.entries(tables)) {
+        for (const [key, table] of Object.entries(await hasFoundation()?{...tables,...foundationTables}:tables)) {
           // 表名仅来自上面的固定白名单，不接受用户输入。
           const [rows] = await connection.query('SELECT * FROM ' + table);
           snapshot[key] = rows.map(normalize);
         }
         await connection.commit();
-        return snapshot;
+        return scopedSnapshot(snapshot);
       } catch (error) { await connection.rollback(); throw error; }
       finally { connection.release(); }
     },
     async findUser(username) {
       if (!pool) return demoUsers.find(user => user.username === username);
       const [rows] = await pool.execute('SELECT * FROM t_user WHERE username = ? LIMIT 1', [username]);
-      return rows[0] && normalize(rows[0]);
+      return withDepot(rows[0] && normalize(rows[0]));
     },
     async findUserById(id) {
       if (!pool) return demoUsers.find(user => user.user_id === id);
       const [rows] = await pool.execute('SELECT * FROM t_user WHERE user_id = ? LIMIT 1', [id]);
-      return rows[0] && normalize(rows[0]);
+      return withDepot(rows[0] && normalize(rows[0]));
     },
     selectTable, selectRow, insertRow, updateRow, deleteRow,
     async close() { if (pool) await pool.end(); }

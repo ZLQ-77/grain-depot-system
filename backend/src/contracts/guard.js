@@ -15,6 +15,7 @@ export function validTimestamp(value) {
 function valid(value, rawSchema) {
   const schema=resolve(rawSchema);
   if (schema.oneOf) return schema.oneOf.some(option=>valid(value,option)) && (!rawSchema.$ref?.endsWith('/PositiveQuantity') || Number(value)>0);
+  if(schema.type==='boolean' && typeof value!=='boolean') return false;
   if(schema.type==='string' && typeof value!=='string') return false;
   if(schema.type==='number' && (typeof value!=='number' || !Number.isFinite(value))) return false;
   if(schema.type==='integer' && !Number.isSafeInteger(value)) return false;
@@ -42,7 +43,7 @@ const compiled = apiDefinitions.filter(endpoint=>endpoint.permission).map(endpoi
 export function validateContract(endpoint,req,pathValues={}) {
   const fields={};
   for(const [name,value] of Object.entries(pathValues))
-    if(!valid(value,{$ref:'#/components/schemas/Id'})) fields[name]='必须为有效正整数编号字符串';
+    if(!valid(value,endpoint.pathParams?.[name] || {$ref:'#/components/schemas/Id'})) fields[name]='路径编号格式不正确';
   for(const [name,value] of Object.entries(req.query || {})){
     const schema=endpoint.query?.[name];
     if(!schema){fields[name]='该接口不支持此查询字段';continue;}

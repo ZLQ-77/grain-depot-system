@@ -1,6 +1,6 @@
 import { HttpError } from '../../shared/http.js';
 import { hashPassword } from '../../shared/password.js';
-import { permissionsFor } from '../../shared/permissions.js';
+import { permissionsFor, permissionsForUser } from '../../shared/permissions.js';
 import { demoUsers } from '../../data/demo.js';
 import { parseTime } from '../gis/service.js';
 
@@ -10,7 +10,7 @@ export function publicUser(row) {
   return {user_id:String(row.user_id),username:row.username,real_name:row.real_name || '',
     role:row.role,phone:row.phone || '',status:row.status,
     create_time:row.create_time ? new Date(parseTime(row.create_time)).toISOString() : null,
-    permissions:permissionsFor(row.role)};
+    permissions:permissionsForUser(row),depot_id:row.depot_id||null,dispatch_enabled:row.dispatch_enabled??null};
 }
 export async function listUsers(repository,query={}) {
   const page=Number(query.page || 1), page_size=Number(query.page_size || 20);
@@ -26,14 +26,14 @@ export async function listUsers(repository,query={}) {
   const sql=where.length?' WHERE '+where.join(' AND '):'';
   const [[count]]=await repository.pool.execute('SELECT COUNT(*) AS total FROM t_user'+sql,values);
   const [rows]=await repository.pool.execute('SELECT '+columns+' FROM t_user'+sql+' ORDER BY user_id LIMIT ? OFFSET ?',[...values,page_size,(page-1)*page_size]);
-  return {items:rows.map(publicUser),total:Number(count.total),page,page_size,data_mode:repository.mode};
+  return {items:await Promise.all(rows.map(async row=>publicUser(await repository.findUserById(row.user_id)))),total:Number(count.total),page,page_size,data_mode:repository.mode};
 }
 export async function getUser(repository,id) {
   let row;
   if(!repository.pool) row=demoUsers.find(user=>String(user.user_id)===id);
   else {const [rows]=await repository.pool.execute('SELECT '+columns+' FROM t_user WHERE user_id = ?',[id]);row=rows[0];}
   if(!row) throw new HttpError(404,'用户不存在');
-  return publicUser(row);
+  return publicUser(await repository.findUserById(id));
 }
 function writable(repository) {
   if(!repository.pool) throw new HttpError(503,'演示模式只读，请切换MySQL模式完成写入联调',{reason:'DEMO_READ_ONLY'});
@@ -52,6 +52,7 @@ export async function createUser(repository,body) {
 }
 export async function updateUser(repository,id,body,actor) {
   writable(repository);
+  const upgraded=await repository.hasFoundation?.();
   if(String(actor.user_id)===id && (body.status==='停用' || (body.role && body.role!=='系统管理员')))
     throw new HttpError(409,'不能停用自己的账号或取消自己的系统管理员角色');
   const connection=await repository.pool.getConnection();
@@ -70,8 +71,10 @@ export async function updateUser(repository,id,body,actor) {
     if(!updates.length) throw new HttpError(400,'至少提供一个可修改字段');
     await connection.execute('UPDATE t_user SET '+updates.join(', ')+' WHERE user_id = ?',[...values,id]);
     const [updated]=await connection.execute('SELECT '+columns+' FROM t_user WHERE user_id = ?',[id]);
+    let access={};
+    if(upgraded){const [depots]=await connection.execute('SELECT depot_id FROM t_user_depot_access WHERE user_id=?',[id]);const [dispatch]=await connection.execute('SELECT enabled FROM t_user_dispatch_access WHERE user_id=?',[id]);access={depot_id:depots.length?String(depots[0].depot_id):null,dispatch_enabled:!!dispatch[0]?.enabled};}
     await connection.commit();
-    return publicUser(updated[0]);
+    return publicUser({...updated[0],...access});
   } catch(error) {await connection.rollback();throw error;}
   finally {connection.release();}
 }

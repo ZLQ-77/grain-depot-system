@@ -2598,3 +2598,564 @@ export const apiDefinitions = [
 // 公共自助注册：身份固定，不能提交管理员角色。
 schemas.Register = {"type":"object","additionalProperties":false,"properties":{"username":{"type":"string","pattern":"^[A-Za-z0-9_-]{3,50}$"},"real_name":{"type":"string","minLength":1,"maxLength":50},"phone":{"type":"string","maxLength":30},"password":{"type":"string","minLength":8,"maxLength":128,"pattern":"^(?=.*[A-Za-z])(?=.*[0-9]).+$"},"confirm_password":{"type":"string","minLength":8,"maxLength":128}},"required":["username","real_name","password","confirm_password"]};
 apiDefinitions.push({"method":"post","path":"/auth/register","permission":null,"owner":"1号","summary":"注册普通只读账号（调度员）","state":"implemented","body":"Register"});
+
+// 002基础工程：已实现与待成员接手接口明确区分，不将脚手架伪装成功。
+Object.assign(schemas,{
+  "WarehouseCreate": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "depot_id": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "warehouse_code": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 40
+      },
+      "warehouse_name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "total_capacity": {
+        "$ref": "#/components/schemas/Quantity"
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "正常",
+          "维护中",
+          "停用"
+        ]
+      },
+      "remark": {
+        "type": "string",
+        "maxLength": 200
+      }
+    },
+    "required": [
+      "depot_id",
+      "warehouse_code",
+      "warehouse_name",
+      "total_capacity"
+    ]
+  },
+  "WarehouseUpdate": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "depot_id": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "warehouse_code": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 40
+      },
+      "warehouse_name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "total_capacity": {
+        "$ref": "#/components/schemas/Quantity"
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "正常",
+          "维护中",
+          "停用"
+        ]
+      },
+      "remark": {
+        "type": "string",
+        "maxLength": 200
+      }
+    },
+    "required": [
+      "warehouse_code",
+      "warehouse_name",
+      "total_capacity"
+    ]
+  },
+  "DepotAccessWrite": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "depot_id": {
+        "$ref": "#/components/schemas/Id"
+      }
+    },
+    "required": [
+      "depot_id"
+    ]
+  },
+  "BackupRestore": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "password": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      },
+      "confirm_database": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      }
+    },
+    "required": [
+      "password",
+      "confirm_database"
+    ]
+  },
+  "BackupId": {
+    "type": "string",
+    "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"
+  },
+  "StocktakeCreate": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "inventory_id": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "actual_quantity": {
+        "$ref": "#/components/schemas/Quantity"
+      },
+      "reason": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "request_id": {
+        "$ref": "#/components/schemas/RequestId"
+      }
+    },
+    "required": [
+      "inventory_id",
+      "actual_quantity",
+      "reason",
+      "request_id"
+    ]
+  },
+  "TransferCreate": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "source_inventory_id": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "target_warehouse_id": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "quantity": {
+        "$ref": "#/components/schemas/PositiveQuantity"
+      },
+      "request_id": {
+        "$ref": "#/components/schemas/RequestId"
+      },
+      "remark": {
+        "type": "string",
+        "maxLength": 200
+      }
+    },
+    "required": [
+      "source_inventory_id",
+      "target_warehouse_id",
+      "quantity",
+      "request_id"
+    ]
+  }
+});
+apiDefinitions.push(...[
+  {
+    "method": "get",
+    "path": "/system/foundation",
+    "permission": "contract:read",
+    "summary": "企业、三点位和升级状态",
+    "owner": "1号",
+    "state": "implemented"
+  },
+  {
+    "method": "get",
+    "path": "/warehouses",
+    "permission": "data:read",
+    "summary": "仓房列表（仓管按所属粮库隔离）",
+    "owner": "1号",
+    "state": "implemented",
+    "query": {
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000000,
+        "default": 1
+      },
+      "page_size": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 20
+      },
+      "depot_id": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "keyword": {
+        "type": "string",
+        "maxLength": 100
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "正常",
+          "维护中",
+          "停用"
+        ]
+      }
+    }
+  },
+  {
+    "method": "get",
+    "path": "/warehouses/{id}",
+    "permission": "data:read",
+    "summary": "仓房及分品种库存",
+    "owner": "1号",
+    "state": "implemented"
+  },
+  {
+    "method": "post",
+    "path": "/warehouses",
+    "permission": "warehouse:write",
+    "summary": "新增仓房",
+    "owner": "1号",
+    "state": "implemented",
+    "body": "WarehouseCreate"
+  },
+  {
+    "method": "put",
+    "path": "/warehouses/{id}",
+    "permission": "warehouse:write",
+    "summary": "修改仓房",
+    "owner": "1号",
+    "state": "implemented",
+    "body": "WarehouseUpdate"
+  },
+  {
+    "method": "delete",
+    "path": "/warehouses/{id}",
+    "permission": "warehouse:write",
+    "summary": "删除无关联仓房",
+    "owner": "1号",
+    "state": "implemented"
+  },
+  {
+    "method": "get",
+    "path": "/users/{id}/depot-access",
+    "permission": "user:read",
+    "summary": "查询仓管所属粮库",
+    "owner": "1号",
+    "state": "implemented"
+  },
+  {
+    "method": "put",
+    "path": "/users/{id}/depot-access",
+    "permission": "user:write",
+    "summary": "分配仓管所属粮库",
+    "owner": "1号",
+    "state": "implemented",
+    "body": "DepotAccessWrite"
+  },
+  {
+    "method": "get",
+    "path": "/system/backups",
+    "permission": "backup:read",
+    "summary": "备份列表",
+    "owner": "1号",
+    "state": "implemented"
+  },
+  {
+    "method": "post",
+    "path": "/system/backups",
+    "permission": "backup:create",
+    "summary": "创建完整数据库备份",
+    "owner": "1号",
+    "state": "implemented"
+  },
+  {
+    "method": "get",
+    "path": "/system/operations",
+    "permission": "backup:read",
+    "summary": "备份还原操作记录（最近100条）",
+    "owner": "1号",
+    "state": "implemented"
+  },
+  {
+    "method": "get",
+    "path": "/system/backups/{backup_id}/download",
+    "permission": "backup:read",
+    "summary": "下载备份（含敏感账号哈希，仅管理员）",
+    "owner": "1号",
+    "state": "implemented",
+    "pathParams": {
+      "backup_id": {
+        "$ref": "#/components/schemas/BackupId"
+      }
+    }
+  },
+  {
+    "method": "post",
+    "path": "/system/backups/{backup_id}/restore",
+    "permission": "backup:restore",
+    "summary": "还原备份，完成后所有会话失效",
+    "owner": "1号",
+    "state": "implemented",
+    "body": "BackupRestore",
+    "pathParams": {
+      "backup_id": {
+        "$ref": "#/components/schemas/BackupId"
+      }
+    }
+  },
+  {
+    "method": "get",
+    "path": "/stocktakes",
+    "permission": "stocktake:read",
+    "summary": "盘存单列表",
+    "owner": "2号",
+    "state": "scaffold",
+    "query": {
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000000,
+        "default": 1
+      },
+      "page_size": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 20
+      },
+      "depot_id": {
+        "$ref": "#/components/schemas/Id"
+      }
+    },
+    "extension": true
+  },
+  {
+    "method": "post",
+    "path": "/stocktakes",
+    "permission": "stocktake:create",
+    "summary": "创建盘存单",
+    "owner": "2号",
+    "state": "scaffold",
+    "body": "StocktakeCreate",
+    "extension": true
+  },
+  {
+    "method": "post",
+    "path": "/stocktakes/{id}/confirm",
+    "permission": "stocktake:confirm",
+    "summary": "确认盘存并调整库存",
+    "owner": "2号",
+    "state": "scaffold",
+    "extension": true
+  },
+  {
+    "method": "get",
+    "path": "/transfers",
+    "permission": "transfer:read",
+    "summary": "调拨单列表（仓管只见本库相关单据）",
+    "owner": "2号",
+    "state": "scaffold",
+    "query": {
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000000,
+        "default": 1
+      },
+      "page_size": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 20
+      },
+      "depot_id": {
+        "$ref": "#/components/schemas/Id"
+      }
+    },
+    "extension": true
+  },
+  {
+    "method": "post",
+    "path": "/transfers",
+    "permission": "transfer:create",
+    "summary": "创建仓间或跨库调拨",
+    "owner": "2号",
+    "state": "scaffold",
+    "body": "TransferCreate",
+    "extension": true
+  },
+  {
+    "method": "post",
+    "path": "/transfers/{id}/dispatch",
+    "permission": "transfer:dispatch",
+    "summary": "确认调出并形成在途库存",
+    "owner": "2号",
+    "state": "scaffold",
+    "extension": true
+  },
+  {
+    "method": "post",
+    "path": "/transfers/{id}/receive",
+    "permission": "transfer:receive",
+    "summary": "目标粮库确认收货",
+    "owner": "2号",
+    "state": "scaffold",
+    "extension": true
+  },
+  {
+    "method": "post",
+    "path": "/transfers/{id}/cancel",
+    "permission": "transfer:create",
+    "summary": "仅取消草稿调拨单",
+    "owner": "2号",
+    "state": "scaffold",
+    "extension": true
+  },
+  {
+    "method": "get",
+    "path": "/external/weather",
+    "permission": "monitoring:read",
+    "summary": "三点位实时天气",
+    "owner": "3号",
+    "state": "scaffold",
+    "query": {
+      "depot_id": {
+        "$ref": "#/components/schemas/Id"
+      }
+    },
+    "extension": true
+  },
+  {
+    "method": "get",
+    "path": "/external/traffic",
+    "permission": "gis:read",
+    "summary": "运输路线实时路况",
+    "owner": "3号",
+    "state": "scaffold",
+    "query": {
+      "route_id": {
+        "$ref": "#/components/schemas/Id"
+      }
+    },
+    "extension": true
+  },
+  {
+    "method": "get",
+    "path": "/market/prices",
+    "permission": "report:read",
+    "summary": "粮油价格与来源",
+    "owner": "3号",
+    "state": "scaffold",
+    "query": {
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000000,
+        "default": 1
+      },
+      "page_size": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 20
+      },
+      "depot_id": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "material_id": {
+        "$ref": "#/components/schemas/Id"
+      }
+    },
+    "extension": true
+  },
+  {
+    "method": "get",
+    "path": "/risks",
+    "permission": "alarm:read",
+    "summary": "天气路况价格统一风险列表",
+    "owner": "3号",
+    "state": "scaffold",
+    "query": {
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000000,
+        "default": 1
+      },
+      "page_size": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 20
+      },
+      "depot_id": {
+        "$ref": "#/components/schemas/Id"
+      }
+    },
+    "extension": true
+  },
+  {
+    "method": "get",
+    "path": "/warehouses/{id}/monitoring",
+    "permission": "monitoring:read",
+    "summary": "仓房粮情与温湿度阈值",
+    "owner": "3号",
+    "state": "scaffold",
+    "extension": true
+  }
+]);
+schemas.User.properties.depot_id={...schemas.Id,nullable:true};
+schemas.InventoryCreate.properties.warehouse_id={...schemas.Id,description:'002升级后支持显式仓房；旧页面省略时使用该粮库默认仓'};
+for(const name of ['Inventory','StockFlow'])if(schemas[name])schemas[name].properties.warehouse_id={...schemas.Id,nullable:true};
+
+
+schemas.RequestId={type:'string',minLength:8,maxLength:64,pattern:'^[A-Za-z0-9_-]{8,64}$'};
+
+schemas.DispatchAccessWrite={type:'object',additionalProperties:false,properties:{enabled:{type:'boolean'}},required:['enabled']};
+apiDefinitions.push({method:'put',path:'/users/{id}/dispatch-access',permission:'user:write',owner:'1号',summary:'开通或收回调度员办理调拨的权限',state:'implemented',body:'DispatchAccessWrite'});
+schemas.User.properties.dispatch_enabled={type:'boolean',nullable:true};
+
+apiDefinitions.find(e=>e.method==='get'&&e.path==='/inventories').query.warehouse_id=schemas.Id;
+
+// 仓房粮情接口交给3号，明确不复用旧的粮库级阈值键。
+const legacyIot=schemas[apiDefinitions.find(e=>e.method==='post'&&e.path==='/collections/iot').body];
+schemas.WarehouseIotCreate={...legacyIot,properties:Object.fromEntries(Object.entries(legacyIot.properties).filter(([k])=>k!=='depot_id')),required:(legacyIot.required||[]).filter(k=>k!=='depot_id')};
+apiDefinitions.push(
+{method:'get',path:'/warehouses/{id}/thresholds',permission:'monitoring:read',owner:'3号',summary:'仓房温湿度阈值',state:'scaffold',extension:true},
+{method:'put',path:'/warehouses/{id}/thresholds',permission:'threshold:write',owner:'3号',summary:'设置仓房温湿度阈值',state:'scaffold',extension:true,body:'EnvironmentThresholdWrite'},
+{method:'post',path:'/warehouses/{id}/iot',permission:'collection:create',owner:'3号',summary:'录入仓房粮情',state:'scaffold',extension:true,body:'WarehouseIotCreate'},
+{method:'get',path:'/stocktakes/{id}',permission:'stocktake:read',owner:'2号',summary:'盘存单详情',state:'scaffold',extension:true},
+{method:'get',path:'/transfers/{id}',permission:'transfer:read',owner:'2号',summary:'调拨单详情',state:'scaffold',extension:true});
+
+schemas.Warehouse={type:'object',properties:{
+ warehouse_id:{...schemas.Id},depot_id:{...schemas.Id},warehouse_code:{type:'string'},warehouse_name:{type:'string'},
+ total_capacity:{type:'number'},status:{type:'string',enum:['正常','维护中','停用']},remark:{type:'string',nullable:true},
+ update_time:{$ref:'#/components/schemas/Timestamp'},inventory:{type:'array',items:{$ref:'#/components/schemas/'+apiDefinitions.find(e=>e.path==='/inventories'&&e.method==='get').response}}
+},required:['warehouse_id','depot_id','warehouse_code','warehouse_name','total_capacity','status','update_time']};
+schemas.BackupMetadata={type:'object',properties:{backup_id:schemas.BackupId,created_at:{$ref:'#/components/schemas/Timestamp'},database:{type:'string'},reason:{type:'string',enum:['manual','before_restore']},sha256:{type:'string',pattern:'^[a-f0-9]{64}$'},bytes:{type:'integer'},table_count:{type:'integer'},row_count:{type:'integer'}},required:['backup_id','created_at','database','reason','sha256','bytes','table_count','row_count']};
+schemas.BackupList={type:'object',properties:{items:{type:'array',items:{$ref:'#/components/schemas/BackupMetadata'}}},required:['items']};
+schemas.BackupRestoreResult={type:'object',properties:{restored:{type:'boolean'},backup_id:schemas.BackupId,before_restore_id:schemas.BackupId,relogin_required:{type:'boolean'},audit_warning:{type:'string'}},required:['restored','backup_id','before_restore_id','relogin_required']};
+schemas.DatabaseBackupFile={type:'object',properties:{format:{type:'string',enum:['grain-shield-backup-v1']},id:schemas.BackupId,payload:{type:'object'},sha256:{type:'string'}},required:['format','id','payload','sha256']};
+for(const endpoint of apiDefinitions){
+ if(endpoint.path==='/warehouses'&&endpoint.method==='get'){endpoint.response='Warehouse';endpoint.list=true;}
+ if(endpoint.path==='/warehouses/{id}'&&endpoint.method==='get'||endpoint.path==='/warehouses'&&endpoint.method==='post'||endpoint.path==='/warehouses/{id}'&&endpoint.method==='put')endpoint.response='Warehouse';
+ if(endpoint.path==='/system/backups')endpoint.response=endpoint.method==='get'?'BackupList':'BackupMetadata';
+ if(endpoint.path==='/system/backups/{backup_id}/restore')endpoint.response='BackupRestoreResult';
+ if(endpoint.path==='/system/backups/{backup_id}/download'){endpoint.rawJson=true;endpoint.response='DatabaseBackupFile';}
+}

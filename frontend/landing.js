@@ -103,7 +103,7 @@ function renderNetwork(geo){
   const selected=feature.properties.name==='湖北省';
   svg.append(shape('path',{d,fill:selected?'#12414d':'#102633',stroke:selected?'#3db5b4':'#264655','stroke-width':selected?'1.5':'.7','fill-opacity':selected?'.8':'.6'}));
  }
- const cities=[['荆州',112.239741,30.335165],['孝感',113.916902,30.924568],['武汉',114.305393,30.593099],['黄冈',114.872316,30.453906]];
+ const cities=[['宜昌',111.286471,30.691967],['襄阳',112.122426,32.009016],['武汉',114.305393,30.593099]];
  for(const [a,b]of [[0,1],[1,2]]){const start=project(cities[a].slice(1)),end=project(cities[b].slice(1));svg.append(shape('path',{d:'M'+start+' L'+end,stroke:'#54e5d1','stroke-width':'2','stroke-dasharray':'5 6',fill:'none'}));}
  svg.append(shape('text',{x:180,y:150,fill:'#80b0b7',stroke:'none','font-size':18,'letter-spacing':5},'湖北省'));
  for(const [i,[name,lng,lat]]of cities.entries()){

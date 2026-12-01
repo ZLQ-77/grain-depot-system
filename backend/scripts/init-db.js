@@ -1,3 +1,4 @@
+import {upgradeFoundation} from './foundation-lib.js';
 import mysql from 'mysql2/promise';
 import { readFile } from 'node:fs/promises';
 import { migrateDatabase } from './migration-lib.js';
@@ -23,7 +24,8 @@ try {
     await connection.commit();
   } catch (error) { await connection.rollback(); throw error; }
   await migrateDatabase(connection,{backup:false});
-  console.log('初始化完成：原九表、四张扩展业务表及迁移记录表，admin/keeper/dispatcher 密码取自本地 SEED_PASSWORD。');
+  await upgradeFoundation(connection,{backup:false});
+  console.log('初始化完成：企业、三点位、多仓房及扩展业务表，admin/keeper/dispatcher 密码取自本地 SEED_PASSWORD。');
 } catch (error) {
   console.error('初始化失败：',error.code || error.message);
   console.error('若建表阶段失败，可能留有部分空表；请检查后使用新数据库名重试，不要盲目重复初始化。');

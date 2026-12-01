@@ -35,6 +35,7 @@ export function buildOverview(snapshot, query = {}, now = Date.now()) {
         ...item, material_name:materials.get(item.material_id)?.material_name || '未知物资', unit:materials.get(item.material_id)?.unit || '吨'
       }));
       return { ...row, coordinate_valid:validCoordinate(row), inventory,
+        warehouses:(snapshot.warehouses||[]).filter(w=>w.depot_id===row.depot_id).map(w=>({...w,stock_quantity:inventory.filter(i=>i.warehouse_id===w.warehouse_id).reduce((n,i)=>n+Number(i.stock_quantity),0)})),
         stock_quantity:inventory.reduce((sum,item) => sum + Number(item.stock_quantity),0),
         available_quantity:inventory.reduce((sum,item) => sum + Number(item.available_quantity),0),
         latest_iot:iot.get(row.depot_id) || null, latest_weather:weather.get(row.area_code) || null,

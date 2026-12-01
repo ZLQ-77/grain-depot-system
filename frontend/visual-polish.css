@@ -1,0 +1,108 @@
+/* Final visual layer shared by the public site and management console. */
+:root{--finish-line:rgba(101,174,188,.22);--finish-glow:rgba(51,214,180,.08)}
+html{scrollbar-color:#2d5968 #091a27;scrollbar-width:thin}
+::-webkit-scrollbar{width:7px;height:7px}
+::-webkit-scrollbar-track{background:#091a27}
+::-webkit-scrollbar-thumb{background:#2b5262;border-radius:8px;border:1px solid #173443}
+::-webkit-scrollbar-thumb:hover{background:#3b7180}
+body.theme-dark:not(.gis-command-mode){background-image:radial-gradient(ellipse at 88% 0,#17455338,transparent 45%),linear-gradient(#38627106 1px,transparent 1px),linear-gradient(90deg,#38627106 1px,transparent 1px)!important;background-size:auto,42px 42px,42px 42px}
+body.theme-dark:not(.gis-command-mode)>aside{background:radial-gradient(ellipse at 0 0,#15453960,transparent 60%),linear-gradient(180deg,#0a202f,#081622)!important;border-right-color:#2e52614f;box-shadow:12px 0 40px #0002}
+body.theme-dark .brand .brand-mark{clip-path:none!important;border-radius:9px;border:1px solid #2f8c77;background:linear-gradient(145deg,#124d40,#0b2b32);box-shadow:inset 0 1px 0 #81ffe422,0 5px 15px #0002}
+body.theme-dark:not(.gis-command-mode) .brand span:not(.brand-mark){font-size:18px;letter-spacing:-.5px}
+body.theme-dark:not(.gis-command-mode)>aside .subtitle{color:#7299a9;letter-spacing:2px;font-size:10px;margin-bottom:22px}
+body.theme-dark:not(.gis-command-mode)>aside nav{gap:8px}
+body.theme-dark:not(.gis-command-mode)>aside nav button{padding:12px 13px;border-radius:7px;font-weight:500;transition:background .18s,border-color .18s,color .18s}
+body.theme-dark:not(.gis-command-mode)>aside nav button.active{background:linear-gradient(100deg,#155647b0,#0c344155)!important;border-color:#348e7d88!important;box-shadow:inset 3px 0 #4ae1b5,0 4px 15px #0001}
+body.theme-dark:not(.gis-command-mode)>aside nav button.active .nav-icon{filter:drop-shadow(0 0 4px #43e2b74a)}
+body.theme-dark:not(.gis-command-mode)>aside .home-link{font-size:11px;color:#67b9aa}
+body.theme-dark:not(.gis-command-mode)>aside footer{font-size:10px;line-height:1.9;border-color:#294b5c88;color:#5f8799}
+body.theme-dark:not(.gis-command-mode) main>header{padding-bottom:18px;margin-bottom:22px;border-bottom:1px solid #345f704d}
+body.theme-dark:not(.gis-command-mode) main>header::after{width:92px;height:2px;background:linear-gradient(90deg,#55e4ba,#44a6b366)}
+body.theme-dark:not(.gis-command-mode) main>header h1{font-size:28px;font-weight:650;letter-spacing:.8px;color:#eaf6fb}
+body.theme-dark #user-info{background:#102b3a77;border:1px solid #2c4e6055;border-radius:6px;padding:7px 11px;margin:0 8px}
+body.theme-dark #mode{border-radius:6px;background:#123a36;border:1px solid #2d706166;letter-spacing:0}
+body.theme-dark #logout{border-radius:6px;min-height:34px;padding:6px 13px}
+body.theme-dark:not(.gis-command-mode) .page-content:not(.overview-page){background:linear-gradient(140deg,#102938e8,#0b202ee8)!important;border:1px solid #315364a3!important;border-radius:11px;box-shadow:0 12px 32px #0002,inset 0 1px 0 #a8e6e706!important;padding:27px}
+body.theme-dark:not(.gis-command-mode) .page-content::before{height:2px;left:24px;width:62px;background:linear-gradient(90deg,#4fddbd,#3b969d)}
+body.theme-dark:not(.gis-command-mode) .page-content::after{border-color:#4c8e9866;width:8px;height:8px;top:12px;right:12px}
+body.theme-dark:not(.gis-command-mode) .page-content .filters{background:linear-gradient(130deg,#0c2332,#091b29)!important;border-color:#2b4c5d;border-radius:8px;box-shadow:inset 0 1px #9acdd906}
+body.theme-dark .edit-form{border-radius:8px!important;box-shadow:inset 0 1px 0 #8fb6c308}
+body.theme-dark .edit-form legend{position:relative;padding-left:12px;color:#b6dbd9!important;font-weight:500}
+body.theme-dark .edit-form legend::before{content:"";position:absolute;left:0;top:2px;bottom:14px;width:3px;background:#40cda8;border-radius:3px}
+body.theme-dark input,body.theme-dark select{background:#081b29!important;border-color:#335365;border-radius:6px;box-shadow:inset 0 2px 5px #0001;transition:border-color .16s,box-shadow .16s}
+body.theme-dark input::placeholder{color:#597d90}
+body.theme-dark input:focus,body.theme-dark select:focus{border-color:#48bda9;box-shadow:0 0 0 3px #44d7b411}
+body.theme-dark button{letter-spacing:.15px}
+body.theme-dark .edit-form>button[type=submit],body.theme-dark .filters>button[type=submit],body.theme-dark .report-filter-actions>button[type=submit]{background:linear-gradient(110deg,#1c7962,#176a6c);border-color:#3d9986;box-shadow:inset 0 1px 0 #82f5d315,0 4px 10px #0001}
+body.theme-dark .table-wrap{border-color:#2c5264!important;border-radius:8px;background:#0b2230;max-height:650px}
+body.theme-dark .table-wrap thead{position:sticky;top:0;z-index:2}
+body.theme-dark th{background:linear-gradient(#153646,#12313f)!important;color:#9ac9d2;border-bottom:1px solid #3a6775!important;letter-spacing:.5px;white-space:nowrap}
+body.theme-dark td{font-variant-numeric:tabular-nums}
+body.theme-dark tbody tr:nth-child(even){background:#12303e44}
+body.theme-dark tbody tr:hover{background:#1b465366}
+body.theme-dark .row-actions button{background:#123641;border-color:#326171;color:#a6d7cf}
+body.theme-dark .row-actions button:hover{background:#19505a}
+body.theme-dark .permission-tags>span{background:#11353e;border-color:#28525a;color:#98c9bf;border-radius:4px;font-size:10px;padding:3px 7px}
+body.theme-dark .pager{font-size:12px;border-color:#31516288}
+body.theme-dark .ov-hero{box-shadow:inset 0 1px 0 #7ce9c90c,0 10px 25px #0001}
+body.theme-dark .ov-hero::after{opacity:.5;right:-80px}
+body.theme-dark .overview-page .ov-metric{border-color:#315c6b;border-radius:9px;background:linear-gradient(140deg,#112f3d,#0a202d);box-shadow:0 8px 22px #0002;overflow:hidden}
+body.theme-dark .overview-page .ov-metric.is-primary{background:linear-gradient(140deg,#17463d,#0a2730)}
+body.theme-dark .overview-page .ov-metric.k-gold{border-top:2px solid #caa55f}
+body.theme-dark .overview-page .ov-metric.k-blue{border-top:2px solid #4397bc}
+body.theme-dark .overview-page .ov-metric.k-sand{border-top:2px solid #aa925c}
+body.theme-dark .ov-metric-label{font-size:12px;color:#9cc6cd;letter-spacing:.6px}
+body.theme-dark .ov-metric-corner{right:17px;top:18px;width:25px;height:25px;border-radius:6px;opacity:.18;border:1px solid currentColor;box-shadow:5px 5px 0 -1px #0b2631,5px 5px 0 0 currentColor}
+body.theme-dark .overview-page .ov-metric-value strong{font-weight:600;letter-spacing:-.6px}
+body.theme-dark .overview-page .ov-depot-card{background:linear-gradient(130deg,#12303d,#0c2230);border-color:#2b4e60;box-shadow:0 4px 12px #0001}
+body.theme-dark .overview-page .ov-depot-card.selected{background:linear-gradient(130deg,#164237,#0c2a31);border-color:#3eaa8c;box-shadow:inset 3px 0 #43d1a5,0 5px 16px #0002}
+body.theme-dark .ov-depot-name{letter-spacing:.2px}
+body.theme-dark .overview-page .ov-detail{background:linear-gradient(140deg,#102c3b,#0b2130)!important;box-shadow:0 8px 24px #0002}
+body.theme-dark .ov-detail-stat{border-color:#2d5264}
+body.theme-dark .ov-detail-stat strong{font-weight:600;color:#51dab9}
+body.theme-dark .ov-detail-section-title{font-weight:500;color:#b7d6df}
+body.theme-dark .reports-page .report-footer{background:linear-gradient(110deg,#10333b,#0a2230);border-color:#326373;box-shadow:inset 0 1px #4be4bb0a}
+body.theme-dark .reports-page .tabs .tab.active{box-shadow:inset 0 -2px #52dfba,0 4px 12px #0002}
+body.theme-dark :focus-visible{outline:2px solid #68e8c4;outline-offset:3px}
+body.theme-dark .gis-command .gis-map-column{box-shadow:0 8px 28px #0002}
+body.theme-dark .gis-command .gis-selected-title h3{letter-spacing:.5px}
+/* Public homepage: retain the wheat-field image and quiet typography. */
+.site-header{background:linear-gradient(180deg,#081823f5,#071420eb);box-shadow:0 4px 22px #0002;border-color:#31576566}
+.site-header .logo-mark{background:linear-gradient(145deg,#14503f,#0b2c32);box-shadow:inset 0 1px #8ef4d426}
+.site-header nav a{position:relative;padding:8px 0}
+.site-header nav a::after{content:"";position:absolute;left:0;right:100%;bottom:1px;height:1px;background:#49d5b3;transition:right .2s}
+.site-header nav a:hover::after{right:0}
+.hero{border-color:#2b505d}
+.hero h1{font-weight:600;line-height:1.5;letter-spacing:1px}
+.hero h1 span{color:#b0ecd9}
+.hero-description{color:#b9ccd2;line-height:2}
+.hero .hero-actions{margin-top:33px}
+.hero .hero-tags{gap:15px}
+.hero .hero-tags>span{padding:6px 10px;border:1px solid #62a49533;border-radius:4px;background:#08243050;backdrop-filter:blur(6px)}
+.hero .access-card{border-radius:12px;border-color:#3876828a;background:linear-gradient(145deg,#153344f5,#0b1c2bf5);box-shadow:0 20px 60px #0005,inset 0 1px 0 #aaf6df10}
+.hero .access-card h2{font-weight:600;letter-spacing:.1px}
+.hero .access-card label{font-size:12px;color:#bad4de}
+.hero .access-card input:not([type=checkbox]){border-radius:6px;background:#081c2adb;border-color:#315365;min-height:45px}
+.hero .auth-tabs{margin-top:23px;border-color:#355668}
+.hero .auth-tabs button{padding:13px 4px}
+.hero .auth-tabs button[aria-selected=true]{border-color:#53dfbd;color:#91ecd2}
+.primary-button{border-radius:6px;background:linear-gradient(110deg,#5be2b3,#38c9c7);box-shadow:0 5px 18px #16c8b21a,inset 0 1px 0 #d7fff044}
+.outline-button{border-radius:6px}
+.section-heading h2{font-weight:550;letter-spacing:.6px}
+.feature-grid{gap:20px}
+.feature-card{border-radius:9px;padding:27px;background:linear-gradient(135deg,#112c3b,#0b1e2c);border-color:#31505f;box-shadow:0 6px 20px #0001}
+.feature-card>svg{width:47px;height:47px;padding:10px;border:1px solid #36716655;border-radius:10px;background:linear-gradient(135deg,#1b5c4b55,#12363b);color:#74e5bf;margin-bottom:22px}
+.feature-card:nth-child(3n)>svg{color:#7cd3e8;border-color:#36738755;background:linear-gradient(135deg,#18506a55,#102f3d)}
+.feature-number{font:400 22px/1.4 "Segoe UI",sans-serif;color:#315767;letter-spacing:-.5px;top:31px;right:25px}
+.feature-card h3{font-weight:500;font-size:18px}
+.feature-card p{margin-top:12px;color:#92afbd;font-size:13px;line-height:1.9}
+.feature-card:hover{border-color:#43847e;box-shadow:0 12px 26px #0002;transform:translateY(-3px)}
+.network-preview{border-color:#356c7c;border-radius:10px;box-shadow:0 12px 40px #0002}
+.network-copy h2{font-weight:550}
+.network-copy .outline-button{margin-top:4px}
+.preview-heading{background:#10303c66}
+.site-footer{padding-top:30px;padding-bottom:30px}
+dialog{border-color:#367282;background:linear-gradient(140deg,#153344,#0a1c2b)}
+@media(max-width:950px){body.theme-dark:not(.gis-command-mode)>aside{box-shadow:none}body.theme-dark:not(.gis-command-mode)>aside nav button{padding:9px 11px}body.theme-dark:not(.gis-command-mode)>aside .subtitle{margin-bottom:14px}}
+@media(max-width:600px){body.theme-dark:not(.gis-command-mode) .page-content:not(.overview-page){padding:21px 15px}body.theme-dark:not(.gis-command-mode) main>header h1{font-size:23px}body.theme-dark #user-info{font-size:11px;padding:5px 8px;margin:0}body.theme-dark:not(.gis-command-mode) main>header{gap:13px;margin-bottom:18px}body.theme-dark:not(.gis-command-mode)>aside nav button{padding:9px;font-size:11px}body.theme-dark .overview-page .ov-metric-value strong{font-size:28px}.hero .hero-tags{gap:8px}.hero .hero-tags>span{font-size:9px;padding:5px 7px}.feature-grid{gap:14px}.feature-card{padding:23px}.feature-card>svg{width:43px;height:43px;padding:9px}.feature-card p{font-size:12px}.feature-number{font-size:20px;right:23px}.hero .access-card{border-radius:10px}.hero .hero-actions{margin-top:25px}}
+@media(prefers-reduced-motion:reduce){.site-header nav a::after,.feature-card,.primary-button,body.theme-dark button{transition:none!important}}

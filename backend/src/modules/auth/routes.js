@@ -1,12 +1,12 @@
 import { Router } from 'express';
 import { randomBytes, createHash } from 'node:crypto';
 import { asyncRoute, HttpError, ok } from '../../shared/http.js';
-import { permissionsFor, allowPermissions, ROLE_PERMISSIONS } from '../../shared/permissions.js';
+import { permissionsFor, permissionsForUser, allowPermissions, ROLE_PERMISSIONS } from '../../shared/permissions.js';
 import { createUser } from '../users/service.js';
 import { validateContract } from '../../contracts/guard.js';
 import { apiDefinitions } from '../../contracts/definitions.js';
 import { verifyPassword } from '../../shared/password.js';
-const publicUser = ({ user_id, username, real_name, role }) => ({ user_id, username, real_name, role, permissions:permissionsFor(role) });
+const publicUser = ({ user_id, username, real_name, role, depot_id, dispatch_enabled }) => ({ user_id, username, real_name, role, permissions:permissionsForUser({role,dispatch_enabled}),...(depot_id?{depot_id}:{}) });
 const digest = token => createHash('sha256').update(token).digest('hex');
 export function createAuth(repository) {
   const sessions = new Map();
@@ -64,5 +64,5 @@ export function createAuth(repository) {
   router.get('/me', requireAuth, (req, res) => ok(res, req.user));
   router.post('/logout', requireAuth, (req, res) => { sessions.delete(req.tokenDigest); ok(res, null); });
   const allowRoles = (...roles) => (req, _res, next) => !req.user ? next(new HttpError(401,'请先登录')) : roles.includes(req.user.role) ? next() : next(new HttpError(403, '当前角色无权执行此操作'));
-  return { router, requireAuth, allowRoles, allowPermissions };
+  return { router, requireAuth, allowRoles, allowPermissions, clearSessions:()=>sessions.clear() };
 }

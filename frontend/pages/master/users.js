@@ -4,7 +4,7 @@
 import { api } from '../../shared/api.js';
 import { h, field, table, pager, params, readForm, fail } from './common.js';
 
-const permissionNames={'data:read':'资料查询','gis:read':'地图查询','stock-flow:read':'流水查询','threshold:read':'预警查询','monitoring:read':'粮情查询','alarm:read':'告警查询','report:read':'报表查询','report:export':'报表导出','user:read':'用户查询','user:write':'账号管理','master:write':'资料维护','inventory:initialize':'库存建档','threshold:write':'阈值设置','logistics:write':'车辆路线管理','stock-flow:create':'出入库登记','collection:create':'粮情采集'};
+const permissionNames={'data:read':'资料查询','gis:read':'地图查询','stock-flow:read':'流水查询','threshold:read':'预警查询','monitoring:read':'粮情查询','alarm:read':'告警查询','report:read':'报表查询','report:export':'报表导出','user:read':'用户查询','user:write':'账号管理','master:write':'资料维护','inventory:initialize':'库存建档','threshold:write':'阈值设置','logistics:write':'车辆路线管理','stock-flow:create':'出入库登记','collection:create':'粮情采集','warehouse:write':'仓房管理','backup:read':'备份查询','backup:create':'创建备份','backup:restore':'数据还原','stocktake:read':'盘存查询','stocktake:create':'盘存登记','stocktake:confirm':'盘存确认','transfer:read':'调拨查询','transfer:create':'创建调拨','transfer:dispatch':'调拨发运','transfer:receive':'调拨签收'};
 
 export async function render(root, ctx) {
   root.classList.add('users-page');

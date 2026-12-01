@@ -10,7 +10,7 @@ export function resourceRoutes(repository, { owner, key, idKey, allowRoles, role
     if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100)
       throw new HttpError(400,'page 为正整数，page_size 范围1至100');
     let rows = (await repository.getSnapshot())[key];
-    for (const field of ['depot_id','material_id','vehicle_id','area_code','status','device_code','grain_type','route_status','start_depot_id','end_depot_id']) {
+    for (const field of ['warehouse_id','depot_id','material_id','vehicle_id','area_code','status','device_code','grain_type','route_status','start_depot_id','end_depot_id']) {
       if (req.query[field]) rows = rows.filter(row => String(row[field]) === req.query[field]);
     }
     if(req.query.start_time || req.query.end_time) {

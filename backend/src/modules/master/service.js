@@ -144,11 +144,18 @@ export async function deleteMaterial(repository, materialId) {
 /* ---------------- 零余额库存组合 ---------------- */
 
 export async function createInventory(repository, body) {
+  const upgraded=await repository.hasFoundation?.();
   return withTransaction(repository, async connection => {
     if (!await count(connection, 'SELECT COUNT(*) AS total FROM t_grain_depot WHERE depot_id=?', [body.depot_id]))
       throw new HttpError(404, '粮库不存在');
     if (!await count(connection, 'SELECT COUNT(*) AS total FROM t_grain_material WHERE material_id=?', [body.material_id]))
       throw new HttpError(404, '物资不存在');
+    if(upgraded){
+      const [warehouses]=await connection.execute('SELECT * FROM t_warehouse WHERE depot_id=?'+(body.warehouse_id?' AND warehouse_id=?':'')+' ORDER BY warehouse_id LIMIT 1',[body.depot_id,...(body.warehouse_id?[body.warehouse_id]:[])]);
+      if(!warehouses.length)throw new HttpError(404,'所选仓房不存在或不属于该粮库');
+      try{const [r]=await connection.execute('INSERT INTO t_grain_inventory(depot_id,warehouse_id,material_id,stock_quantity,available_quantity,storage_capacity,update_time,remark) VALUES(?,?,?,0,0,0,NOW(),?)',[body.depot_id,warehouses[0].warehouse_id,body.material_id,body.remark||null]);const [rows]=await connection.execute('SELECT * FROM t_grain_inventory WHERE inventory_id=?',[r.insertId]);return normalizeRow(rows[0]);}
+      catch(e){if(isDuplicate(e))throw new HttpError(409,'该仓房与品种组合已存在');throw e;}
+    }
     try {
       const [result] = await connection.execute(
         `INSERT INTO t_grain_inventory (depot_id,material_id,stock_quantity,available_quantity,storage_capacity,update_time,remark)
@@ -201,6 +208,11 @@ export async function createStockFlow(repository, body, user) {
       const current = rows[0];
       const stock = Number(current.stock_quantity);
       const available = Number(current.available_quantity);
+      if(current.warehouse_id){
+        const [warehouses]=await connection.execute('SELECT total_capacity,status FROM t_warehouse WHERE warehouse_id=? FOR UPDATE',[current.warehouse_id]);
+        if(!warehouses.length||warehouses[0].status!=='正常')throw new HttpError(409,'仓房不处于正常状态，不能办理出入库');
+        if(body.flow_type==='in'){const [[used]]=await connection.execute('SELECT COALESCE(SUM(stock_quantity),0) AS total FROM t_grain_inventory WHERE warehouse_id=?',[current.warehouse_id]);if(Number(used.total)+qty>Number(warehouses[0].total_capacity)+.000001)throw new HttpError(409,'超出仓房容量');}
+      }
       if (body.flow_type === 'in') {
         const [used] = await connection.execute(
           'SELECT COALESCE(SUM(stock_quantity),0) AS total FROM t_grain_inventory WHERE depot_id=?', [depotId]);

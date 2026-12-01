@@ -165,6 +165,7 @@ async function startBackend() {
   const child = spawn(process.execPath, [path.join(root, 'backend', 'src', 'server.js')], {
     cwd: root,
     detached: true,
+    windowsHide: true,
     stdio: ['ignore', out, err]
   });
   closeSync(out);

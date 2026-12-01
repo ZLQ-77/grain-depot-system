@@ -1,8 +1,10 @@
+> 2026-12-01更新：多库多仓、岗位隔离及备份还原以《一号交接-多库多仓与备份还原.md》和最新openapi.json为准。下文监测字段中的depot级接口仅用于旧数据兼容，不能冒充新仓房级业务。
+
 # 最终开发接口约定
 
 此文件与代码中的单一约定 backend/src/contracts/definitions.js 一起使用，替代此前的九表阶段接口约定。机器可读版本为 docs/openapi.json；修改定义后执行 npm run contracts:build。登录后 GET /api/openapi.json 可以读取同一份定义。
 
-原三份第11组报告仍为主体，新增必做库存流水与最低库存预警，以及统计报表/导出、温湿度超限告警。保留现有depot_id作为本阶段库存管理单元，不擅自增加仓房层级或引入另一套warehouse_id。原粮库运行状态与粮情告警状态分开。
+原三份第11组报告仍为主体，新增必做库存流水与最低库存预警，以及统计报表/导出、温湿度超限告警。现按老师新要求新增warehouse_id，管理武汉、宜昌、襄阳三个粮库及下属仓房。原粮库运行状态与粮情告警状态分开。
 
 ## 一致约定
 
@@ -11,7 +13,7 @@
 - 401未登录/停用，403角色无权限，400字段错误，404对象或方法不存在，409业务冲突，422导出过多，501业务入口尚待实现。
 - 除health/login外需要Authorization: Bearer <token>。登录及/auth/me的user.permissions是前端菜单依据；后端统一校验权限，不能只隐藏按钮。
 - POST/PUT传application/json；不接受请求中任意额外字段。例如operator_user_id、updated_by由登录用户产生，前端不得提交。
-- 数量单位吨，最多2位小数，建议传"12.50"；返回数值。价格、kg等不纳入本次。
+- 数量单位吨，最多2位小数，建议传"12.50"；返回数值。价格预警按后续3号接口统一为元/吨，库存不混用kg。
 - 时间必须是带时区的ISO8601，如2026-11-30T10:00:00+08:00；数据库DATETIME按北京时间。筛选[start_time,end_time)，end必须晚于start。
 - page默认1，page_size默认20，范围1至100。返回items,total,page,page_size。未知查询字段、数组/重复参数返回400。
 - 完整请求schema、必填项、枚举和响应字段见openapi.json的components.schemas。
@@ -29,7 +31,7 @@
 | 库存最低值、温湿度上下限修改 | 是 | 否 | 否 |
 | 车辆、路线维护 | 是 | 是 | 否 |
 
-这里的admin不是“所有作业都能代替仓管员执行”。开发和演示时切换keeper登记出入库。角色变更和停用后，下次请求即读取当前用户状态，旧令牌不保留旧权限。当前为全组范围授权，不声称实现按库隔离。
+这里的admin不是“所有作业都能代替仓管员执行”。开发和演示时切换keeper登记出入库。角色变更和停用后，下次请求即读取当前用户状态，旧令牌不保留旧权限。002升级后仓管按所属粮库隔离；调度办理权限需管理员开通。
 
 ## 模块接口与负责人
 
@@ -38,27 +40,27 @@
 | /auth/login、/auth/me、/auth/logout | POST、GET、POST | 1号 | 已实现，登录/me包含permissions |
 | /health、/meta/permissions、/openapi.json | GET | 1号 | 已实现 |
 | /gis/overview | GET | 1号 | 原GIS聚合已实现；告警摘要后续联调 |
-| /depots、/materials及/:id | GET/POST/PUT/DELETE | 2号 | GET只读已实现，写入口501 |
-| /inventories、/inventories/:id | GET；集合POST | 2号 | GET已实现，POST创建零余额组合待实现 |
-| /stock-flows、/stock-flows/:id | GET；集合POST | 2号 | 已挂载带权限/参数校验入口，业务501 |
-| /inventory-thresholds | GET | 2号 | 业务501 |
-| /inventory-thresholds/:inventory_id | PUT | 2号 | 业务501 |
-| /collections/iot、/weather、/locations及/:id | GET；集合POST | 3号 | 旧只读查询已实现，写入口501 |
-| /collections/iot/simulate | POST | 3号 | 业务501 |
-| /vehicles、/routes及/:id | GET/POST/PUT/DELETE | 3号 | GET已实现，写入口501 |
-| /monitoring/thresholds | GET | 3号 | 业务501 |
-| /monitoring/thresholds/:depot_id | PUT | 3号 | 业务501 |
-| /monitoring/latest | GET | 3号 | 业务501 |
-| /alarms、/alarms/:id | GET | 3号，库存事件由2号产生 | 业务501 |
-| /reports/inventory、/stock-flows、/alarms | GET | 6号 | 业务501 |
-| 上述三个/reports地址后加/export | GET | 6号 | 业务501 |
-| /users、/users/:id | GET/POST/PUT，具体见OpenAPI | 用户管理接手人 | 已有权限入口，业务501 |
+| /depots、/materials及/:id | GET/POST/PUT/DELETE | 2号 | GET只读已实现，写入口已实现 |
+| /inventories、/inventories/:id | GET；集合POST | 2号 | GET已实现，POST创建零余额组合已实现 |
+| /stock-flows、/stock-flows/:id | GET；集合POST | 2号 | 已挂载带权限/参数校验入口，已实现（001兼容接口） |
+| /inventory-thresholds | GET | 2号 | 已实现（001兼容接口） |
+| /inventory-thresholds/:inventory_id | PUT | 2号 | 已实现（001兼容接口） |
+| /collections/iot、/weather、/locations及/:id | GET；集合POST | 3号 | 旧只读查询已实现，写入口已实现 |
+| /collections/iot/simulate | POST | 3号 | 已实现（001兼容接口） |
+| /vehicles、/routes及/:id | GET/POST/PUT/DELETE | 3号 | GET已实现，写入口已实现 |
+| /monitoring/thresholds | GET | 3号 | 已实现（001兼容接口） |
+| /monitoring/thresholds/:depot_id | PUT | 3号 | 已实现（001兼容接口） |
+| /monitoring/latest | GET | 3号 | 已实现（001兼容接口） |
+| /alarms、/alarms/:id | GET | 3号，库存事件由2号产生 | 已实现（001兼容接口） |
+| /reports/inventory、/stock-flows、/alarms | GET | 6号 | 已实现（001兼容接口） |
+| 上述三个/reports地址后加/export | GET | 6号 | 已实现（001兼容接口） |
+| /users、/users/:id | GET/POST/PUT，具体见OpenAPI | 用户管理接手人 | 已有权限入口，已实现（001兼容接口） |
 
 表中的简写均以/api为前缀。例如气象列表是/api/collections/weather，报表流水是/api/reports/stock-flows。库存禁止PUT直接改数量或DELETE；历史库存变化通过不可变流水记录。用户停用使用PUT，不提供物理删除接口。
 
 ## 2号请求与返回
 
-POST /api/inventories只传depot_id、material_id和可选remark，初始数量为零；现有初始化数据作为期初余额保留。库存存储仍以(depot_id,material_id)唯一。不允许通过创建或编辑直接注入库存数量。
+POST /api/inventories传depot_id、warehouse_id、material_id和可选remark（旧页省略warehouse_id时兼容默认仓），初始数量为零；现有初始化数据作为期初余额保留。002后库存以(warehouse_id,material_id)唯一。不允许通过创建或编辑直接注入库存数量。
 
 POST /api/stock-flows示例：
 ```json

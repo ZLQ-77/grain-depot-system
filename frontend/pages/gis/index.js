@@ -17,7 +17,7 @@ function library() {
   });
   return libraryPromise;
 }
-const cityNames={'420100':'武汉市','420900':'孝感市','421000':'荆州市','421100':'黄冈市'};
+const cityNames={'420100':'武汉市','420500':'宜昌市','420600':'襄阳市','420900':'孝感市','421000':'荆州市','421100':'黄冈市'};
 const chip=(text,tone='unknown')=>h('span',{class:'gis-chip '+tone},text);
 const detailLine=(label,value)=>h('div',{class:'gis-detail-line'},h('span',{},label),h('strong',{},value??'—'));
 const percent=value=>value===null?'暂无数据':number(value)+'%';
@@ -39,8 +39,8 @@ export async function render(root,ctx) {
   document.querySelectorAll('#nav button').forEach(button=>{if(!button.querySelector('.command-nav-icon'))button.prepend(staticSymbol(navSymbols[button.dataset.id]||warehouseSvg,'command-nav-icon'));});
 
   const controller=new AbortController();
-  let disposed=false,map,snapshot,selectedId=null,selectedRouteId=null,request=0,boundaryLayer,resizeObserver,streetFailed=false,districtLayer,provinceBounds;
-  const cleanup=()=>{if(disposed)return;disposed=true;document.body.classList.remove('gis-command-mode');controller.abort();observer.disconnect();resizeObserver?.disconnect();map?.stop();map?.remove();};
+  let disposed=false,map,snapshot,selectedId=null,selectedRouteId=null,request=0,boundaryLayer,resizeObserver,streetFailed=false,districtLayer,provinceBounds,activeDialog;
+  const cleanup=()=>{if(disposed)return;disposed=true;activeDialog?.close();document.body.classList.remove('gis-command-mode');controller.abort();observer.disconnect();resizeObserver?.disconnect();map?.stop();map?.remove();};
   const observer=new MutationObserver(()=>{if(!root.isConnected)cleanup();});
   observer.observe(root.parentElement,{childList:true});
   const region=h('select',{'aria-label':'地区筛选'},h('option',{value:''},'全部地区'));
@@ -51,7 +51,7 @@ export async function render(root,ctx) {
   const metrics=h('div',{class:'gis-metrics'});
   const message=h('div',{class:'gis-message',role:'status','aria-live':'polite'},'正在读取态势数据…');
   const baseStatus=h('span',{},'正在加载本地行政区底图…');
-  const mapNode=h('div',{class:'gis-map',role:'region','aria-label':'粮库与运输地图'});
+  const mapNode=h('div',{class:'gis-map',role:'region','aria-label':'粮库与运输地图',title:'滚轮或双指缩放，拖动移动地图'});
   const depotList=h('div',{class:'gis-depot-list'});
   const detail=h('div',{class:'gis-details'},h('p',{},'选择粮库，查看库存与最新粮情。'));
   const vehicleList=h('div',{class:'gis-vehicle-list'}),routeList=h('div',{class:'gis-route-list'}),alarmList=h('div',{class:'gis-alarm-list'});
@@ -75,7 +75,7 @@ export async function render(root,ctx) {
       h('div',{class:'gis-logistics'},h('section',{},h('h3',{},'车辆位置'),h('p',{class:'gis-muted'},'灰色标点为过期定位。'),vehicleList),
         h('section',{class:'gis-alarm-section'},h('h3',{},'活跃告警'),alarmList)))
   );
-  map=L.map(mapNode,{scrollWheelZoom:false,minZoom:4,maxZoom:17,zoomAnimation:false,fadeAnimation:false,markerZoomAnimation:false}).setView([30.65,113.7],7);
+  map=L.map(mapNode,{scrollWheelZoom:true,touchZoom:true,doubleClickZoom:true,dragging:true,boxZoom:true,wheelPxPerZoomLevel:100,wheelDebounceTime:60,minZoom:4,maxZoom:17,zoomAnimation:false,fadeAnimation:false,markerZoomAnimation:false}).setView([30.65,113.7],7);
   map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
   map.createPane('boundaries');map.getPane('boundaries').style.zIndex='210';
   map.createPane('districts');map.getPane('districts').style.zIndex='220';
@@ -155,6 +155,22 @@ export async function render(root,ctx) {
     styleNetwork();
     if(focus){const marker=depotMarkers.get(selectedId);if(marker){map.setView(marker.getLatLng(),Math.max(map.getZoom(),9),{animate:false});marker.openPopup();}}
   }
+  function openDepotDetails(depot){
+    showDepot(depot);
+    activeDialog?.close();
+    map.closePopup();
+    const content=detail.cloneNode(true);
+    const related=(snapshot.routes||[]).filter(route=>String(route.start_depot_id)===String(depot.depot_id)||String(route.end_depot_id)===String(depot.depot_id));
+    const dialog=h('dialog',{class:'gis-reserve-dialog','aria-labelledby':'reserve-dialog-title'},
+      h('div',{class:'gis-dialog-header'},h('div',{},h('h2',{id:'reserve-dialog-title'},'储备详情'),h('p',{},depot.depot_name)),h('button',{type:'button',class:'gis-dialog-close','aria-label':'关闭储备详情',onclick:()=>dialog.close()},'×')),
+      h('div',{class:'gis-dialog-body'},content),
+      h('div',{class:'gis-dialog-footer'},h('button',{type:'button',onclick:()=>dialog.close()},'关闭')));
+    content.querySelectorAll('.gis-related-route').forEach((button,index)=>{button.onclick=()=>{dialog.close();selectRoute(related[index]);};});
+    dialog.addEventListener('click',event=>{if(event.target!==dialog)return;const box=dialog.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close();});
+    dialog.addEventListener('close',()=>{dialog.remove();if(activeDialog===dialog)activeDialog=null;if(!disposed)depotMarkers.get(String(depot.depot_id))?.getElement()?.focus({preventScroll:true});});
+    root.append(dialog);activeDialog=dialog;dialog.showModal();
+    dialog.querySelector('.gis-dialog-close').focus();
+  }
   function draw(data,alarmResult){
     snapshot=data;
     const depots=data.depots||[],vehicles=data.vehicles||[],routes=data.routes||[],summary=data.summary||{};
@@ -178,7 +194,7 @@ export async function render(root,ctx) {
       depotList.append(h('button',{type:'button',class:'gis-depot-item','data-id':depot.depot_id,'aria-pressed':'false',onclick:()=>showDepot(depot,true)},
         staticSymbol(warehouseSvg,'gis-directory-icon'),h('span',{},h('strong',{},depot.depot_name),chip(depot.status,tone)),h('small',{},number(depot.stock_quantity)+' 吨 · 利用率 '+percent(ratio)+(point?'':' · 坐标异常'))));
       if(point){
-        const popup=h('div',{class:'gis-popup'},h('strong',{},depot.depot_name),h('p',{},'库存 '+number(depot.stock_quantity)+' 吨'),h('p',{},'库容利用率 '+percent(ratio)),h('button',{type:'button',onclick:()=>showDepot(depot)},'查看储备详情'));
+        const popup=h('div',{class:'gis-popup'},h('strong',{},depot.depot_name),h('p',{},'库存 '+number(depot.stock_quantity)+' 吨'),h('p',{},'库容利用率 '+percent(ratio)),h('button',{type:'button',onclick:()=>openDepotDetails(depot)},'查看储备详情'));
         const marker=L.marker(point,{icon:icon('depot',tone,ratio),title:depot.depot_name,alt:depot.depot_name}).bindPopup(popup).bindTooltip(h('span',{},depot.depot_name),{permanent:true,direction:depot.area_code==='420900'?'top':depot.area_code==='421100'?'right':'bottom',offset:depot.area_code==='421100'?[16,0]:[0,20],className:'gis-depot-label'}).addTo(depotsLayer);
         marker.on('click',()=>showDepot(depot));depotMarkers.set(String(depot.depot_id),marker);
       }

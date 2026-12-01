@@ -147,3 +147,20 @@ body .gis-command .gis-more summary{padding:1px 4px}
 @media(max-width:950px){body .gis-command .gis-layout{height:auto}body .gis-command .gis-depot-list{flex:initial}}
 
 body.gis-command-mode nav button{font-size:13px}body .gis-command .gis-map-actions{display:flex;gap:7px}body .gis-command .gis-map-actions button{font-size:10px;min-height:25px;padding:3px 9px;border-color:#2b6270}body .gis-command .gis-toolbar{grid-template-columns:1fr;gap:8px}body .gis-command .gis-toolbar label{font-size:12px}body .gis-command .gis-depot-item strong{font-size:12px}body .gis-command .gis-depot-label{font-size:11px}body .gis-command .gis-route-list .gis-logistics-item{font-size:11px}body .gis-command .gis-route-list .gis-logistics-item>p{font-size:11px}body .gis-command .gis-route-list .gis-logistics-item>button{font-size:10px}body .gis-command .gis-metric-copy>span{font-size:13px}@media(max-width:600px){body .gis-command .gis-toolbar{grid-template-columns:1fr 1fr}body .gis-command .gis-map-actions button{font-size:9px;padding:3px 6px}body.gis-command-mode nav button{font-size:11px}}
+
+body .gis-reserve-dialog{width:min(650px,calc(100vw - 32px));max-height:86dvh;padding:0;border:1px solid #3d8190;border-radius:12px;background:linear-gradient(145deg,#123141,#0a1e2e);color:#d9edf3;box-shadow:0 25px 100px #0008;overflow:hidden}
+body .gis-reserve-dialog[open]{display:flex;flex-direction:column}
+.gis-reserve-dialog::backdrop{background:#020c16ba;backdrop-filter:blur(5px)}
+body .gis-command .gis-dialog-header{display:flex;justify-content:space-between;align-items:start;gap:20px;padding:21px 25px;border-bottom:1px solid #2a5062;flex-shrink:0}
+body .gis-command .gis-dialog-header h2{margin:0;font-size:21px;color:#e4f5fa}
+body .gis-command .gis-dialog-header p{margin:4px 0 0;font-size:12px;color:#93b9c5}
+body .gis-command .gis-dialog-close{min-height:32px;width:32px;padding:0;font-size:26px;line-height:1;background:#143847;color:#a9d2d7;border-color:#376572}
+body .gis-command .gis-dialog-body{overflow:auto;padding:22px 25px;min-height:0}
+body .gis-command .gis-dialog-body .gis-selected-title h3{font-size:23px}
+body .gis-command .gis-dialog-body .gis-detail-line{font-size:13px;margin-top:11px}
+body .gis-command .gis-dialog-body .gis-details h4{font-size:14px;margin-top:24px}
+body .gis-command .gis-dialog-body .gis-stock-row>div:first-child{font-size:13px}
+body .gis-command .gis-dialog-body .gis-stock-row small{font-size:11px}
+body .gis-command .gis-dialog-footer{padding:14px 25px;border-top:1px solid #2a5062;display:flex;justify-content:flex-end;flex-shrink:0}
+body .gis-command .gis-dialog-footer button{min-width:85px;font-size:12px;padding:7px 19px;min-height:36px}
+@media(max-width:600px){body .gis-reserve-dialog{max-height:90dvh;width:calc(100vw - 24px)}body .gis-command .gis-dialog-header{padding:17px 18px}body .gis-command .gis-dialog-body{padding:18px}body .gis-command .gis-dialog-body .gis-selected-title h3{font-size:20px}body .gis-command .gis-dialog-footer{padding:12px 18px}}

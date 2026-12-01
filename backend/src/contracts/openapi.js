@@ -6,12 +6,12 @@ export function createOpenApi() {
     const path='/api'+endpoint.path;
     const parameters=[];
     for (const match of endpoint.path.matchAll(/\{(\w+)\}/g))
-      parameters.push({name:match[1],in:'path',required:true,schema:{$ref:'#/components/schemas/Id'}});
+      parameters.push({name:match[1],in:'path',required:true,schema:endpoint.pathParams?.[match[1]] || {$ref:'#/components/schemas/Id'}});
     for (const [name,schema] of Object.entries(endpoint.query || {})) parameters.push({name,in:'query',required:false,schema});
     let data=endpoint.response ? {$ref:'#/components/schemas/'+endpoint.response} : {type:'object',additionalProperties:true,nullable:true};
     if(endpoint.list) data={type:'object',properties:{items:{type:'array',items:data},total:{type:'integer'},page:{type:'integer'},page_size:{type:'integer'}}};
     const responses={
-      '200':{description:endpoint.state==='scaffold'?'目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）':'成功',content:endpoint.csv ? {'text/csv':{schema:{type:'string'}}} : {'application/json':{schema:envelope(data)}}}
+      '200':{description:endpoint.state==='scaffold'?'目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）':'成功',content:endpoint.csv ? {'text/csv':{schema:{type:'string'}}} : {'application/json':{schema:endpoint.rawJson?data:envelope(data)}}}
     };
     for(const [status,description] of Object.entries({
       400:'字段、格式或边界错误',401:'未登录或会话失效',403:'角色无权限',404:'对象不存在',

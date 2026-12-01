@@ -1,3 +1,6 @@
+import {platformRoutes} from './modules/platform/routes.js';
+import {createMaintenanceGate} from './modules/platform/maintenance.js';
+import {depotScope} from './modules/platform/scope.js';
 import express from 'express';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +17,7 @@ import { logisticsRoutes } from './modules/logistics/routes.js';
 import { userRoutes } from './modules/users/routes.js';
 import { reportsRoutes } from './modules/reports/routes.js';
 import { asyncRoute, HttpError, ok, errorHandler } from './shared/http.js';
-export function createApp(repository = createRepository()) {
+export function createApp(repository = createRepository(), platformOptions = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use((req,res,next) => {
@@ -33,6 +36,8 @@ export function createApp(repository = createRepository()) {
     if (req.method === 'OPTIONS') return res.sendStatus(204);
     next();
   });
+  const gate=createMaintenanceGate();
+  app.use('/api',gate.middleware);
   app.use(express.json({limit:'256kb'}));
   app.get('/api/health', asyncRoute(async (_req,res) => {
     try { await repository.ping(); } catch { throw new HttpError(503,'数据库未连接，请检查 .env 并运行 npm run db:check'); }
@@ -42,6 +47,8 @@ export function createApp(repository = createRepository()) {
   app.use('/api/auth',auth.router);
   app.use('/api',auth.requireAuth);
   app.use('/api',contractGuard(auth,{dataMode:repository.mode}));
+  app.use('/api',depotScope(repository));
+  app.use('/api',platformRoutes(repository,auth,gate,platformOptions));
   app.get('/api/meta/permissions',(req,res)=>ok(res,{role:req.user.role,permissions:req.user.permissions}));
   app.get('/api/openapi.json',(_req,res)=>res.json(createOpenApi()));
   app.use('/api/gis',gisRoutes(repository));

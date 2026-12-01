@@ -1,3 +1,4 @@
+import {upgradeFoundation} from './foundation-lib.js';
 import mysql from 'mysql2/promise';
 import { config } from '../src/config.js';
 import { migrateDatabase } from './migration-lib.js';
@@ -6,7 +7,9 @@ try {
   const {connectionLimit,...options}=config.db;
   connection=await mysql.createConnection(options);
   const result=await migrateDatabase(connection);
-  console.log('迁移完成，原九表数据核对一致。新增版本:',result.applied.length);
+  console.log('001兼容迁移完成，原九表核对一致。');
+  const foundation=await upgradeFoundation(connection);
+  console.log('002三点位多仓升级:',foundation.applied?'已完成':'已是最新版本','升级前备份:',foundation.backup || '本次未生成');
 } catch(error) {
   console.error('迁移失败:',error.code || error.message);
   console.error('未删除现有数据。MySQL DDL不支持整体回滚，部分新增表可能保留；检查结构后可重试，不要重新执行db:init。');
