@@ -38,6 +38,15 @@ export const demoSnapshot = {
   routes: [
     { route_id:'1', route_name:'武汉—孝感示意线', start_depot_id:'1', end_depot_id:'2', distance_km:65, route_status:'正常', remark:'点位之间的示意连线，不代表实际道路或导航距离' },
     { route_id:'2', route_name:'孝感—荆州示意线', start_depot_id:'2', end_depot_id:'3', distance_km:190, route_status:'临时封闭', remark:'点位之间的示意连线' }
+  ],
+  envThresholds: [
+    { threshold_id:'1', depot_id:'1', temperature_min:10, temperature_max:20, humidity_min:40, humidity_max:50, updated_by:'1', update_time:recent },
+    { threshold_id:'2', depot_id:'2', temperature_min:15, temperature_max:28, humidity_min:45, humidity_max:65, updated_by:'1', update_time:recent }
+  ],
+  alarms: [
+    { alarm_id:'1', kind:'temperature', depot_id:'1', inventory_id:null, source_iot_id:'1', trigger_value:21.6,
+      latest_value:21.6, lower_limit_snapshot:10, upper_limit_snapshot:20, status:'active',
+      triggered_at:recent, last_seen_at:recent, last_sample_time:recent, recovered_at:null, active_key:'temperature:1' }
   ]
 };
 export const demoUsers = [

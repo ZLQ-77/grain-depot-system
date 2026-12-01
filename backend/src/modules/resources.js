@@ -1,8 +1,8 @@
 import { parseTime } from './gis/service.js';
 import { Router } from 'express';
 import { asyncRoute, HttpError, ok, notImplemented } from '../shared/http.js';
-// 只读列表用于联调；写接口保留给2/3号，返回501而不是伪造成功。
-export function resourceRoutes(repository, { owner, key, idKey, allowRoles, roles, appendOnly = false, skipWrites = false }) {
+// 只读列表用于联调；写接口默认返回501，负责人可传入 create/update/remove 覆盖实现；skipWrites 表示模块自行接管写路由。
+export function resourceRoutes(repository, { owner, key, idKey, allowRoles, roles, appendOnly = false, skipWrites = false, create, update, remove }) {
   const router = Router();
   router.get('/', asyncRoute(async (req,res) => {
     const page = Number(req.query.page || 1);
@@ -29,10 +29,10 @@ export function resourceRoutes(repository, { owner, key, idKey, allowRoles, role
     ok(res,row);
   }));
   if (!skipWrites) {
-    router.post('/', allowRoles(...roles), notImplemented(owner));
+    router.post('/', allowRoles(...roles), create || notImplemented(owner));
     if (!appendOnly) {
-      router.put('/:id', allowRoles(...roles), notImplemented(owner));
-      router.delete('/:id', allowRoles(...roles), notImplemented(owner));
+      router.put('/:id', allowRoles(...roles), update || notImplemented(owner));
+      router.delete('/:id', allowRoles(...roles), remove || notImplemented(owner));
     }
   }
   return router;
