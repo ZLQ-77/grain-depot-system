@@ -189,3 +189,31 @@ export async function options(path, valueKey, labelKey) {
   const rows = await allRows(path);
   return rows.map(r => [String(r[valueKey]), String(r[labelKey] ?? r[valueKey])]);
 }
+
+export function fillOptions(select, values, placeholder, selected = select.value) {
+  select.replaceChildren(h('option', { value: '', text: placeholder }),
+    ...values.map(([value, text]) => h('option', { value, text })));
+  select.value = values.some(([value]) => String(value) === selected) ? selected : '';
+}
+
+export function documentActions(ctx) {
+  const pending = new Map();
+  return (documentId, action, label, task, className) => {
+    const key = `${documentId}:${action}`;
+    const button = h('button', { type: 'button', text: label, class: className, disabled: pending.has(key) });
+    if (pending.has(key)) pending.get(key).add(button);
+    button.onclick = async () => {
+      if (pending.has(key)) return;
+      const buttons = new Set([button]);
+      pending.set(key, buttons);
+      button.disabled = true;
+      try { await task(); }
+      catch (error) { fail(ctx, error); }
+      finally {
+        pending.delete(key);
+        for (const control of buttons) control.disabled = false;
+      }
+    };
+    return button;
+  };
+}

@@ -56,6 +56,7 @@ function defaultAdvice(kind) {
 
 function riskFromSnapshot(record, depotId) {
   if (!record) return null;
+  const evidence = (typeof record.evidence === 'string' ? safeEvidence(record.evidence) : record.evidence) ?? {};
   return {
     risk_id: String(record.risk_id),
     kind: record.kind,
@@ -71,7 +72,8 @@ function riskFromSnapshot(record, depotId) {
     source: record.source || 'external_api',
     message: record.message || '',
     advice: record.advice || '',
-    evidence:typeof record.evidence==='string'?safeEvidence(record.evidence):record.evidence||{}
+    ...(evidence.archive_reason ? { archive_status: 'archived', archive_reason: evidence.archive_reason } : {}),
+    evidence
   };
 }
 

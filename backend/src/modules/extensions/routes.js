@@ -30,7 +30,7 @@ function findMaterial(snapshot, id) {
 // 外部API失败降级：不伪造实时值；能读到上一次成功的缓存就带上，否则明确不可用。
 function fallback(kind, key, error, snapshot) {
   const cached = (snapshot.externalSnapshots || [])
-    .filter(row => row.kind === kind && (!key.depot_id || asId(row.depot_id) === asId(key.depot_id))
+    .filter(row => row.kind === kind && Number(row.available) === 1 && (!key.depot_id || asId(row.depot_id) === asId(key.depot_id))
       && (!key.route_id || asId(row.route_id) === asId(key.route_id)))
     .sort((a, b) => Date.parse(b.update_time) - Date.parse(a.update_time))[0];
   if (cached) {
@@ -41,8 +41,10 @@ function fallback(kind, key, error, snapshot) {
   return unavailable(kind, key, error?.message || error);
 }
 
-export function extensionRoutes(repository) {
+export function extensionRoutes(repository, maintenanceGate) {
   const router = Router();
+  const tracked = handler => asyncRoute((req, res) => maintenanceGate
+    ? maintenanceGate.runBackground(() => handler(req, res), { rejectDuringRestore: true }) : handler(req, res));
   const implemented = {
     // ---- 旧粮库级接口（兼容，1号明确不作为仓房级配置）----
     'get /monitoring/thresholds': asyncRoute(async (req, res) => {
@@ -85,7 +87,7 @@ export function extensionRoutes(repository) {
     }),
 
     // ---- 3号新接口：外部真实数据 ----
-    'get /external/weather': asyncRoute(async (req, res) => {
+    'get /external/weather': tracked(async (req, res) => {
       const snapshot = await repository.getSnapshot();
       const depots = req.query.depot_id
         ? (snapshot.depots || []).filter(row => asId(row.depot_id) === asId(req.query.depot_id))
@@ -93,13 +95,13 @@ export function extensionRoutes(repository) {
       if (!depots.length) throw new HttpError(404, '粮库不存在');
       const items = [];
       for (const depot of depots) {
-        try { const observation=await fetchWeather(depot);await observeExternal(repository,'weather',depot,observation);items.push(observation); }
+        try { const observation=await fetchWeather(depot);items.push(await observeExternal(repository,'weather',depot,observation)); }
         catch (error) { items.push(fallback('weather', { depot_id: asId(depot.depot_id) }, error, snapshot)); }
       }
       const result = req.query.depot_id ? items[0] : { items };
       ok(res, { ...result, data_mode: repository.mode });
     }),
-    'get /external/traffic': asyncRoute(async (req, res) => {
+    'get /external/traffic': tracked(async (req, res) => {
       const snapshot = await repository.getSnapshot();
       const routes = req.query.route_id
         ? (snapshot.routes || []).filter(row => asId(row.route_id) === asId(req.query.route_id))
@@ -111,7 +113,7 @@ export function extensionRoutes(repository) {
         // 内部路线编号 → 起终点粮库 → 经纬度 → 高德规划（适配层内部完成）。
         const startDepot = findDepot(snapshot, route.start_depot_id);
         const endDepot = findDepot(snapshot, route.end_depot_id);
-        try { const observation=await fetchTraffic(route,{startDepot,endDepot,refresh});await observeExternal(repository,'traffic',route,observation);items.push(observation); }
+        try { const observation=await fetchTraffic(route,{startDepot,endDepot,refresh});items.push(await observeExternal(repository,'traffic',route,observation)); }
         catch (error) { items.push(fallback('traffic', { route_id: asId(route.route_id) }, error, snapshot)); }
       }
       const result = req.query.route_id ? items[0] : { items };
@@ -139,7 +141,7 @@ export function extensionRoutes(repository) {
     'put /market/prices/:id/audit':asyncRoute(async(req,res)=>ok(res,await auditQuote(repository,req.params.id,req.body,req.user))),
 
     // ---- 3号新接口：统一风险 ----
-    'get /risks': asyncRoute(async (req, res) => {
+    'get /risks': tracked(async (req, res) => {
       const snapshot = await repository.getSnapshot();
       await refreshRiskSources(repository,snapshot,{external:req.query.refresh==='1'});
       const updated=await repository.getSnapshot();

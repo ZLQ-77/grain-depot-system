@@ -22,3 +22,19 @@ test('备份UUID路径、布尔授权与调拨请求合同有实际校验',()=>{
  const transfer=apiDefinitions.find(e=>e.path==='/transfers'&&e.method==='post');
  assert.doesNotThrow(()=>validateContract(transfer,{body:{source_inventory_id:'1',target_warehouse_id:'2',quantity:'1.25',request_id:'transfer-valid-001'}}));
 });
+test('还原等待在途后台任务、拒绝新的采集，还原结束后恢复',async()=>{
+ const gate=createMaintenanceGate(),order=[];
+ let finish;
+ const background=gate.runBackground(async()=>{
+  await new Promise(resolve=>{finish=resolve;});
+  order.push('采集写入');
+ });
+ const restoring=gate.exclusive({},async()=>{order.push('还原');});
+ await gate.runBackground(()=>{throw new Error('暂停期间不应运行定时采集');});
+ await assert.rejects(gate.runBackground(()=>{}, {rejectDuringRestore:true}),{status:503});
+ assert.deepEqual(order,[]);
+ finish();
+ await Promise.all([background,restoring]);
+ await gate.runBackground(()=>{order.push('下一轮采集');});
+ assert.deepEqual(order,['采集写入','还原','下一轮采集']);
+});

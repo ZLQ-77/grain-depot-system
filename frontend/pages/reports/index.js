@@ -6,6 +6,21 @@ import { h, field, table, pager, params, readForm, options, toISO8601, fail } fr
 
 export const pages = [{ id: 'reports', label: '统计报表', view: 'report:read', file: '/pages/reports/index.js' }];
 
+export function warehouseFilterStatus(result) {
+  if (result.status === 'fulfilled') return result.value.length
+    ? { options: result.value, placeholder: '全部仓房' }
+    : { options: [], placeholder: '暂无仓房', disabled: true, message: '当前查询范围没有仓房。' };
+  const error = result.reason;
+  const reason = error.details?.reason;
+  const message = reason === 'DEMO_READ_ONLY' ? '只读演示模式不提供仓房筛选。'
+    : reason === 'UPGRADE_REQUIRED' ? '数据库尚未升级，不能按仓房筛选。'
+    : error.status === 403 ? '当前账号无权读取仓房列表。'
+    : error.status === 401 ? '登录已失效，无法读取仓房列表。'
+    : error.status === 503 ? '仓房服务暂不可用，请稍后重试。'
+    : '仓房列表加载失败，请检查连接后重试。';
+  return { options: [], placeholder: '仓房筛选不可用', disabled: true, message };
+}
+
 // 三个报表的列定义、筛选字段、接口路径
 const REPORTS = {
   inventory: {
@@ -100,16 +115,17 @@ export async function render(root, ctx) {
   const exportFeedback=h('p',{class:'report-export-status',role:'status','aria-live':'polite'});
 
   // 预拉粮库、仓房、品种下拉（与流水页同一个来源）
-  let depots = [], materials = [], warehouses = [];
-  try {
-    [depots, materials, warehouses] = await Promise.all([
-      options('/depots', 'depot_id', 'depot_name'),
-      options('/materials', 'material_id', 'material_name'),
-      options('/warehouses', 'warehouse_id', 'warehouse_name').catch(() => [])
-    ]);
-  } catch (error) { fail(ctx, error); }
+  const [depotResult, materialResult, warehouseResult] = await Promise.allSettled([
+    options('/depots', 'depot_id', 'depot_name'), options('/materials', 'material_id', 'material_name'),
+    options('/warehouses', 'warehouse_id', 'warehouse_name')
+  ]);
+  const depots = depotResult.value ?? [], materials = materialResult.value ?? [];
+  const warehouseFilter = warehouseFilterStatus(warehouseResult);
+  for (const result of [depotResult, materialResult, warehouseResult]) {
+    if (result.status === 'rejected' && (result !== warehouseResult || result.reason.status === 401)) fail(ctx, result.reason);
+  }
   const dn = Object.fromEntries(depots), mn = Object.fromEntries(materials);
-  const wn = Object.fromEntries(warehouses);
+  const wn = Object.fromEntries(warehouseFilter.options);
 
   function buildTabs() {
     tabs.replaceChildren(...Object.entries(REPORTS).map(([id, r]) =>
@@ -128,7 +144,11 @@ export async function render(root, ctx) {
       const node = FILTER_LABELS[key](label);
       const control = node.querySelector('input,select');
       if (key === 'depot_id') control.replaceChildren(h('option', { value: '', text: '全部粮库' }), ...depots.map(([v, t]) => h('option', { value: v, text: t })));
-      if (key === 'warehouse_id') control.replaceChildren(h('option', { value: '', text: '全部仓房' }), ...warehouses.map(([v, t]) => h('option', { value: v, text: t })));
+      if (key === 'warehouse_id') {
+        control.replaceChildren(h('option', { value: '', text: warehouseFilter.placeholder }),
+          ...warehouseFilter.options.map(([value, text]) => h('option', { value, text })));
+        control.disabled = Boolean(warehouseFilter.disabled);
+      }
       if (key === 'material_id') control.replaceChildren(h('option', { value: '', text: '全部品种' }), ...materials.map(([v, t]) => h('option', { value: v, text: t })));
       form.append(node);
     }
@@ -136,7 +156,8 @@ export async function render(root, ctx) {
       h('button', { type:'submit', text:'查询' }),
       h('button', { type:'button', class:'report-reset', text:'重置', onclick:()=>{form.reset();state.page=1;load();} })
     ));
-    filterBox.replaceChildren(form);
+    filterBox.replaceChildren(...[form, cfg.filters.some(([key]) => key === 'warehouse_id') && warehouseFilter.message
+      ? h('p', { class: 'hint', role: 'status', text: warehouseFilter.message }) : null].filter(Boolean));
   }
 
   // 收集筛选参数，供查询与导出共用（唯一口径）

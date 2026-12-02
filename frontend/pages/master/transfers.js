@@ -5,7 +5,7 @@
 //   收货=transfer:receive（目标粮库仓管/粮库管理员），系统管理员只有 transfer:read 只读。
 // request_id：前端生成，失败重试沿用，成功后换新；重放读 Idempotency-Replayed 响应头。
 import { api } from '../../shared/api.js';
-import { h, field, table, pager, params, readForm, fail, options, newRequestId, fmtTime } from './common.js';
+import { h, field, table, pager, params, readForm, fail, options, allRows, warehouseRows, fillOptions, documentActions, newRequestId, fmtTime } from './common.js';
 
 const STATUS = {
   draft: '草稿', in_transit: '在途', received: '已收货', cancelled: '已取消'
@@ -16,6 +16,7 @@ export async function render(root, ctx) {
   root.classList.add('transfer-page');
   root.replaceChildren();
   const state = { page: 1 };
+  const actionButton = documentActions(ctx);
 
   const filter = h('form', { class: 'filters', onsubmit: async e => {
     e.preventDefault(); state.page = 1; await load();
@@ -38,8 +39,12 @@ export async function render(root, ctx) {
     e.preventDefault();
     if (submitting) return;
     const v = readForm(form);
-    if (String(v.source_inventory_id) === String(v.target_warehouse_id)) {
-      ctx.notice('调出与调入不能是同一项，请选择不同的来源库存与目标仓房', 'error'); return;
+    const source = sourceInventories.get(v.source_inventory_id);
+    if (source?.warehouse_id == null || source.warehouse_id === '') {
+      ctx.notice('来源库存不存在或尚未关联仓房，请重新选择来源库存', 'error'); return;
+    }
+    if (String(source.warehouse_id) === v.target_warehouse_id) {
+      ctx.notice('调出与调入不能是同一仓房，请选择不同的调入仓房', 'error'); return;
     }
     const body = {
       source_inventory_id: v.source_inventory_id,
@@ -70,28 +75,29 @@ export async function render(root, ctx) {
   if (!ctx.can('transfer:create')) form.hidden = true;
 
   // 下拉数据：来源库存带粮库+仓房+品种，目标仓房带所属粮库，避免调错库。
-  let depots = [], materials = [], warehouses = [], inventories = [];
+  let depots = [], materials = [], warehouses = [];
+  let sourceInventories = new Map();
   try {
-    [depots, materials] = await Promise.all([
+    [depots, materials, warehouses] = await Promise.all([
       options('/depots', 'depot_id', 'depot_name'),
-      options('/materials', 'material_id', 'material_name')
+      options('/materials', 'material_id', 'material_name'),
+      warehouseRows().then(rows => rows.map(row => [String(row.warehouse_id), row.warehouse_name]))
     ]);
-    const results = await Promise.allSettled([
-      options('/warehouses', 'warehouse_id', 'warehouse_name'),
-      api('/inventories?page_size=100').then(d => d.items)
-    ]);
-    if (results[0].status === 'fulfilled') warehouses = results[0].value;
-    if (results[1].status === 'fulfilled') inventories = results[1].value;
   } catch (error) { fail(ctx, error); }
   const dn = Object.fromEntries(depots), mn = Object.fromEntries(materials), wn = Object.fromEntries(warehouses);
-  const fill = (select, list, label) => select.replaceChildren(
-    h('option', { value: '', text: label }), ...list.map(([v, t]) => h('option', { value: v, text: t })));
-  fill(filter.elements.target_warehouse_id, warehouses, '全部仓房');
-  fill(form.elements.source_inventory_id, inventories.map(i => [
-    String(i.inventory_id),
-    `${dn[String(i.depot_id)] || i.depot_id} / ${wn[String(i.warehouse_id)] || '未分仓房'} / ${mn[String(i.material_id)] || i.material_id}（可用 ${i.available_quantity ?? 0} 吨）`
-  ]), '请选择来源库存');
-  fill(form.elements.target_warehouse_id, warehouses, '请选择调入仓房');
+  fillOptions(filter.elements.target_warehouse_id, warehouses, '全部仓房');
+  fillOptions(form.elements.target_warehouse_id, warehouses, '请选择调入仓房');
+
+  async function refreshSourceInventories() {
+    if (form.hidden) return;
+    try {
+      const inventories = await allRows('/inventories');
+      sourceInventories = new Map(inventories.map(inventory => [String(inventory.inventory_id), inventory]));
+      fillOptions(form.elements.source_inventory_id, [...sourceInventories].map(([id, inventory]) => [id,
+        `${dn[inventory.depot_id] || inventory.depot_id} / ${wn[inventory.warehouse_id] || inventory.warehouse_id || '未分仓房'} / ${mn[inventory.material_id] || inventory.material_id}（可用 ${inventory.available_quantity ?? 0} 吨）`
+      ]), '请选择来源库存');
+    } catch (error) { fail(ctx, error); }
+  }
 
   async function load() {
     try {
@@ -111,31 +117,33 @@ export async function render(root, ctx) {
         target_text: `${r.target_depot_name || ''} / ${r.target_warehouse_name || r.target_warehouse_id}`,
         __op: h('span', { class: 'row-actions' },
           r.status === 'draft' && ctx.can('transfer:dispatch')
-            ? h('button', { type: 'button', class: 'btn-primary', text: '发运', onclick: async () => {
+            ? actionButton(r.transfer_id, 'dispatch', '发运', async () => {
                 if (!confirm(`确认发运调拨单 ${r.transfer_id}？发运后扣减来源库存并形成在途。`)) return;
                 try {
                   await api('/transfers/' + r.transfer_id + '/dispatch', { method: 'POST' });
-                  ctx.notice('已发运，调拨单进入在途状态'); await load();
+                  ctx.notice('已发运，调拨单进入在途状态');
+                  await Promise.all([load(), refreshSourceInventories()]);
                 } catch (error) { fail(ctx, error); }
-              } }) : h('span'),
-          r.status === 'in_transit' && ctx.can('transfer:receive')
-            ? h('button', { type: 'button', class: 'btn-primary', text: '收货', onclick: async () => {
+              }, 'btn-primary') : h('span'),
+          r.status === 'in_transit' && ctx.user?.depot_id != null && r.target_depot_id != null &&
+            String(ctx.user.depot_id) === String(r.target_depot_id) && ctx.can('transfer:receive')
+            ? actionButton(r.transfer_id, 'receive', '收货', async () => {
                 if (!confirm(`确认收货调拨单 ${r.transfer_id}？收货后目标仓房库存增加。`)) return;
                 try {
                   const res = await api('/transfers/' + r.transfer_id + '/receive', { method: 'POST' });
-                  ctx.notice(`已收货：目标库存 ${res.target_inventory_id}，${res.quantity} 吨已入库`);
+                  ctx.notice(`已收货：目标库存 ${res.target_inventory_id}，${res.transfer.quantity} 吨已入库`);
                   await load();
                 } catch (error) { fail(ctx, error); }
-              } }) : h('span'),
+              }, 'btn-primary') : h('span'),
           r.status === 'draft' && ctx.can('transfer:create')
-            ? h('button', { type: 'button', text: '取消', onclick: async () => {
-                const reason = prompt('取消原因（可留空）：') ?? '';
+            ? actionButton(r.transfer_id, 'cancel', '取消', async () => {
+                const reason = prompt('取消原因（可留空）：');
                 if (reason === null) return;
                 try {
                   await api('/transfers/' + r.transfer_id + '/cancel', { method: 'POST', body: { reason } });
                   ctx.notice('已取消草稿调拨单'); await load();
                 } catch (error) { fail(ctx, error); }
-              } }) : h('span')
+              }) : h('span')
         )
       }));
       listBox.replaceChildren(table([
@@ -149,5 +157,5 @@ export async function render(root, ctx) {
   }
 
   root.append(filter, form, transitBox, listBox, pagerBox);
-  await load();
+  await Promise.all([load(), refreshSourceInventories()]);
 }

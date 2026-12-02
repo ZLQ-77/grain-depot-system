@@ -36,7 +36,7 @@ export function createApp(repository = createRepository(), platformOptions = {})
     if (req.method === 'OPTIONS') return res.sendStatus(204);
     next();
   });
-  const gate=createMaintenanceGate();
+  const gate=platformOptions.maintenanceGate ?? createMaintenanceGate();
   app.use('/api',gate.middleware);
   app.use(express.json({limit:'256kb'}));
   app.get('/api/health', asyncRoute(async (_req,res) => {
@@ -57,7 +57,7 @@ export function createApp(repository = createRepository(), platformOptions = {})
   app.use('/api',logisticsRoutes(repository,auth));
   app.use('/api/users',userRoutes(repository,auth));
   app.use('/api/reports', reportsRoutes(repository));   // 必须放在 extensionRoutes 之前，否则会被501占位抢先匹配
-  app.use('/api',extensionRoutes(repository));
+  app.use('/api',extensionRoutes(repository,gate));
   app.use('/api',(_req,_res,next) => next(new HttpError(404,'接口不存在')));
   app.use(express.static(fileURLToPath(new URL('../../frontend/',import.meta.url))));
   app.use((_req,_res,next) => next(new HttpError(404,'页面不存在')));

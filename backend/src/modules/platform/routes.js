@@ -1,4 +1,5 @@
 import {Router} from 'express';
+import { resetRiskSources } from '../risks/collector.js';
 import {fileURLToPath} from 'node:url';
 import {asyncRoute,HttpError,ok} from '../../shared/http.js';
 import {verifyPassword} from '../../shared/password.js';
@@ -66,8 +67,13 @@ export function platformRoutes(repository,auth,gate,{backupDirectory=fileURLToPa
   if(!verifyPassword(req.body.password,user?.password))throw new HttpError(403,'管理员密码不正确');
   const [[db]]=await repository.pool.query('SELECT DATABASE() AS name');
   if(req.body.confirm_database!==db.name)throw new HttpError(400,'确认的数据库名称不一致');
-  const result=await gate.exclusive(req,()=>store.restore(req.params.backup_id,req.user));
-  auth.clearSessions();ok(res,result);
+  const result=await gate.exclusive(req,async()=>{
+   const restored=await store.restore(req.params.backup_id,req.user);
+   resetRiskSources(repository);
+   auth.clearSessions();
+   return restored;
+  });
+  ok(res,result);
  }));
  return router;
 }

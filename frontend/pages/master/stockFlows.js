@@ -5,7 +5,7 @@ import {allRows,warehouseRows} from './common.js';
 // 权限：stock-flow:create 只有 keeper 有——admin/dispatcher 看不到登记表单是正常的，仍能查流水。
 // 流水里的 depot_id / material_id / operator_name 是后端 JOIN 出来的，直接用，不要再自己查。
 import { api } from '../../shared/api.js';
-import { h, field, table, pager, params, readForm, fail, options, toISO8601, nowLocal, newRequestId, fmtTime } from './common.js';
+import { h, field, table, pager, params, readForm, fail, options, fillOptions, toISO8601, nowLocal, newRequestId, fmtTime } from './common.js';
 
 export async function render(root, ctx) {
   root.classList.add('stock-flow-page');
@@ -50,6 +50,8 @@ export async function render(root, ctx) {
       form.reset();
       requestField.value = newRequestId();  // 成功后换新号；失败重试仍用旧号
       form.elements.operation_time.value = nowLocal();
+      form.elements.inventory_id.value = v.inventory_id;
+      await refreshInventories();
       await load();
     } catch (error) { fail(ctx, error); } finally { submitting = false; button.disabled = false; }
   } }, [
@@ -64,31 +66,30 @@ export async function render(root, ctx) {
   if (!ctx.can('stock-flow:create')) form.hidden = true;
   form.elements.operation_time.value = nowLocal();
 
-  let depots = [], materials = [], inventories = [], whRows = [];
+  let depots = [], materials = [];
   try {
-    [depots, materials, inventories, whRows] = await Promise.all([
+    [depots, materials] = await Promise.all([
       options('/depots', 'depot_id', 'depot_name'),
-      options('/materials', 'material_id', 'material_name'),
-      allRows('/inventories'),
-      warehouseRows()
+      options('/materials', 'material_id', 'material_name')
     ]);
   } catch (error) { fail(ctx, error); }
   const dn = Object.fromEntries(depots), mn = Object.fromEntries(materials);
-  const wn = Object.fromEntries(whRows.map(w => [String(w.warehouse_id), w.warehouse_name]));
-  // 库存组合按"仓房+品种"唯一确定：登记时看清是哪个仓房，避免只显示粮库分不清仓间业务。
-  const whOf = inv => inv.warehouse_id != null ? (wn[String(inv.warehouse_id)] || inv.warehouse_id) : '未分仓房';
-  const invWh = Object.fromEntries(inventories.map(i => [String(i.inventory_id), whOf(i)]));
-  const hasWarehouse = whRows.length > 0;
-  const fill = (select, list, label) => {
-    select.replaceChildren(h('option', { value: '', text: label }),
-      ...list.map(([v, t]) => h('option', { value: v, text: t })));
-  };
-  fill(filter.elements.depot_id, depots, '全部粮库');
-  fill(filter.elements.material_id, materials, '全部品种');
-  fill(form.elements.inventory_id,
-    inventories.map(i => [String(i.inventory_id),
-      `${dn[String(i.depot_id)] || i.depot_id} / ${whOf(i)} / ${mn[String(i.material_id)] || i.material_id}（库存 ${i.stock_quantity} 吨）`]),
-    '请选择库存组合');
+  let invWh = {}, hasWarehouse = false;
+  fillOptions(filter.elements.depot_id, depots, '全部粮库');
+  fillOptions(filter.elements.material_id, materials, '全部品种');
+
+  async function refreshInventories() {
+    try {
+      const [inventories, warehouses] = await Promise.all([allRows('/inventories'), warehouseRows()]);
+      const names = Object.fromEntries(warehouses.map(row => [String(row.warehouse_id), row.warehouse_name]));
+      const warehouse = inventory => inventory.warehouse_id == null ? '未分仓房' : names[inventory.warehouse_id] || inventory.warehouse_id;
+      invWh = Object.fromEntries(inventories.map(inventory => [String(inventory.inventory_id), warehouse(inventory)]));
+      hasWarehouse = warehouses.length > 0 || inventories.some(inventory => inventory.warehouse_id != null);
+      fillOptions(form.elements.inventory_id, inventories.map(inventory => [String(inventory.inventory_id),
+        `${dn[inventory.depot_id] || inventory.depot_id} / ${warehouse(inventory)} / ${mn[inventory.material_id] || inventory.material_id}（库存 ${inventory.stock_quantity} 吨）`
+      ]), '请选择库存组合');
+    } catch (error) { fail(ctx, error); }
+  }
 
   async function load() {
     try {
@@ -122,5 +123,6 @@ export async function render(root, ctx) {
   }
 
   root.append(filter, form, listBox, pagerBox);
+  await refreshInventories();
   await load();
 }

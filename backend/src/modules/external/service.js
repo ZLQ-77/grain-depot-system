@@ -31,6 +31,16 @@ function toNumber(value) {
   return Number.isFinite(number) ? number : null;
 }
 
+const weatherCodes = new Set([0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99]);
+
+export function weatherRiskFields(data) {
+  const read = value => typeof value === 'number' || (typeof value === 'string' && value.trim()) ? toNumber(value) : null;
+  const weather_code = read(data.raw?.weather_code ?? data.weather_type);
+  const rainfall = read(data.rainfall), wind_speed = read(data.wind_speed);
+  if (!weatherCodes.has(weather_code) || rainfall == null || rainfall < 0 || wind_speed == null || wind_speed < 0) return null;
+  return { weather_code, rainfall, wind_speed };
+}
+
 async function fetchJson(url, { timeout = REQUEST_TIMEOUT_MS, headers = {} } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
@@ -56,6 +66,9 @@ export async function fetchWeather(depot, { now = Date.now() } = {}) {
   const data = await fetchJson(url);
   const current = data?.current || {};
   if(toNumber(current.temperature_2m)===null||!current.time)throw new Error('天气服务未返回有效采样');
+  if (!weatherRiskFields({ raw: { weather_code: current.weather_code }, rainfall: current.precipitation, wind_speed: current.wind_speed_10m })) {
+    throw new Error('天气观测缺少有效的天气代码、降雨量或风速，无法判断风险');
+  }
   return {
     depot_id: String(depot.depot_id),
     area_code: String(depot.area_code || ''),
@@ -187,11 +200,18 @@ function cachePut(routeId, value, now) {
 // 供测试清理缓存与限频记录。
 export function clearTrafficCache() { trafficCache.clear(); lastRefreshAt.clear(); }
 
+export function clearTrafficRouteCache(routeId) {
+  for (const entries of [trafficCache, lastRefreshAt]) {
+    for (const key of entries.keys()) if (key.startsWith(`${routeId}|`)) entries.delete(key);
+  }
+}
+
 // 路况主入口：route 需含 start/end_depot_id；startDepot/endDepot 由调用方从快照查好传入（含经纬度）。
 // refresh=true 时跳过缓存强制请求，但受最小间隔限频保护，避免绕过缓存耗尽 Key 额度。
 export async function fetchTraffic(route, { startDepot, endDepot, nowMs = Date.now(), refresh = false } = {}) {
   // 人工临时封闭优先：不请求外部API，避免覆盖人工状态。
-  if (['临时封闭','废弃'].includes(String(route.route_status || ''))) return manualTraffic(route);
+  if (route.route_status === '废弃') return unavailable('traffic', { route_id: String(route.route_id) }, '路线已废弃，不再采集路况');
+  if (route.route_status === '临时封闭') return manualTraffic(route);
   const cacheKey = [route.route_id,startDepot?.longitude,startDepot?.latitude,endDepot?.longitude,endDepot?.latitude,env('TRAFFIC_API_BASE')].join('|');
   if (refresh) {
     const last = lastRefreshAt.get(cacheKey);

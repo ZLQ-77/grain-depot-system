@@ -6,7 +6,7 @@
 //   系统管理员与调度员只有 stocktake:read，看不到写按钮。
 // request_id：前端生成，失败重试沿用同一个，成功后换新；重放读 Idempotency-Replayed 响应头。
 import { api } from '../../shared/api.js';
-import { h, field, table, pager, params, readForm, fail, options, newRequestId, fmtTime } from './common.js';
+import { h, field, table, pager, params, readForm, fail, options, allRows, warehouseRows, fillOptions, documentActions, newRequestId, fmtTime } from './common.js';
 
 const STATUS = {
   draft: '草稿', confirmed: '已确认', cancelled: '已作废'
@@ -17,6 +17,7 @@ export async function render(root, ctx) {
   root.classList.add('stocktake-page');
   root.replaceChildren();
   const state = { page: 1 };
+  const actionButton = documentActions(ctx);
 
   const filter = h('form', { class: 'filters', onsubmit: async e => {
     e.preventDefault(); state.page = 1; await load();
@@ -65,27 +66,26 @@ export async function render(root, ctx) {
   if (!ctx.can('stocktake:create')) form.hidden = true;
 
   // 下拉选项：粮库/品种/库存。库存标签带粮库+仓房+品种，避免选错。
-  let depots = [], materials = [], warehouses = [], inventories = [];
+  let depots = [], materials = [], warehouses = [];
   try {
-    [depots, materials] = await Promise.all([
+    [depots, materials, warehouses] = await Promise.all([
       options('/depots', 'depot_id', 'depot_name'),
-      options('/materials', 'material_id', 'material_name')
+      options('/materials', 'material_id', 'material_name'),
+      warehouseRows().then(rows => rows.map(row => [String(row.warehouse_id), row.warehouse_name]))
     ]);
-    const results = await Promise.allSettled([
-      options('/warehouses', 'warehouse_id', 'warehouse_name'),
-      api('/inventories?page_size=100').then(d => d.items)
-    ]);
-    if (results[0].status === 'fulfilled') warehouses = results[0].value;
-    if (results[1].status === 'fulfilled') inventories = results[1].value;
   } catch (error) { fail(ctx, error); }
   const dn = Object.fromEntries(depots), mn = Object.fromEntries(materials), wn = Object.fromEntries(warehouses);
-  const fill = (select, list, label) => select.replaceChildren(
-    h('option', { value: '', text: label }), ...list.map(([v, t]) => h('option', { value: v, text: t })));
-  fill(filter.elements.depot_id, depots, '全部粮库');
-  fill(form.elements.inventory_id, inventories.map(i => [
-    String(i.inventory_id),
-    `${dn[String(i.depot_id)] || i.depot_id} / ${wn[String(i.warehouse_id)] || '未分仓房'} / ${mn[String(i.material_id)] || i.material_id}（账面 ${i.stock_quantity ?? 0} 吨）`
-  ]), '请选择库存记录');
+  fillOptions(filter.elements.depot_id, depots, '全部粮库');
+
+  async function refreshInventories() {
+    if (form.hidden) return;
+    try {
+      const inventories = await allRows('/inventories');
+      fillOptions(form.elements.inventory_id, inventories.map(inventory => [String(inventory.inventory_id),
+        `${dn[inventory.depot_id] || inventory.depot_id} / ${wn[inventory.warehouse_id] || inventory.warehouse_id || '未分仓房'} / ${mn[inventory.material_id] || inventory.material_id}（账面 ${inventory.stock_quantity ?? 0} 吨）`
+      ]), '请选择库存记录');
+    } catch (error) { fail(ctx, error); }
+  }
 
   async function load() {
     try {
@@ -103,23 +103,23 @@ export async function render(root, ctx) {
           ? `+${r.difference_quantity}` : String(r.difference_quantity ?? 0),
         __op: h('span', { class: 'row-actions' },
           r.status === 'draft' && ctx.can('stocktake:confirm')
-            ? h('button', { type: 'button', class: 'btn-primary', text: '确认', onclick: async () => {
+            ? actionButton(r.stocktake_id, 'confirm', '确认', async () => {
                 if (!confirm(`确认盘存单 ${r.stocktake_id}？确认后按差额调整库存，不可撤销。`)) return;
                 try {
                   const res = await api('/stocktakes/' + r.stocktake_id + '/confirm', { method: 'POST' });
                   ctx.notice(`已确认：${res.flow_id ? '差额已写入出入库流水' : '账实相符，无需调整'}`);
-                  await load();
+                  await Promise.all([load(), refreshInventories()]);
                 } catch (error) { fail(ctx, error); }
-              } }) : h('span'),
+              }, 'btn-primary') : h('span'),
           r.status === 'draft' && ctx.can('stocktake:create')
-            ? h('button', { type: 'button', text: '作废', onclick: async () => {
-                const reason = prompt('作废原因（可留空）：') ?? '';
+            ? actionButton(r.stocktake_id, 'cancel', '作废', async () => {
+                const reason = prompt('作废原因（可留空）：');
                 if (reason === null) return;
                 try {
                   await api('/stocktakes/' + r.stocktake_id + '/cancel', { method: 'POST', body: { reason } });
                   ctx.notice('已作废，库存未变动'); await load();
                 } catch (error) { fail(ctx, error); }
-              } }) : h('span')
+              }) : h('span')
         )
       }));
       listBox.replaceChildren(table([
@@ -133,5 +133,5 @@ export async function render(root, ctx) {
   }
 
   root.append(filter, form, listBox, pagerBox);
-  await load();
+  await Promise.all([load(), refreshInventories()]);
 }

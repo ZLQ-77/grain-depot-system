@@ -5,7 +5,7 @@ import {createAuth} from '../src/modules/auth/routes.js';
 import {hashPassword} from '../src/shared/password.js';
 import {errorHandler} from '../src/shared/http.js';
 import {listRisks} from '../src/modules/risks/service.js';
-import {evaluateObservation} from '../src/modules/risks/collector.js';
+import {evaluateObservation,refreshRiskSources,riskSourceStatus} from '../src/modules/risks/collector.js';
 import {fetchTraffic,clearTrafficCache} from '../src/modules/external/service.js';
 test('密码重置使已登录令牌立即失效',async()=>{
  const user={user_id:'1',username:'qa',password:hashPassword('Before123!'),role:'系统管理员',status:'正常'};const auth=createAuth({findUser:async()=>user,findUserById:async()=>user});const app=express();app.use(express.json());app.use('/auth',auth.router);app.use(errorHandler);const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port;
@@ -22,4 +22,45 @@ test('失败及未知观测不能解除风险；人工封闭无需外部Key触�
 });
 test('高德空路径返回失败，不能标记为有效规划',async()=>{
  const saved=globalThis.fetch,key=process.env.TRAFFIC_API_KEY;process.env.TRAFFIC_API_KEY='test';clearTrafficCache();globalThis.fetch=async()=>({ok:true,json:async()=>({status:'1',infocode:'10000',route:{paths:[]}})});try{await assert.rejects(()=>fetchTraffic({route_id:'99',start_depot_id:'1',end_depot_id:'2',route_status:'正常'},{startDepot:{longitude:114,latitude:30},endDepot:{longitude:112,latitude:31}}),/有效规划/);}finally{globalThis.fetch=saved;if(key===undefined)delete process.env.TRAFFIC_API_KEY;else process.env.TRAFFIC_API_KEY=key;clearTrafficCache();}
+});
+test('天气字段缺失、非法或未知时不能作为风险解除的证据', () => {
+ const depot={depot_id:'1'}, normal={available:true,raw:{weather_code:0},rainfall:0,wind_speed:0};
+ assert.equal(evaluateObservation('weather',depot,normal).violated,false);
+ for(const sample of [{available:true},{...normal,rainfall:null},{...normal,wind_speed:' '},{...normal,wind_speed:true},
+  {...normal,rainfall:-1},{...normal,wind_speed:Infinity},{...normal,raw:{weather_code:42}},{...normal,raw:{weather_code:null}}]) {
+  assert.equal(evaluateObservation('weather',depot,sample),null);
+ }
+});
+
+test('路线正常、封闭、恢复后仅保留一份当前来源状态', async () => {
+ const repository={mode:'mysql'};
+ const depots=[{depot_id:'1',longitude:114,latitude:30},{depot_id:'2',longitude:112,latitude:31}];
+ const route={route_id:'1',route_name:'武汉—宜昌',start_depot_id:'1',end_depot_id:'2'};
+ const routeSources=snapshot=>riskSourceStatus(repository,snapshot).filter(entry=>entry.kind==='traffic');
+ const previousFetch=globalThis.fetch, previousKey=process.env.TRAFFIC_API_KEY;
+ process.env.TRAFFIC_API_KEY='test';
+ clearTrafficCache();
+ try {
+  globalThis.fetch=async()=>({ok:false,status:503});
+  const normal={depots,routes:[{...route,route_status:'正常'}]};
+  await refreshRiskSources(repository,normal,{external:true});
+  assert.deepEqual(routeSources(normal).map(entry=>entry.available),[false]);
+
+  const closed={depots,routes:[{...route,route_status:'临时封闭'}]};
+  await refreshRiskSources(repository,closed);
+  assert.deepEqual(routeSources(closed).map(entry=>entry.available),[true]);
+  assert.deepEqual(routeSources(normal),[]);
+
+  globalThis.fetch=async()=>({ok:true,json:async()=>({status:'1',infocode:'10000',route:{paths:[{distance:'50000',cost:{duration:'3600'},steps:[{tmcs:[{status:'畅通'}]}]}]}})});
+  await refreshRiskSources(repository,normal,{external:true});
+  assert.deepEqual(routeSources(normal).map(entry=>[entry.available,entry.message]),[[true,null]]);
+  const scoped={...normal,depots:depots.slice(0,1)};
+  await refreshRiskSources(repository,scoped,{external:true});
+  assert.deepEqual(routeSources(scoped),routeSources(normal));
+ } finally {
+  globalThis.fetch=previousFetch;
+  if(previousKey===undefined)delete process.env.TRAFFIC_API_KEY;
+  else process.env.TRAFFIC_API_KEY=previousKey;
+  clearTrafficCache();
+ }
 });

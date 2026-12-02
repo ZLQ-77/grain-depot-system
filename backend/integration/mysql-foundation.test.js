@@ -10,6 +10,8 @@ import {config} from '../src/config.js';
 import {hashPassword} from '../src/shared/password.js';
 import {createRepository} from '../src/data/repository.js';
 import {createApp} from '../src/app.js';
+import {createMaintenanceGate} from '../src/modules/platform/maintenance.js';
+import {observeExternal,refreshRiskSources,riskSourceStatus} from '../src/modules/risks/collector.js';
 import {migrateDatabase} from '../scripts/migration-lib.js';
 import {upgradeFoundation} from '../scripts/foundation-lib.js';
 import {upgradeOperations} from '../scripts/operations-lib.js';
@@ -39,7 +41,8 @@ test('1号：三点位多仓迁移、旧库存保留、权限隔离、仓房容�
   assert.deepEqual(depots.map(d=>d.area_code),['420100','420500','420600']);
   const [[whCount]]=await db.query('SELECT COUNT(*) AS total FROM t_warehouse');assert.ok(Number(whCount.total)>=6);
   await upgradeRegistration(db,{log:()=>{}});
-  config.db.database=name;repo=createRepository('mysql');server=createApp(repo,{backupDirectory:folder}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
+  const maintenanceGate=createMaintenanceGate();
+  config.db.database=name;repo=createRepository('mysql');server=createApp(repo,{backupDirectory:folder,maintenanceGate}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
   const base='http://127.0.0.1:'+server.address().port+'/api';
   const login=async username=>{const r=await fetch(base+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password:'TestPass123!'})});assert.equal(r.status,200);return(await r.json()).data.token;};
   const tokens={admin:await login('admin'),keeper:await login('keeper'),dispatcher:await login('dispatcher')};
@@ -88,13 +91,44 @@ test('1号：三点位多仓迁移、旧库存保留、权限隔离、仓房容�
   assert.equal((await call('admin','POST','/users/'+rejected.user_id+'/review',{action:'reject',review_note:'岗位信息需核实'})).status,200);
   assert.equal((await repo.findUser('rejected_candidate')).status,'停用');
   const reviewed=(await call('admin','GET','/users/'+candidate.user_id)).data.registration;assert.equal(reviewed.review_status,'approved');assert.equal(reviewed.reviewed_by,'1');assert.equal(reviewed.approved_depot_id,'2');
+  const route=(await call('admin','GET','/routes/2')).data;
+  await refreshRiskSources(repo,await repo.getSnapshot());
+  const sources=riskSourceStatus(repo,await repo.getSnapshot());
+  assert.equal(sources.filter(entry=>entry.kind==='traffic'&&entry.target_id==='2').length,1);
+  assert.equal((await call('admin','DELETE','/routes/2')).status,409);
+  const routeUpdate={route_name:route.route_name,start_depot_id:route.start_depot_id,end_depot_id:route.end_depot_id};
+  assert.equal((await call('admin','PUT','/routes/2',{...routeUpdate,route_status:'废弃'})).status,200);
+  assert.equal((await call('admin','DELETE','/routes/2')).status,409);
+  await observeExternal(repo,'traffic',route,{available:true,observed_at:new Date().toISOString(),source:'人工维护'});
+  const [[archivedRoute]]=await db.query("SELECT status,evidence,recovered_at FROM t_risk_event WHERE active_key LIKE 'traffic:route:2:closed:%'");
+  assert.equal(archivedRoute.status,'recovered');assert.equal(archivedRoute.recovered_at,null);assert.match(JSON.parse(archivedRoute.evidence).archive_reason,/停用/);
+  const [[activeRoute]]=await db.query("SELECT COUNT(*) AS total FROM t_external_snapshot WHERE route_id=2 AND available=1");assert.equal(Number(activeRoute.total),0);
+  assert.equal(riskSourceStatus(repo,await repo.getSnapshot()).some(entry=>entry.target_id==='2'&&entry.kind==='traffic'),false);
   const saved=await call('admin','POST','/system/backups');assert.equal(saved.status,200);
   const id=saved.data.backup_id;assert.ok(saved.data.sha256);assert.equal((await call('admin','GET','/system/backups')).data.items.length,1);
   const download=await fetch(base+'/system/backups/'+id+'/download',{headers:{Authorization:'Bearer '+tokens.admin}});assert.equal(download.status,200);assert.match(download.headers.get('content-disposition'),/attachment/);assert.equal((await download.json()).format,'grain-shield-backup-v1');
   const beforeRestore=(await db.query('SELECT stock_quantity FROM t_grain_inventory WHERE inventory_id=1'))[0][0].stock_quantity;
   await db.query('UPDATE t_grain_inventory SET stock_quantity=stock_quantity+1 WHERE inventory_id=1');
   assert.equal((await call('admin','POST','/system/backups/'+id+'/restore',{password:'wrong',confirm_database:name})).status,403);
-  const restored=await call('admin','POST','/system/backups/'+id+'/restore',{password:'TestPass123!',confirm_database:name});assert.equal(restored.status,200);assert.ok(restored.data.before_restore_id);
+  let finishCollection;
+  const background=maintenanceGate.runBackground(async()=>{
+   await new Promise(resolve=>{finishCollection=resolve;});
+   await observeExternal(repo,'weather',{depot_id:'1'},{available:true,observed_at:new Date().toISOString(),raw:{weather_code:95},rainfall:20,wind_speed:20});
+   const [[savedRisk]]=await db.query("SELECT COUNT(*) AS total FROM t_risk_event WHERE active_key='weather:depot:1'");assert.equal(Number(savedRisk.total),1);
+  });
+  const pendingRestore=call('admin','POST','/system/backups/'+id+'/restore',{password:'TestPass123!',confirm_database:name});
+  try {
+   let paused=false;
+   for(let attempt=0;attempt<100;attempt++){
+    if((await fetch(base+'/health')).status===503){paused=true;break;}
+    await new Promise(resolve=>setTimeout(resolve,20));
+   }
+   assert.equal(paused,true,'有在途采集时，还原必须先暂停新请求');
+   assert.equal(Number((await db.query('SELECT stock_quantity FROM t_grain_inventory WHERE inventory_id=1'))[0][0].stock_quantity),Number(beforeRestore)+1);
+  } finally {finishCollection();}
+  await background;
+  const restored=await pendingRestore;assert.equal(restored.status,200);assert.ok(restored.data.before_restore_id);
+  const [[survivingRisk]]=await db.query("SELECT COUNT(*) AS total FROM t_risk_event WHERE active_key='weather:depot:1'");assert.equal(Number(survivingRisk.total),0);
   assert.equal((await db.query('SELECT stock_quantity FROM t_grain_inventory WHERE inventory_id=1'))[0][0].stock_quantity,beforeRestore);
   assert.equal((await call('admin','GET','/auth/me')).status,401);
   tokens.admin=await login('admin');

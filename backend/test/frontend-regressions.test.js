@@ -45,3 +45,25 @@ test('公共请求可读取幂等响应头，仍保持默认data返回兼容',as
   assert.equal(result.status,200);
  }finally{globalThis.fetch=originalFetch;globalThis.sessionStorage=originalStorage;}
 });
+test('单据动作防重复并在失败后恢复，即使期间重绘按钮',async()=>{
+ const original=globalThis.document;
+ globalThis.document={createElement:tag=>new Element(tag)};
+ try{
+  const {documentActions}=await import('../../frontend/pages/master/common.js');
+  const notices=[];
+  const action=documentActions({notice:message=>notices.push(message)});
+  let count=0,reject;
+  const task=()=>{count++;return new Promise((resolve,fail)=>{reject=fail;});};
+  const first=action('1','dispatch','发运',task);
+  const waiting=first.onclick();
+  const replacement=action('1','dispatch','发运',task);
+  assert.equal(replacement.attributes.disabled,true);
+  await replacement.onclick();
+  assert.equal(count,1);
+  reject(new Error('连接失败'));
+  await waiting;
+  assert.equal(first.disabled,false);
+  assert.equal(replacement.disabled,false);
+  assert.deepEqual(notices,['连接失败']);
+ }finally{globalThis.document=original;}
+});
