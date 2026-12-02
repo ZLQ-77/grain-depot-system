@@ -20,10 +20,10 @@ test('真实MySQL迁移：原九表不变、重复执行、唯一键、外键、
    const before=await fingerprint(connection);
    const first=await migrateDatabase(connection,{log:()=>{}});
    backup=first.backup;
-   assert.equal(first.applied.length,1);
+   assert.equal(first.applied.length,2);
    assert.deepEqual(await fingerprint(connection),before);
    const [[tableCount]]=await connection.execute('SELECT COUNT(*) AS total FROM information_schema.tables WHERE table_schema=?',[databases[0]]);
-   assert.equal(Number(tableCount.total),14);
+   assert.equal(Number(tableCount.total),17);
    const repeated=await migrateDatabase(connection,{log:()=>{}});
    assert.deepEqual(repeated.applied,[]);
    assert.equal(repeated.backup,null);

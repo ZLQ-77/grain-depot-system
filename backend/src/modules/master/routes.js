@@ -1,13 +1,13 @@
 import { Router } from 'express';
 import { resourceRoutes } from '../resources.js';
-import { asyncRoute, ok } from '../../shared/http.js';
+import { asyncRoute, ok, HttpError } from '../../shared/http.js';
 import {
   createDepot, updateDepot, deleteDepot,
   createMaterial, updateMaterial, deleteMaterial,
   createInventory, createStockFlow, listStockFlows, getStockFlow,
   listInventoryThresholds, setInventoryThreshold
 } from './service.js';
-import { listStocktakes, getStocktake, createStocktake, confirmStocktake } from './stocktake.js';
+import { listStocktakes, getStocktake, createStocktake, confirmStocktake, cancelStocktake } from './stocktake.js';
 import { listTransfers, getTransfer, createTransfer, dispatchTransfer, receiveTransfer, cancelTransfer } from './transfer.js';
 
 export function masterRoutes(repository, auth) {
@@ -40,6 +40,15 @@ export function masterRoutes(repository, auth) {
   router.put('/inventory-thresholds/:inventory_id', asyncRoute(async (req,res) =>
     ok(res, await setInventoryThreshold(repository, req.params.inventory_id, req.body, req.user))));
 
+  // 盘存/调拨依赖003新增的作废审计字段。未执行升级时先给可操作指引，
+  // 避免直接抛“未知列”500让调用方无法判断是自己写错了还是库没升级。
+  const requireOperations = asyncRoute(async (_req, _res, next) => {
+    if (repository.mode === 'mysql' && await repository.hasOperations?.() === false)
+      throw new HttpError(503, '数据库未升级，请先执行 npm run db:migrate（缺少盘存/调拨作废审计字段）');
+    next();
+  });
+  router.use(['/stocktakes', '/transfers'], requireOperations);
+
   // 盘存：制单只快照账面数，确认才调账，差额必写流水。
   router.get('/stocktakes', asyncRoute(async (req,res) => ok(res, await listStocktakes(repository, req.query))));
   router.get('/stocktakes/:id', asyncRoute(async (req,res) => ok(res, await getStocktake(repository, req.params.id))));
@@ -50,6 +59,8 @@ export function masterRoutes(repository, auth) {
   }));
   router.post('/stocktakes/:id/confirm', asyncRoute(async (req,res) =>
     ok(res, await confirmStocktake(repository, req.params.id, req.user))));
+  router.post('/stocktakes/:id/cancel', asyncRoute(async (req,res) =>
+    ok(res, await cancelStocktake(repository, req.params.id, req.body, req.user))));
 
   // 调拨：draft→in_transit→received，发运扣来源、收货增目标，两端同一事务。
   router.get('/transfers', asyncRoute(async (req,res) => ok(res, await listTransfers(repository, req.query))));
@@ -64,7 +75,7 @@ export function masterRoutes(repository, auth) {
   router.post('/transfers/:id/receive', asyncRoute(async (req,res) =>
     ok(res, await receiveTransfer(repository, req.params.id, req.user))));
   router.post('/transfers/:id/cancel', asyncRoute(async (req,res) =>
-    ok(res, await cancelTransfer(repository, req.params.id))));
+    ok(res, await cancelTransfer(repository, req.params.id, req.body, req.user))));
 
   return router;
 }

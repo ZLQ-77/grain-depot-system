@@ -5,7 +5,13 @@ import { asyncRoute, HttpError, ok } from '../../shared/http.js';
 export function logisticsRoutes(repository, auth) {
   const router = Router();
   const roles = ['系统管理员','粮库管理员'];
-  const allow = auth.allowRoles(...roles);
+  const saveVehicle = async task => {
+    try { return await task(); }
+    catch (error) {
+      if (error.code === 'ER_DUP_ENTRY') throw new HttpError(409, '该车牌号已存在，请核对后修改');
+      throw error;
+    }
+  };
 
   // 车辆：新增、修改、删除；删除时若已有定位引用则拒绝，避免脏数据。
   const vehicleCreate = asyncRoute(async (req,res) => {
@@ -14,14 +20,14 @@ export function logisticsRoutes(repository, auth) {
       vehicle_type:req.body.vehicle_type || '', capacity:req.body.capacity,
       driver_name:req.body.driver_name || '', driver_phone:req.body.driver_phone || '', status:req.body.status || '空闲'
     };
-    await repository.insertRow('vehicles',record);
+    await saveVehicle(() => repository.insertRow('vehicles',record));
     ok(res,record);
   });
   const vehicleUpdate = asyncRoute(async (req,res) => {
     const patch = {};
     for (const field of ['plate_no','vehicle_type','capacity','driver_name','driver_phone','status'])
       if (req.body[field] !== undefined) patch[field] = req.body[field];
-    const row = await repository.updateRow('vehicles','vehicle_id',req.params.id,patch);
+    const row = await saveVehicle(() => repository.updateRow('vehicles','vehicle_id',req.params.id,patch));
     if (!row) throw new HttpError(404,'车辆不存在');
     ok(res,row);
   });

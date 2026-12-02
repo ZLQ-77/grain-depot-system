@@ -1,4 +1,5 @@
 import {upgradeFoundation} from './foundation-lib.js';
+import {upgradeOperations} from './operations-lib.js';
 import mysql from 'mysql2/promise';
 import { readFile } from 'node:fs/promises';
 import { migrateDatabase } from './migration-lib.js';
@@ -25,6 +26,7 @@ try {
   } catch (error) { await connection.rollback(); throw error; }
   await migrateDatabase(connection,{backup:false});
   await upgradeFoundation(connection,{backup:false});
+  await upgradeOperations(connection,{log:()=>{}});
   console.log('初始化完成：企业、三点位、多仓房及扩展业务表，admin/keeper/dispatcher 密码取自本地 SEED_PASSWORD。');
 } catch (error) {
   console.error('初始化失败：',error.code || error.message);

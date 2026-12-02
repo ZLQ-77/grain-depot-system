@@ -2850,6 +2850,26 @@ Object.assign(schemas,{
       "quantity",
       "request_id"
     ]
+  },
+  "StocktakeCancel": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "reason": {
+        "type": "string",
+        "maxLength": 200
+      }
+    }
+  },
+  "TransferCancel": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "reason": {
+        "type": "string",
+        "maxLength": 200
+      }
+    }
   }
 });
 apiDefinitions.push(...[
@@ -3022,6 +3042,32 @@ apiDefinitions.push(...[
       },
       "depot_id": {
         "$ref": "#/components/schemas/Id"
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "confirmed",
+          "cancelled"
+        ]
+      },
+      "warehouse_id": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "material_id": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "start_time": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "end_time": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "keyword": {
+        "type": "string",
+        "maxLength": 50
       }
     },
     "extension": true
@@ -3046,6 +3092,17 @@ apiDefinitions.push(...[
     "extension": true
   },
   {
+    "method": "post",
+    "path": "/stocktakes/{id}/cancel",
+    "permission": "stocktake:create",
+    "summary": "作废草稿盘存单（不动库存）",
+    "owner": "2号",
+    "state": "implemented",
+    "body": "StocktakeCancel",
+    "bodyOptional": true,
+    "extension": true
+  },
+  {
     "method": "get",
     "path": "/transfers",
     "permission": "transfer:read",
@@ -3067,6 +3124,43 @@ apiDefinitions.push(...[
       },
       "depot_id": {
         "$ref": "#/components/schemas/Id"
+      },
+      "direction": {
+        "type": "string",
+        "enum": [
+          "in",
+          "out"
+        ]
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "in_transit",
+          "received",
+          "cancelled"
+        ]
+      },
+      "source_warehouse_id": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "target_warehouse_id": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "material_id": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "start_time": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "end_time": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "keyword": {
+        "type": "string",
+        "maxLength": 50
       }
     },
     "extension": true
@@ -3106,6 +3200,8 @@ apiDefinitions.push(...[
     "summary": "仅取消草稿调拨单",
     "owner": "2号",
     "state": "implemented",
+    "body": "TransferCancel",
+    "bodyOptional": true,
     "extension": true
   },
   {

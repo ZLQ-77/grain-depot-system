@@ -55,7 +55,10 @@ export function validateContract(endpoint,req,pathValues={}) {
   }
   if(endpoint.body){
     const schema=schemas[endpoint.body],body=req.body;
-    if(!body || typeof body!=='object' || Array.isArray(body)) fields.body='必须为JSON对象';
+    // 取消类接口允许省略请求体；带了就按schema校验，不能借空对象绕过字段检查。
+    const empty=body===undefined||body===null||(typeof body==='object'&&!Array.isArray(body)&&!Object.keys(body).length);
+    if(endpoint.bodyOptional&&empty){ /* 允许不带请求体 */ }
+    else if(!body || typeof body!=='object' || Array.isArray(body)) fields.body='必须为JSON对象';
     else {
       for(const name of schema.required || [])
         if(body[name]===undefined || (typeof body[name]==='string' && !body[name].trim())) fields[name]='必填';

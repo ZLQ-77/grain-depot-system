@@ -11,6 +11,7 @@ import {createRepository} from '../src/data/repository.js';
 import {createApp} from '../src/app.js';
 import {migrateDatabase} from '../scripts/migration-lib.js';
 import {upgradeFoundation} from '../scripts/foundation-lib.js';
+import {upgradeOperations} from '../scripts/operations-lib.js';
 
 test('1号：三点位多仓迁移、旧库存保留、权限隔离、仓房容量与备份还原',async()=>{
  const {database,connectionLimit,...options}=config.db;
@@ -30,6 +31,7 @@ test('1号：三点位多仓迁移、旧库存保留、权限隔离、仓房容�
   const [before]=await db.query('SELECT inventory_id,stock_quantity,available_quantity FROM t_grain_inventory ORDER BY inventory_id');
   const migration=await upgradeFoundation(db,{backup:false,log:()=>{}});assert.equal(migration.applied,true);
   assert.equal((await upgradeFoundation(db,{backup:false,log:()=>{}})).applied,false);
+  await upgradeOperations(db,{log:()=>{}});
   const [after]=await db.query('SELECT inventory_id,stock_quantity,available_quantity FROM t_grain_inventory ORDER BY inventory_id');assert.deepEqual(after,before);
   const [depots]=await db.query('SELECT depot_name,area_code FROM t_grain_depot ORDER BY depot_id');
   assert.deepEqual(depots.map(d=>d.depot_name),['武汉粮库','宜昌粮库','襄阳粮库']);
