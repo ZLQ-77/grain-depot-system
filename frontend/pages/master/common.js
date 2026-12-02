@@ -12,7 +12,8 @@ export function h(tag, attrs = {}, ...children) {
     else node.setAttribute(key, value);
   }
   for (const child of children.flat(Infinity)) {
-    if (child === null || child === undefined) continue;
+    // 跳过 null：调用方常用 cond ? node : null 做条件渲染，不能把 "null" 显示成文字。
+    if (child === null || child === undefined || child === false) continue;
     node.append(child.nodeType ? child : document.createTextNode(String(child)));
   }
   return node;
@@ -85,11 +86,19 @@ export function table(columns, rows) {
 
 export function pager(data, onPage) {
   const box = h('div', { class: 'pager' });
-  box.append(h('span', { text: `共 ${data.total ?? 0} 条 · 第 ${data.page ?? 1}/${Math.max(1, Math.ceil((data.total ?? 0) / (data.page_size ?? 20)))} 页` }));
-  if ((data.page ?? 1) > 1) box.append(h('button', { type: 'button', text: '上一页', onclick: () => onPage(data.page - 1) }));
-  if ((data.page ?? 1) * (data.page_size ?? 20) < (data.total ?? 0)) {
-    box.append(h('button', { type: 'button', text: '下一页', onclick: () => onPage(data.page + 1) }));
-  }
+  const page = data.page ?? 1;
+  const size = data.page_size ?? 20;
+  const pages = Math.max(1, Math.ceil((data.total ?? 0) / size));
+  box.append(h('span', { text: `共 ${data.total ?? 0} 条 · 第 ${page}/${pages} 页` }));
+  // 组长意见：始终显示前后翻页箭头；无上一页/下一页时置灰禁用，保持分页控件完整。
+  box.append(h('button', {
+    type: 'button', class: 'pager-arrow', title: '上一页', 'aria-label': '上一页',
+    text: '‹', disabled: page <= 1, onclick: () => onPage(page - 1)
+  }));
+  box.append(h('button', {
+    type: 'button', class: 'pager-arrow', title: '下一页', 'aria-label': '下一页',
+    text: '›', disabled: page >= pages, onclick: () => onPage(page + 1)
+  }));
   return box;
 }
 
