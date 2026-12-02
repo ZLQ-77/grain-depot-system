@@ -88,7 +88,7 @@ function ctx() {
 function renderMenu() {
   const nav = $('nav');
   nav.replaceChildren();
-  const all = [...MENU, ...extraPages].filter(p => ctx().can(p.view));
+  const all = [...MENU, ...extraPages].filter(canOpenPage);
   state.current = null;
   all.forEach((p, i) => {
     const b = document.createElement('button');
@@ -106,10 +106,15 @@ function renderMenu() {
   return all;
 }
 
-async function loadPage(id) {
+function canOpenPage(page) {
+  const { can } = ctx();
+  return (Array.isArray(page.view) ? page.view : [page.view]).some(can);
+}
+
+async function loadPage(id, filters = {}) {
   const all = [...MENU, ...extraPages];
   const page = all.find(p => p.id === id);
-  if (!page) return;
+  if (!page || !canOpenPage(page)) return;
   state.current = id;
   document.querySelectorAll('#nav button').forEach(b => {const active=b.dataset.id===id;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   $('page-title').textContent = page.label;
@@ -126,6 +131,8 @@ async function loadPage(id) {
     const mod = await import(file);
     if(generation !== pageGeneration) return;
     const pageCtx = ctx();
+    pageCtx.filters = filters;
+    pageCtx.openPage = (next, scope) => { if (generation === pageGeneration) return loadPage(next, scope); };
     pageCtx.notice = (message,kind) => { if(generation === pageGeneration) notice(message,kind); };
     if(typeof mod.render !== 'function') throw new Error('页面模块没有提供入口');
     await mod.render(container, pageCtx);
