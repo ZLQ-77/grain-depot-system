@@ -1,6 +1,16 @@
 import { HttpError } from '../../shared/http.js';
 import { parseTime } from '../gis/service.js';
 
+// 仓房口径优先：区分仓房级告警与旧粮库级温湿度告警。
+// 仓房级告警带 warehouse_id 或 active_key 形如 <kind>:warehouse:<id>；
+// 旧粮库级温湿度告警 active_key 形如 <kind>:<depot_id>，切换后应归档、不再计入当前活跃展示。
+export function isLegacyDepotTemperatureAlarm(alarm) {
+  if (!alarm || (alarm.kind !== 'temperature' && alarm.kind !== 'humidity')) return false;
+  if (alarm.warehouse_id !== undefined && alarm.warehouse_id !== null && alarm.warehouse_id !== '') return false;
+  const key = String(alarm.active_key || '');
+  return /^(temperature|humidity):\d+$/.test(key) || key === '';
+}
+
 function positiveId(value, name) {
   if(typeof value!=='string' || !/^[1-9][0-9]{0,18}$/.test(value) || BigInt(value)>9223372036854775807n)
     throw new HttpError(400,name+'必须是有效编号字符串');
@@ -64,6 +74,12 @@ export const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 
 export function isFutureSample(sampleTimeMs, nowMs, toleranceMs = FUTURE_TOLERANCE_MS) {
   return Number.isFinite(sampleTimeMs) && Number.isFinite(nowMs) && sampleTimeMs > nowMs + toleranceMs;
+}
+
+// 样本是否过期：超过有效期（默认24小时）即为不合格样本，不能参与当前状态判定。
+export const SAMPLE_FRESH_MS = 24 * 3600 * 1000;
+export function isStaleSample(sampleTimeMs, nowMs, maxAgeMs = SAMPLE_FRESH_MS) {
+  return Number.isFinite(sampleTimeMs) && Number.isFinite(nowMs) && nowMs - sampleTimeMs > maxAgeMs;
 }
 
 /**

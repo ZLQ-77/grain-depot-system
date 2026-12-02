@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { recordIotBatch, validateCollectTime } from '../src/modules/collection/service.js';
 
 // 构造一个"假 mysql 事务仓库"：验证采集批量写入走同一事务，任一步失败则整批回滚。
-function fakeMysqlRepository({ failOn = -1, collectTime } = {}) {
+function fakeMysqlRepository({ failOn = -1, failAlarm = false, collectTime } = {}) {
   const events = [];
   const inserted = [];
   let committed = false, rolledBack = false;
@@ -22,7 +22,10 @@ function fakeMysqlRepository({ failOn = -1, collectTime } = {}) {
         inserted.push(params);
         return [{ insertId: index + 1 }, []];
       }
-      if (/^INSERT INTO t_alarm_event/i.test(text)) return [{ insertId: 100 + inserted.length }, []];
+      if (/^INSERT INTO t_alarm_event/i.test(text)) {
+        if (failAlarm) throw new Error('模拟告警写入失败');
+        return [{ insertId: 100 + inserted.length }, []];
+      }
       if (/^UPDATE t_alarm_event/i.test(text)) return [{ affectedRows: 1 }, []];
       throw new Error('非预期SQL：' + text);
     }
@@ -57,6 +60,13 @@ test('【复现修复】批量采集中途失败：整批回滚，不提交任�
   await assert.rejects(() => recordIotBatch(repository, batch(3)), /模拟采集写入失败/);
   assert.equal(repository.rolledBack, true, '失败必须回滚');
   assert.equal(repository.committed, false, '失败不得提交');
+});
+
+test('【一致性】告警写入失败：采集记录也整批回滚，不出现"采集已存、告警没更新"', async () => {
+  const repository = fakeMysqlRepository({ failAlarm: true });
+  await assert.rejects(() => recordIotBatch(repository, batch(2)), /模拟告警写入失败/);
+  assert.equal(repository.rolledBack, true, '告警失败必须回滚采集记录');
+  assert.equal(repository.committed, false, '不得提交');
 });
 
 test('批量采集全部成功：同一事务内提交一次', async () => {

@@ -36,3 +36,34 @@ MySQL5.5不可靠执行CHECK约束，因此正数、上下限及余额关系由�
 ## 验证
 
 npm.cmd run test:mysql使用本机MySQL凭据创建grain_test_*与grain_restore_*临时库，验证迁移前后原表不变、重复迁移、外键、活跃告警唯一、流水幂等键、结构冲突及SQL备份恢复。最后只清理本次生成的两个测试库和测试备份，不修改grain_shield。
+
+## 3号新增：003_external_risks.sql（真实数据与统一风险）
+
+新增3张表，不修改001/002已执行版本：
+- t_market_price：粮价记录（含来源、基准价、采集时间，按 depot+material+time 唯一）。
+- t_external_snapshot：外部API上一次成功快照（失败降级时读取，绝不伪造实时值）。
+- t_risk_event：统一风险事件（粮价/天气/路况，active_key 唯一）。
+
+迁移由1号审核并在统一环境执行；正式库迁移须在独立测试库六类验收通过后进行。禁止连接正式库做破坏性测试。测试库使用同一MySQL实例下独立命名的数据库。
+
+### 3号新增：004_market_price_audit.sql（粮价公开报价审核录入）
+按组长2026-12-02口径，粮价改为"公开报价＋审核录入"，不接实时API。增量 ALTER t_market_price，不修改003已建表：新增品种/等级/价格类型/地区/原文链接/报价日期/审核状态/可比序列键/上一有效报价基准等字段，并建可比序列与审核状态索引。
+- 前提：003 执行后再执行 004（004 依赖 t_market_price）。
+- 迁移由1号审核并在统一环境执行；正式库须在独立测试库验收通过后执行。
+
+### 3号交付配置项（放服务器 .env，密钥不入库）
+详见 docs/EXTERNAL_DATA_SOURCES.md。关键项：
+- TRAFFIC_API_KEY（高德路径规划2.0 Web服务Key，由1号申请；未取得前接口降级为 available=false）
+- TRAFFIC_API_BASE=https://restapi.amap.com/v5/direction/driving（可选覆盖）
+- WEATHER_API_BASE（可选覆盖；天气无需密钥）
+- PRICE_ALERT_RATE=0.05（项目默认业务参数，非老师/行业标准）
+- 粮价本轮审核录入，无实时API令牌配置。
+
+### 3号测试命令与结果（demo模式，无需数据库）
+在仓库根目录执行：
+```
+node --test backend/test/*.test.js
+npm run contracts:build   # 契约变更后需重新生成 docs/openapi.json
+```
+本次改动后结果：93 项通过、0 失败（含事务回滚、历史补录、未来时间、粮价口径、仓房汇总、路况适配等专项测试）。
+真实MySQL事务/并发/跨库越权/六类验收需在独立测试库执行，当前demo模式写操作按既定设计返回503，不能替代真实库验收。

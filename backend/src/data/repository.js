@@ -35,9 +35,21 @@ export function createRepository(mode = config.mode) {
       { threshold_id: '1', warehouse_id: '1', temperature_min: 10, temperature_max: 25, humidity_min: 40, humidity_max: 70, updated_by: '1', update_time: state.depots[0]?.update_time },
       { threshold_id: '2', warehouse_id: '3', temperature_min: 10, temperature_max: 28, humidity_min: 40, humidity_max: 68, updated_by: '1', update_time: state.depots[1]?.update_time }
     ];
+    // 价格基准时间=采集时间前一天，明确标注为演示样本（来源不是真实行情，不可冒充实时数据）。
+    // 组长口径：公开市场参考价，必须带原文出处/地区/等级/价格类型，涨跌幅基于同序列上一有效报价。
+    const dayBefore = iso => new Date(Date.parse(iso) - 24 * 3600 * 1000).toISOString();
+    const quoteDate = iso => String(iso || '').slice(0, 10);
+    const demoPrice = (id, depotId, materialId, price, base, rate, material, region, iso) => ({
+      price_id: id, depot_id: depotId, material_id: materialId, price, baseline_price: base, change_rate: rate,
+      grain_type: material.grain_type, grade: material.grade, price_type: '现货', unit: '元/吨', region,
+      source: '演示样本（非真实行情）', source_url: 'https://example.invalid/public-quote/' + id,
+      quote_date: quoteDate(iso), collect_time: iso, baseline_time: dayBefore(iso), audit_status: 'approved',
+      change_status: 'computed', comparable_key: [material.grain_type, material.grade, '元/吨',
+        '演示样本（非真实行情）', '现货', region].join('|')
+    });
     state.prices = [
-      { price_id: '1', depot_id: '1', material_id: '1', price: 2680, baseline_price: 2500, change_rate: 0.072, unit: '元/吨', source: '模拟数据', collect_time: state.depots[0]?.update_time },
-      { price_id: '2', depot_id: '2', material_id: '2', price: 3120, baseline_price: 3300, change_rate: -0.0545, unit: '元/吨', source: '模拟数据', collect_time: state.depots[1]?.update_time }
+      demoPrice('1', '1', '1', 2680, 2500, 0.072, { grain_type: '小麦', grade: '一级' }, '武汉', state.depots[0]?.update_time),
+      demoPrice('2', '2', '2', 3120, 3300, -0.0545, { grain_type: '稻谷', grade: '一级' }, '宜昌', state.depots[1]?.update_time)
     ];
   }
   let sequence = 0;

@@ -2,11 +2,12 @@ import { Router } from 'express';
 import { apiDefinitions } from '../../contracts/index.js';
 import { notImplemented, asyncRoute, HttpError, ok } from '../../shared/http.js';
 import { buildMonitoringLatest, listAlarms, findAlarm, toThresholdView } from '../monitoring/service.js';
-import { buildWarehouseMonitoring, evaluateWarehouseSample, toWarehouseThresholdView } from '../warehouse-monitoring/service.js';
-import { fetchWeather, fetchTraffic, fetchPrices, unavailable } from '../external/service.js';
+import { buildWarehouseMonitoring, evaluateWarehouseSample, reevaluateWarehouseLatest, toWarehouseThresholdView } from '../warehouse-monitoring/service.js';
+import { fetchWeather, fetchTraffic, unavailable } from '../external/service.js';
 import { listRisks, evaluatePriceRisk } from '../risks/service.js';
 import { normalizeRow } from '../../data/writer.js';
-import { reevaluateLatestSample } from '../collection/service.js';
+import { saveThresholdAndReevaluate } from '../collection/service.js';
+import { validateQuote, assertNoDuplicate, approveQuote, toPriceView } from '../market-price/service.js';
 
 function asId(value) { return String(value); }
 
@@ -62,12 +63,9 @@ export function extensionRoutes(repository) {
         humidity_min: body.humidity_min, humidity_max: body.humidity_max,
         updated_by: asId(req.user.user_id), update_time: new Date().toISOString()
       };
-      if (existing) await repository.updateRow('envThresholds', 'threshold_id', record.threshold_id, record);
-      else await repository.insertRow('envThresholds', record);
-      // 保存阈值后用最新有效样本重新评估，避免监测状态与活跃告警暂时矛盾。
-      // 规则：持续越界只更新最新值、保留原告警的触发阈值快照；放宽阈值后由最新样本恢复。
-      // 重新评估作为副作用执行，不改变本接口的契约响应结构（EnvironmentThreshold）。
-      await reevaluateLatestSample(repository, depotId);
+      // 阈值保存与告警重算在同一事务：任一失败整批回滚，避免"阈值已改、告警未更新"的不一致。
+      // 仅用最新有效且未过期样本重算；保留原告警的触发阈值快照。接口响应结构不变。
+      await saveThresholdAndReevaluate(repository, record, { existing: !!existing });
       ok(res, toThresholdView(record));
     }),
     'get /monitoring/latest': asyncRoute(async (req, res) => {
@@ -104,9 +102,13 @@ export function extensionRoutes(repository) {
         ? (snapshot.routes || []).filter(row => asId(row.route_id) === asId(req.query.route_id))
         : (snapshot.routes || []);
       if (!routes.length) throw new HttpError(404, '路线不存在');
+      const refresh = String(req.query.refresh || '') === '1';
       const items = [];
       for (const route of routes) {
-        try { items.push(await fetchTraffic(route)); }
+        // 内部路线编号 → 起终点粮库 → 经纬度 → 高德规划（适配层内部完成）。
+        const startDepot = findDepot(snapshot, route.start_depot_id);
+        const endDepot = findDepot(snapshot, route.end_depot_id);
+        try { items.push(await fetchTraffic(route, { startDepot, endDepot, refresh })); }
         catch (error) { items.push(fallback('traffic', { route_id: asId(route.route_id) }, error, snapshot)); }
       }
       const result = req.query.route_id ? items[0] : { items };
@@ -115,11 +117,42 @@ export function extensionRoutes(repository) {
     'get /market/prices': asyncRoute(async (req, res) => {
       const snapshot = await repository.getSnapshot();
       let rows = snapshot.prices || [];
+      // 默认只展示已审核的公开市场参考价；管理员可带 audit_status 查看待审核记录。
+      const statusFilter = req.query.audit_status || 'approved';
+      rows = rows.filter(row => asId(row.audit_status || 'approved') === asId(statusFilter));
       if (req.query.depot_id) rows = rows.filter(row => asId(row.depot_id) === asId(req.query.depot_id));
       if (req.query.material_id) rows = rows.filter(row => asId(row.material_id) === asId(req.query.material_id));
       const page = Math.max(1, Number(req.query.page || 1));
       const pageSize = Math.min(100, Number(req.query.page_size || 20));
-      ok(res, { items: rows.slice((page - 1) * pageSize, page * pageSize), total: rows.length, page, page_size: pageSize, data_mode: repository.mode });
+      const views = rows.map(row => toPriceView(row, findMaterial(snapshot, row.material_id)));
+      ok(res, { items: views.slice((page - 1) * pageSize, page * pageSize), total: views.length, page, page_size: pageSize, data_mode: repository.mode });
+    }),
+    // 管理员录入公开报价：待审核，保存完整出处口径。
+    'post /market/prices': asyncRoute(async (req, res) => {
+      const snapshot = await repository.getSnapshot();
+      const record = validateQuote(req.body, snapshot.materials || []);
+      assertNoDuplicate(snapshot.prices || [], record);
+      const saved = {
+        ...record,
+        price_id: repository.nextId('prices', 'price_id'),
+        audit_status: 'pending', enter_time: new Date().toISOString(),
+        collect_time: record.quote_date
+      };
+      await repository.insertRow('prices', saved);
+      ok(res, toPriceView(saved, findMaterial(snapshot, saved.material_id)));
+    }),
+    // 管理员审核：通过时按同序列上一有效报价计算涨跌幅；驳回则保留记录不展示。
+    'put /market/prices/:id/audit': asyncRoute(async (req, res) => {
+      const snapshot = await repository.getSnapshot();
+      const row = (snapshot.prices || []).find(item => asId(item.price_id) === asId(req.params.id));
+      if (!row) throw new HttpError(404, '报价记录不存在');
+      const action = String(req.body.action || '');
+      if (!['approve', 'reject'].includes(action)) throw new HttpError(400, '审核动作必须为 approve 或 reject');
+      const updated = action === 'approve'
+        ? approveQuote(snapshot.prices || [], row, req.user.user_id)
+        : { ...row, audit_status: 'rejected', audit_by: String(req.user.user_id), audit_time: new Date().toISOString() };
+      await repository.updateRow('prices', 'price_id', row.price_id, updated);
+      ok(res, toPriceView(updated, findMaterial(snapshot, updated.material_id)));
     }),
 
     // ---- 3号新接口：统一风险 ----
@@ -158,6 +191,17 @@ export function extensionRoutes(repository) {
       };
       if (existing) await repository.updateRow('warehouseThresholds', 'threshold_id', record.threshold_id, record);
       else await repository.insertRow('warehouseThresholds', record);
+      // 保存阈值后用该仓房最新有效且未过期样本重算，页面与告警不出现矛盾。
+      const reevaluation = reevaluateWarehouseLatest({
+        alarms: snapshot.alarms || [], threshold: record, snapshot,
+        warehouseId: asId(warehouse.warehouse_id), depotId: asId(warehouse.depot_id),
+        nextId: (key, idKey) => repository.nextId(key, idKey)
+      });
+      for (const alarm of [...reevaluation.created, ...reevaluation.updated]) {
+        const exists = (snapshot.alarms || []).some(row => asId(row.alarm_id) === asId(alarm.alarm_id));
+        if (exists) await repository.updateRow('alarms', 'alarm_id', alarm.alarm_id, alarm);
+        else await repository.insertRow('alarms', alarm);
+      }
       ok(res, toWarehouseThresholdView(record));
     }),
     'post /warehouses/:id/iot': asyncRoute(async (req, res) => {

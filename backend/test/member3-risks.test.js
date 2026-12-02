@@ -1,7 +1,9 @@
 // 3号：仓房粮情、统一风险与外部数据降级的专项测试。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluateWarehouseSample, buildWarehouseMonitoring } from '../src/modules/warehouse-monitoring/service.js';
+import { evaluateWarehouseSample, buildWarehouseMonitoring, reevaluateWarehouseLatest } from '../src/modules/warehouse-monitoring/service.js';
+import { buildMonitoringLatest } from '../src/modules/monitoring/service.js';
+import { listAlarms } from '../src/modules/monitoring/service.js';
 import { listRisks, evaluatePriceRisk } from '../src/modules/risks/service.js';
 import { unavailable } from '../src/modules/external/service.js';
 
@@ -64,21 +66,56 @@ test('未配置阈值时仓房监测标记configured=false', () => {
   assert.deepEqual(result.active_alarms, []);
 });
 
-test('粮价涨跌阈值触发买卖建议', () => {
+test('粮价涨跌阈值触发中性提示，不下买卖指令', () => {
   const up = evaluatePriceRisk({ depotId: '1', materialName: '小麦', changeRate: 0.06, price: 2680, baseline: 2530 });
   assert.ok(up);
-  assert.match(up.advice, /卖出/);
+  assert.match(up.advice, /关注采购成本/);
+  assert.doesNotMatch(up.advice, /卖出|买入/);
   const down = evaluatePriceRisk({ depotId: '1', materialName: '稻谷', changeRate: -0.06, price: 3000, baseline: 3190 });
   assert.ok(down);
-  assert.match(down.advice, /买入/);
+  assert.match(down.advice, /结合库存评估/);
   assert.equal(evaluatePriceRisk({ depotId: '1', materialName: '小麦', changeRate: 0.01, price: 2530, baseline: 2505 }), null);
+});
+
+test('粮价无可比基准、基准为零或数据过期时不计算涨跌幅', () => {
+  // 基准为零/缺失
+  assert.equal(evaluatePriceRisk({ depotId: '1', materialName: '小麦', changeRate: 0.5, price: 2680, baseline: 0 }), null);
+  assert.equal(evaluatePriceRisk({ depotId: '1', materialName: '小麦', changeRate: 0.5, price: 2680, baseline: null }), null);
+  // 数据过期（采集时间超过7天）
+  const oldTime = '2026-01-01T08:00:00.000Z';
+  assert.equal(evaluatePriceRisk({
+    depotId: '1', materialName: '小麦', changeRate: 0.5, price: 2680, baseline: 2000,
+    collectTime: oldTime, now: '2026-12-02T08:00:00.000Z'
+  }), null);
+  // 基准时间晚于当前报价，口径不对
+  assert.equal(evaluatePriceRisk({
+    depotId: '1', materialName: '小麦', changeRate: 0.5, price: 2680, baseline: 2000,
+    collectTime: '2026-12-01T08:00:00.000Z', baselineTime: '2026-12-02T08:00:00.000Z',
+    now: '2026-12-02T09:00:00.000Z'
+  }), null);
+});
+
+test('粮价风险快照含基准时间与可比口径', () => {
+  const risk = evaluatePriceRisk({
+    depotId: '1', materialName: '一级小麦', changeRate: 0.06, price: 2680, baseline: 2530,
+    baselineTime: '2026-12-01T08:00:00.000Z', collectTime: '2026-12-02T08:00:00.000Z',
+    grade: '一级', unit: '元/吨', source: '山东公共数据', now: '2026-12-02T09:00:00.000Z'
+  });
+  assert.ok(risk);
+  assert.equal(risk.evidence.baseline_time, '2026-12-01T08:00:00.000Z');
+  assert.equal(risk.evidence.threshold, 0.05);
+  assert.equal(risk.evidence.grade, '一级');
+  assert.equal(risk.evidence.unit, '元/吨');
+  assert.equal(risk.evidence.source, '山东公共数据');
 });
 
 test('统一风险收拢温湿度、库存与价格，字段齐全', () => {
   const snapshot = {
     alarms: [{ alarm_id: '1', kind: 'temperature', depot_id: '1', status: 'active', triggered_at: '2026-12-02T08:00:00.000Z', message: '仓温超标' }],
-    prices: [{ price_id: 'p1', depot_id: '1', material_id: '1', price: 2680, baseline_price: 2500, change_rate: 0.072, source: '测试' }],
-    materials: [{ material_id: '1', material_name: '一级小麦' }]
+    prices: [{ price_id: 'p1', depot_id: '1', material_id: '1', price: 2680, baseline_price: 2500,
+      change_rate: 0.072, source: '测试', grade: '一级', unit: '元/吨',
+      collect_time: '2026-12-02T08:00:00.000Z', baseline_time: '2026-12-01T08:00:00.000Z' }],
+    materials: [{ material_id: '1', material_name: '一级小麦', grade: '一级', unit: '吨' }]
   };
   const result = listRisks(snapshot, {});
   assert.ok(result.total >= 2);
@@ -86,7 +123,70 @@ test('统一风险收拢温湿度、库存与价格，字段齐全', () => {
     for (const field of ['risk_id', 'kind', 'depot_id', 'warehouse_id', 'severity', 'status', 'triggered_at', 'updated_at', 'source', 'message', 'advice', 'evidence'])
       assert.ok(Object.hasOwn(risk, field), '缺少字段 ' + field);
   }
-  assert.ok(result.items.some(r => r.kind === 'price' && r.message.includes('大涨')));
+  assert.ok(result.items.some(r => r.kind === 'price' && r.message.includes('上涨')));
+});
+
+test('仓房口径优先：粮库状态由所属仓房汇总，旧粮库级告警不重复计入当前', () => {
+  const fresh = new Date().toISOString();
+  const snapshot = {
+    depots: [{ depot_id: '1' }],
+    warehouses: [{ warehouse_id: '1', depot_id: '1', warehouse_name: '一号仓' }, { warehouse_id: '2', depot_id: '1', warehouse_name: '二号仓' }],
+    warehouseThresholds: [{ threshold_id: '1', warehouse_id: '1', temperature_min: 10, temperature_max: 25, humidity_min: 40, humidity_max: 70 }],
+    iot: [{ iot_id: '1', depot_id: '1', warehouse_id: '1', temperature: 30, humidity: 50, collect_time: fresh, data_status: '正常' }],
+    alarms: [
+      { alarm_id: '1', kind: 'temperature', depot_id: '1', warehouse_id: '1', status: 'active', triggered_at: fresh,
+        trigger_value: 30, latest_value: 30, active_key: 'temperature:warehouse:1' },
+      { alarm_id: '9', kind: 'temperature', depot_id: '1', status: 'active', triggered_at: fresh,
+        trigger_value: 30, latest_value: 30, active_key: 'temperature:1' }
+    ]
+  };
+  const view = buildMonitoringLatest(snapshot, {}, Date.now());
+  const row = view.items[0];
+  assert.equal(row.measurement_scope, 'warehouse');
+  assert.equal(row.temperature_status, 'high', '仓房1超限应汇总为粮库高温');
+  assert.equal(row.active_alarms.length, 1, '只计入仓房级告警');
+  assert.equal(row.active_alarms[0].alarm_id, '1');
+  // 旧粮库级告警不重复计入，但作为历史归档保留
+  const legacyView = buildMonitoringLatest({ ...snapshot, warehouses: [], warehouseThresholds: [] }, {}, Date.now());
+  const legacy = legacyView.items[0].legacy_alarms.find(a => a.alarm_id === '9');
+  assert.ok(legacy, '旧粮库级告警应保留在历史归档');
+  assert.equal(legacy.archive_status, 'legacy_archived');
+  assert.notEqual(legacy.archive_reason, '');
+});
+
+test('风险视图标注仓房口径与迁移来源', () => {
+  const snapshot = {
+    alarms: [
+      { alarm_id: '1', kind: 'temperature', depot_id: '1', warehouse_id: '2', status: 'active', triggered_at: '2026-12-02T08:00:00.000Z', migrated_from: 'temperature:1' },
+      { alarm_id: '2', kind: 'humidity', depot_id: '1', status: 'active', triggered_at: '2026-12-02T07:00:00.000Z' }
+    ],
+    prices: [], materials: []
+  };
+  const result = listRisks(snapshot, {});
+  const w = result.items.find(r => r.risk_id === '1');
+  const l = result.items.find(r => r.risk_id === '2');
+  assert.equal(w.measurement_scope, 'warehouse');
+  assert.equal(w.migrated_from, 'temperature:1');
+  assert.equal(l.measurement_scope, 'legacy_depot');
+});
+
+test('阈值重算只用最新有效未过期样本，无合格样本不重算', () => {
+  const fresh = new Date().toISOString();
+  const snapshot = {
+    iot: [{ iot_id: '1', depot_id: '1', warehouse_id: '5', temperature: 30, humidity: 50, collect_time: fresh }]
+  };
+  const good = reevaluateWarehouseLatest({
+    alarms: [], threshold, snapshot, warehouseId: '5', depotId: '1', now: Date.now(),
+    nextId: () => '10'
+  });
+  assert.equal(good.reevaluated, true);
+  assert.equal(good.created.length, 1, '温度30超过上限25触发1条，湿度50在区间内不触发');
+  // 样本过期：不重算
+  const staleSnapshot = { iot: [{ iot_id: '1', depot_id: '1', warehouse_id: '5', temperature: 30, humidity: 50, collect_time: '2026-01-01T00:00:00.000Z' }] };
+  const stale = reevaluateWarehouseLatest({
+    alarms: [], threshold, snapshot: staleSnapshot, warehouseId: '5', depotId: '1', now: Date.now(), nextId: () => '10'
+  });
+  assert.equal(stale.reevaluated, false);
 });
 
 test('外部API失败降级明确标记不可用，不伪造实时值', () => {
