@@ -1,3 +1,4 @@
+import {upgradeRegistration} from '../scripts/registration-upgrade.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import mysql from 'mysql2/promise';
@@ -37,6 +38,7 @@ test('1号：三点位多仓迁移、旧库存保留、权限隔离、仓房容�
   assert.deepEqual(depots.map(d=>d.depot_name),['武汉粮库','宜昌粮库','襄阳粮库']);
   assert.deepEqual(depots.map(d=>d.area_code),['420100','420500','420600']);
   const [[whCount]]=await db.query('SELECT COUNT(*) AS total FROM t_warehouse');assert.ok(Number(whCount.total)>=6);
+  await upgradeRegistration(db,{log:()=>{}});
   config.db.database=name;repo=createRepository('mysql');server=createApp(repo,{backupDirectory:folder}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
   const base='http://127.0.0.1:'+server.address().port+'/api';
   const login=async username=>{const r=await fetch(base+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password:'TestPass123!'})});assert.equal(r.status,200);return(await r.json()).data.token;};
@@ -58,11 +60,34 @@ test('1号：三点位多仓迁移、旧库存保留、权限隔离、仓房容�
   assert.equal((await call('keeper','GET','/depots')).data.items[0].depot_id,'2');
   assert.equal((await call('dispatcher','POST','/transfers',{source_inventory_id:'1',target_warehouse_id:reserve.warehouse_id,quantity:'1',request_id:'transfer-test-001'})).status,200);
   const registration=await fetch(base+'/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'new_dispatch',real_name:'新注册',password:'TestPass123!',confirm_password:'TestPass123!'})});assert.equal(registration.status,200);
-  const pendingNew=await repo.findUser('new_dispatch');assert.equal(pendingNew.status,'待审核');assert.equal((await call('admin','PUT','/users/'+pendingNew.user_id,{status:'正常'})).status,200);
+  const pendingNew=await repo.findUser('new_dispatch');assert.equal(pendingNew.status,'待审核');assert.equal((await call('admin','POST','/users/'+pendingNew.user_id+'/review',{action:'approve'})).status,200);
   tokens.new=await login('new_dispatch');const request={source_inventory_id:'1',target_warehouse_id:reserve.warehouse_id,quantity:'1',request_id:'new-transfer-001'};
   assert.equal((await call('new','POST','/transfers',request)).status,403);
   const newUser=await repo.findUser('new_dispatch');assert.equal((await call('admin','PUT','/users/'+newUser.user_id+'/dispatch-access',{enabled:true})).status,200);
   assert.equal((await call('new','POST','/transfers',request)).status,200);
+  // 注册岗位申请：意向与实际权限分离，审核一次完成所属粮库分配。
+  const signup=async body=>{const r=await fetch(base+'/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return {status:r.status,...await r.json()};};
+  const applicant={username:'new_warehouse_keeper',real_name:'申请仓管',password:'TestPass123!',confirm_password:'TestPass123!',requested_role:'粮库管理员',request_note:'仓储部门'};
+  assert.equal((await signup(applicant)).status,400);
+  assert.equal((await signup({...applicant,requested_depot_id:'999'})).status,400);
+  assert.equal((await signup({...applicant,requested_role:'系统管理员'})).status,400);
+  assert.equal((await signup({...applicant,requested_role:'调度员',requested_depot_id:'2'})).status,400);
+  assert.equal((await signup({...applicant,requested_depot_id:'2'})).status,200);
+  const candidate=await repo.findUser(applicant.username);assert.equal(candidate.status,'待审核');assert.equal(candidate.role,'调度员');
+  const requestRow=(await call('admin','GET','/users?keyword='+applicant.username)).data.items[0];assert.equal(requestRow.registration.requested_role,'粮库管理员');assert.equal(requestRow.registration.requested_depot_id,'2');
+  assert.equal((await call('admin','PUT','/users/'+candidate.user_id,{status:'正常'})).status,409);
+  assert.equal((await call('dispatcher','POST','/users/'+candidate.user_id+'/review',{action:'approve'})).status,403);
+  assert.equal((await call('admin','POST','/users/'+candidate.user_id+'/review',{action:'approve',role:'系统管理员'})).status,400);
+  assert.equal((await call('admin','POST','/users/'+candidate.user_id+'/review',{action:'approve',depot_id:'999'})).status,400);
+  assert.equal((await repo.findUser(applicant.username)).status,'待审核');
+  assert.equal((await call('admin','POST','/users/'+candidate.user_id+'/review',{action:'approve',review_note:'岗位已核实'})).status,200);
+  tokens.candidate=await login(applicant.username);const ownDepots=(await call('candidate','GET','/depots')).data.items;assert.deepEqual(ownDepots.map(d=>d.depot_id),['2']);
+  assert.equal((await call('admin','POST','/users/'+candidate.user_id+'/review',{action:'approve'})).status,409);
+  assert.equal((await signup({...applicant,username:'rejected_candidate',requested_role:'调度员'})).status,200);
+  const rejected=await repo.findUser('rejected_candidate');assert.equal((await call('admin','POST','/users/'+rejected.user_id+'/review',{action:'reject'})).status,400);
+  assert.equal((await call('admin','POST','/users/'+rejected.user_id+'/review',{action:'reject',review_note:'岗位信息需核实'})).status,200);
+  assert.equal((await repo.findUser('rejected_candidate')).status,'停用');
+  const reviewed=(await call('admin','GET','/users/'+candidate.user_id)).data.registration;assert.equal(reviewed.review_status,'approved');assert.equal(reviewed.reviewed_by,'1');assert.equal(reviewed.approved_depot_id,'2');
   const saved=await call('admin','POST','/system/backups');assert.equal(saved.status,200);
   const id=saved.data.backup_id;assert.ok(saved.data.sha256);assert.equal((await call('admin','GET','/system/backups')).data.items.length,1);
   const download=await fetch(base+'/system/backups/'+id+'/download',{headers:{Authorization:'Bearer '+tokens.admin}});assert.equal(download.status,200);assert.match(download.headers.get('content-disposition'),/attachment/);assert.equal((await download.json()).format,'grain-shield-backup-v1');

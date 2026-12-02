@@ -3,3 +3,6 @@
 
 /* 精简文案后的间距 */
 .access-card .card-topline{letter-spacing:.3px;margin-bottom:18px}.access-card h2{font-size:23px}.feature-card{padding-bottom:26px}.feature-card>svg{margin-bottom:20px}.feature-card p{min-height:46px}.section-heading{margin-bottom:26px}.site-footer{border-top:1px solid #203c49}.network-section{padding-top:48px;padding-bottom:58px}.hero .eyebrow{font-family:inherit;letter-spacing:2px}.hero-copy{align-self:stretch}.hero-tags{margin-top:30px}@media(max-width:850px){.hero-copy{padding-bottom:55px}.hero-background{height:570px}}
+
+/* 注册岗位申请控件，与现有账号卡片保持一致。 */
+#register select{font:inherit;color:var(--text);background:#091d2a;border:1px solid #2b5061;border-radius:6px;padding:12px 14px;width:100%;min-height:46px;outline-offset:3px}#register select:focus-visible{outline:2px solid var(--cyan)}#register .registration-role-row{align-items:start}#register .role-note{line-height:1.7}

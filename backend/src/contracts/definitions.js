@@ -3383,3 +3383,12 @@ schemas.UnifiedRisk.properties.scope={type:'string',enum:['national','depot','ro
 schemas.UnifiedRisk.properties.route_id={...schemas.Id,nullable:true};
 
 function includePending(node){if(!node||typeof node!=='object')return;if(node.properties?.status?.enum&&!node.properties.status.enum.includes('待审核'))node.properties.status.enum.push('待审核');for(const item of node.allOf||[])includePending(item);}includePending(schemas.User);
+
+// 岗位申请仅记录意向，不授予实际权限。
+schemas.Register.properties.requested_role={type:'string',enum:['粮库管理员','调度员']};
+schemas.Register.properties.requested_depot_id=schemas.Id;
+schemas.Register.properties.request_note={type:'string',maxLength:200};
+schemas.RegistrationReview={type:'object',additionalProperties:false,properties:{action:{type:'string',enum:['approve','reject']},role:{type:'string',enum:['粮库管理员','调度员']},depot_id:schemas.Id,dispatch_enabled:{type:'boolean'},review_note:{type:'string',maxLength:200}},required:['action']};
+apiDefinitions.push({method:'post',path:'/users/{id}/review',permission:'user:write',owner:'1号',summary:'审核岗位申请并分配实际权限',state:'implemented',body:'RegistrationReview'});
+schemas.User.properties.registration={type:'object',nullable:true,properties:{requested_role:{type:'string'},requested_depot_id:{...schemas.Id,nullable:true},requested_depot_name:{type:'string',nullable:true},request_note:{type:'string',nullable:true},review_status:{type:'string'},review_note:{type:'string',nullable:true}}};
+apiDefinitions.find(e=>e.path==='/auth/register').summary='提交岗位注册申请，等待管理员审核';

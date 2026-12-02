@@ -1,3 +1,4 @@
+import {attachRegistrations,hasRegistration} from './registration.js';
 import { HttpError } from '../../shared/http.js';
 import { hashPassword } from '../../shared/password.js';
 import { permissionsFor, permissionsForUser } from '../../shared/permissions.js';
@@ -26,14 +27,14 @@ export async function listUsers(repository,query={}) {
   const sql=where.length?' WHERE '+where.join(' AND '):'';
   const [[count]]=await repository.pool.execute('SELECT COUNT(*) AS total FROM t_user'+sql,values);
   const [rows]=await repository.pool.execute('SELECT '+columns+' FROM t_user'+sql+' ORDER BY user_id LIMIT ? OFFSET ?',[...values,page_size,(page-1)*page_size]);
-  return {items:await Promise.all(rows.map(async row=>publicUser(await repository.findUserById(row.user_id)))),total:Number(count.total),page,page_size,data_mode:repository.mode};
+  return {items:await attachRegistrations(repository,await Promise.all(rows.map(async row=>publicUser(await repository.findUserById(row.user_id))))),total:Number(count.total),page,page_size,data_mode:repository.mode};
 }
 export async function getUser(repository,id) {
   let row;
   if(!repository.pool) row=demoUsers.find(user=>String(user.user_id)===id);
   else {const [rows]=await repository.pool.execute('SELECT '+columns+' FROM t_user WHERE user_id = ?',[id]);row=rows[0];}
   if(!row) throw new HttpError(404,'用户不存在');
-  return publicUser(await repository.findUserById(id));
+  return (await attachRegistrations(repository,[publicUser(await repository.findUserById(id))]))[0];
 }
 function writable(repository) {
   if(!repository.pool) throw new HttpError(503,'演示模式只读，请切换MySQL模式完成写入联调',{reason:'DEMO_READ_ONLY'});
@@ -64,6 +65,7 @@ export async function updateUser(repository,id,body,actor) {
       throw new HttpError(403,'当前账号已失去系统管理员权限，请重新登录');
     const [rows]=await connection.execute('SELECT '+columns+' FROM t_user WHERE user_id = ? FOR UPDATE',[id]);
     if(!rows.length) throw new HttpError(404,'用户不存在');
+    if(rows[0].status==='待审核'&&body.status&&body.status!=='待审核'&&await hasRegistration(connection)){const [requests]=await connection.execute("SELECT user_id FROM t_user_registration WHERE user_id=? AND review_status='pending'",[id]);if(requests.length)throw new HttpError(409,'请使用岗位申请审核入口确认角色与范围');}
     const updates=[],values=[];
     for(const field of ['real_name','role','phone','status','password']) if(Object.hasOwn(body,field)) {
       updates.push(field+' = ?'); values.push(field==='password'?hashPassword(body[field]):body[field]);

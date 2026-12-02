@@ -1,3 +1,4 @@
+import {registrationReview} from './registrationReview.js';
 // 用户管理（页面）：仅系统管理员可见（菜单由 permissions 控制，后端还会再校验一次）。
 // /api/users 已接入MySQL；演示模式仅可查询，写入返回503。
 // 停用用 PUT status='停用'，系统没有物理删除接口。
@@ -61,9 +62,12 @@ export async function render(root, ctx) {
       const data = await api('/users?' + params({ ...readForm(filter), page: state.page, page_size: 20 }));
       const rows = data.items.map(r => ({
         ...r,
+        requested_text:r.registration?(r.registration.requested_role+(r.registration.requested_depot_name?' / '+r.registration.requested_depot_name:'')):'管理员建档／历史账号',
+        review_text:r.registration?({pending:'待审核',approved:'已批准',rejected:'已驳回'}[r.registration.review_status]||'—')+(r.registration.reviewer_name?' / '+r.registration.reviewer_name:'')+(r.registration.reviewed_at?' / '+r.registration.reviewed_at:'')+(r.registration.review_note?'：'+r.registration.review_note:''):'—',
         depot_text:r.role==='粮库管理员'?(depotName[String(r.depot_id)]||'待分配'):r.role==='调度员'?(r.dispatch_enabled?'已开通调拨':'只读，未开通调拨'):'全库管理',
         permissions_text: h('div',{class:'permission-tags'},(r.permissions || []).filter(p=>permissionNames[p]).map(p=>h('span',{},permissionNames[p]))),
         __op: h('span', { class: 'row-actions' },
+          registrationReview(r,depots,ctx,load),
           ...(r.role==='粮库管理员'?[h('select',{'aria-label':'分配 '+r.username+' 所属粮库',onchange:async event=>{const id=event.target.value;if(!id)return;try{await api('/users/'+r.user_id+'/depot-access',{method:'PUT',body:{depot_id:id}});ctx.notice('所属粮库已更新');await load();}catch(error){fail(ctx,error);}}},h('option',{value:'',text:'分配所属粮库'}),...depots.map(([value,text])=>h('option',{value,text})))]:[]),
           ...(r.role==='调度员'?[h('button',{type:'button',disabled:ctx.mode==='demo',text:r.dispatch_enabled?'收回调拨权限':'开通调拨权限',onclick:async()=>{try{await api('/users/'+r.user_id+'/dispatch-access',{method:'PUT',body:{enabled:!r.dispatch_enabled}});await load();}catch(error){fail(ctx,error);}}})]:[]),
           h('button', { type: 'button', text: '编辑', onclick: () => {
@@ -74,7 +78,7 @@ export async function render(root, ctx) {
             form.elements.username.disabled = true;
             form.scrollIntoView({ behavior: 'smooth' });
           } }),
-          h('button', { type: 'button', text: r.status === '正常' ? '停用' : r.status==='待审核'?'审核通过':'启用', disabled:ctx.mode==='demo' || String(r.user_id)===String(ctx.user.user_id), onclick: async () => {
+          h('button', { type: 'button', text: r.status === '正常' ? '停用' : r.status==='待审核'?'审核通过':'启用', disabled:ctx.mode==='demo' || (r.status==='待审核'&&r.registration?.review_status==='pending') || String(r.user_id)===String(ctx.user.user_id), onclick: async () => {
             const next = r.status === '正常' ? '停用' : '正常';
             if (!confirm(`确定把「${r.username}」改为${next}？`)) return;
             try { await api('/users/' + r.user_id, { method: 'PUT', body: JSON.stringify({ status: next }) }); ctx.notice('状态已更新'); await load(); }
@@ -84,7 +88,7 @@ export async function render(root, ctx) {
       }));
       listBox.replaceChildren(table([
         ['user_id', '编号'], ['username', '用户名'], ['real_name', '姓名'], ['role', '角色'],
-        ['depot_text','岗位范围'], ['permissions_text', '权限'], ['status', '状态'], ['__op', '操作']
+        ['requested_text','申请岗位／粮库'], ['review_text','申请审核'], ['depot_text','实际岗位范围'], ['permissions_text', '权限'], ['status', '状态'], ['__op', '操作']
       ], rows));
       pagerBox.replaceChildren(pager(data, p => { state.page = p; load(); }));
     } catch (error) { fail(ctx, error); }

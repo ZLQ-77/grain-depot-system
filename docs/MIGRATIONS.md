@@ -75,3 +75,7 @@ npm run contracts:build   # 契约变更后需重新生成 docs/openapi.json
 004由backend/scripts/market-upgrade.js逐列检查补齐，兼容旧SQL部分执行。全国报价允许空粮库，无可比基准允许空基准/涨跌幅。报价指纹替代原粮库/品种/时间唯一约束，保留粮库外键索引，允许一份周报录入不同品种等级。仓房告警补充warehouse_id。旧无来源或报价日期记录保留为待审核。
 
 MySQL5.5已实测；8.0元数据兼容已有处理，但本轮未实机复验。
+
+### 005 岗位注册申请
+
+运行npm.cmd run db:migrate，会在自动备份后创建t_user_registration并核对列结构；新库db:init同样包含本次升级。原用户和业务记录不变。申请岗位与实际角色分开保存，管理员通过POST /api/users/{id}/review一次完成审核、所属粮库/调拨权限分配及审核记录。历史待审核账号无申请记录时仍走原管理员维护流程。

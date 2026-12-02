@@ -34,6 +34,8 @@ for(const input of document.querySelectorAll('input[type=password]')) {
  input.addEventListener('blur',()=>{input.form.querySelector('.caps-warning').hidden=true;});
 }
 const register=$('register'),password=register.elements.password,confirmation=register.elements.confirm_password;
+function syncRequestedRole(){const warehouse=register.elements.requested_role.value==='粮库管理员';$('registration-depot').hidden=!warehouse;const depot=register.elements.requested_depot_id;depot.disabled=!warehouse;depot.required=warehouse;if(!warehouse)depot.value='';}
+register.elements.requested_role.addEventListener('change',syncRequestedRole);syncRequestedRole();
 function matching() {confirmation.setCustomValidity(confirmation.value && confirmation.value!==password.value?'两次输入的密码不一致':'');}
 password.addEventListener('input',()=>{
  matching();
@@ -70,7 +72,7 @@ register.onsubmit=event=>{
   const body=Object.fromEntries(new FormData(register));body.username=body.username.trim();body.real_name=body.real_name.trim();body.phone=body.phone.trim();
   if(!body.real_name)throw new Error('请输入姓名，不能只输入空格。');
   await api('/auth/register',{method:'POST',body});
-  register.reset();confirmation.setCustomValidity('');password.dispatchEvent(new Event('input'));
+  register.reset();syncRequestedRole();confirmation.setCustomValidity('');password.dispatchEvent(new Event('input'));
   document.querySelectorAll('#register .password-control input').forEach(input=>input.type='password');
   document.querySelectorAll('#register .password-toggle').forEach(button=>{button.textContent='显示';button.setAttribute('aria-pressed','false');});
   switchTab('login');$('login').elements.username.value=body.username;$('login').elements.password.value='';

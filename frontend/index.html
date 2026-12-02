@@ -54,13 +54,15 @@
 <div id="register-panel" role="tabpanel" aria-labelledby="tab-register" hidden>
 <form id="register">
 <div class="form-row"><label>用户名<input name="username" autocomplete="username" placeholder="3–50位字母、数字、_或-" pattern="(?:[A-Za-z0-9_]|-){3,50}" minlength="3" maxlength="50" required></label><label>姓名<input name="real_name" autocomplete="name" placeholder="请输入姓名" maxlength="50" required></label></div>
+<div class="form-row registration-role-row"><label>申请岗位<select name="requested_role" required><option value="">请选择申请岗位</option><option value="粮库管理员">粮库管理员</option><option value="调度员">物流调度员</option></select></label><label id="registration-depot" hidden>申请管理粮库<select name="requested_depot_id" disabled><option value="">请选择粮库</option><option value="1">武汉粮库</option><option value="2">宜昌粮库</option><option value="3">襄阳粮库</option></select></label></div>
+<label>申请说明 <small>选填</small><input name="request_note" maxlength="200" placeholder="可填写所属部门或岗位说明"></label>
 <label>联系电话 <small>选填</small><input name="phone" type="tel" autocomplete="tel" placeholder="请输入联系电话" maxlength="30"></label>
 <label>设置密码<span class="password-control"><input name="password" type="password" autocomplete="new-password" placeholder="8–128位，至少包含字母和数字" minlength="8" maxlength="128" pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,128}" required aria-describedby="password-strength"><button type="button" class="password-toggle" aria-label="显示注册密码" aria-pressed="false">显示</button></span></label>
 <div class="strength-meter" id="password-strength"><span><i></i></span><small>请使用字母与数字组合，建议加入符号</small></div>
 <label>确认密码<span class="password-control"><input name="confirm_password" type="password" autocomplete="new-password" placeholder="请再次输入密码" minlength="8" maxlength="128" required><button type="button" class="password-toggle" aria-label="显示确认密码" aria-pressed="false">显示</button></span></label>
 <p class="caps-warning" hidden>大写锁定已开启，请注意密码大小写。</p>
-<p class="role-note"><svg><use href="#i-shield"/></svg>注册后可查询数据；调拨办理权限由管理员开通。</p>
-<button type="submit" class="primary-button submit-button" id="register-submit">创建账号 <span aria-hidden="true">→</span></button>
+<p class="role-note"><svg><use href="#i-shield"/></svg>提交后需管理员审核；岗位、所属粮库和调拨权限以审核结果为准。</p>
+<button type="submit" class="primary-button submit-button" id="register-submit">提交注册申请 <span aria-hidden="true">→</span></button>
 </form><p class="form-footnote">已有账号？<button class="text-button" data-access="login">返回登录</button></p>
 </div>
 

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { randomBytes, createHash } from 'node:crypto';
 import { asyncRoute, HttpError, ok } from '../../shared/http.js';
 import { permissionsFor, permissionsForUser, allowPermissions, ROLE_PERMISSIONS } from '../../shared/permissions.js';
-import { createUser } from '../users/service.js';
+import {createRegistration} from '../users/registration.js';
 import { validateContract } from '../../contracts/guard.js';
 import { apiDefinitions } from '../../contracts/definitions.js';
 import { verifyPassword } from '../../shared/password.js';
@@ -23,9 +23,8 @@ export function createAuth(repository) {
     validateContract(apiDefinitions.find(item=>item.path==='/auth/register'),req);
     const body=req.body;
     if(body.password!==body.confirm_password) throw new HttpError(400,'两次输入的密码不一致',{fields:{confirm_password:'请与密码保持一致'}});
-    const user=await createUser(repository,{username:body.username,real_name:body.real_name.trim(),phone:(body.phone || '').trim(),
-      password:body.password,role:'调度员',status:'待审核'});
-    ok(res,{username:user.username,role:user.role,status:user.status},'注册成功，请等待管理员审核');
+    const application=await createRegistration(repository,body);
+    ok(res,application,'注册申请已提交，请等待管理员审核');
   }));
 
   router.post('/login', asyncRoute(async (req, res) => {
@@ -38,6 +37,7 @@ export function createAuth(repository) {
     if (attempt && attempt.until > time && attempt.count >= 10) throw new HttpError(429, '登录尝试过多，请十分钟后再试');
     if (attempts.size > 10000) for (const [k,v] of attempts) if (v.until <= time) attempts.delete(k);
     const user = await repository.findUser(username);
+    if(user?.status==='待审核'&&verifyPassword(password,user.password))throw new HttpError(401,'岗位申请待管理员审核，审核通过后才能登录',{reason:'REGISTRATION_PENDING'});
     if (!user || !Object.hasOwn(ROLE_PERMISSIONS,user.role) || user.status !== '正常' || !verifyPassword(password, user.password)) {
       attempts.set(key, { count: attempt && attempt.until > time ? attempt.count + 1 : 1, until: time + 600000 });
       throw new HttpError(401, '账号、密码错误或账号已停用');
