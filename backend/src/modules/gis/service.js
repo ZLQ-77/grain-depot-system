@@ -28,6 +28,7 @@ export function buildOverview(snapshot, query = {}, now = Date.now()) {
   if (query.area_code && !/^\d{2,6}$/.test(query.area_code)) throw new HttpError(400, 'area_code 必须为2至6位地区编码前缀');
   const iot = latest(snapshot.iot.filter(row => row.data_status !== '关联异常'), 'depot_id','collect_time','iot_id');
   const weather = latest(snapshot.weather,'area_code','collect_time','weather_id');
+  for(const item of snapshot.externalSnapshots||[]){if(item.kind!=='weather'||Number(item.available)!==1)continue;try{const data=typeof item.payload==='string'?JSON.parse(item.payload):item.payload;const depot=snapshot.depots.find(d=>String(d.depot_id)===String(item.depot_id));if(depot&&data?.available===true)weather.set(String(depot.area_code),{...data,collect_time:data.observed_at||item.update_time});}catch{}}
   const materials = new Map(snapshot.materials.map(row => [row.material_id,row]));
   const depots = snapshot.depots.filter(row => (status === '全部' || row.status === status) &&
     (!query.area_code || row.area_code.startsWith(query.area_code))).map(row => {

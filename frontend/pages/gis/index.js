@@ -183,7 +183,7 @@ export async function render(root,ctx) {
       ...(iot?[h('div',{class:'gis-iot-pair'},h('div',{},h('small',{},'仓内温度'),h('strong',{},number(iot.temperature)+'℃')),h('div',{},h('small',{},'仓内湿度'),h('strong',{},number(iot.humidity)+'%'))),
         detailLine('采集时间',time(iot.collect_time)),detailLine('数据状态',iot.data_status),h('p',{class:'gis-muted'},freshness(iot.collect_time)),detailLine('平均粮温',iot.grain_temperature==null?'尚未接入':number(iot.grain_temperature)+'℃'),detailLine('气体监测','尚未接入')]:[h('p',{class:'gis-muted'},'暂无粮情采集数据')]),
       h('h4',{},'关联运输路线'),...(related.length?related.map(route=>h('button',{type:'button',class:'gis-related-route',onclick:()=>selectRoute(route)},route.route_name+' · '+route.route_status)):[h('p',{class:'gis-muted'},'当前筛选范围内暂无关联路线')]),
-      h('h4',{},'地区天气'),h('p',{class:'gis-muted'},weather?(weather.weather_type||'天气记录')+' · '+number(weather.temperature)+'℃ · '+time(weather.collect_time)+' · '+freshness(weather.collect_time):'暂无天气数据'));
+      h('h4',{},'地区天气'),h('p',{class:'gis-muted'},weather?(weather.condition||weather.weather_type||'历史天气记录')+' · '+number(weather.temperature)+'℃ · '+time(weather.collect_time)+' · '+freshness(weather.collect_time):'暂无天气数据'));
     detail.parentElement.scrollTop=0;
     styleNetwork();
     if(focus){const marker=depotMarkers.get(selectedId);if(marker){map.setView(marker.getLatLng(),Math.max(map.getZoom(),9),{animate:false});marker.openPopup();}}
@@ -195,6 +195,7 @@ export async function render(root,ctx) {
     const depots=data.depots||[],vehicles=data.vehicles||[],routes=data.routes||[],summary=data.summary||{};
     const alarms=alarmResult.status==='fulfilled'?alarmResult.value:null;
     // /risks 统一风险视图（告警+天气+路况+粮价），字段 risk_id/kind/severity/source/evidence。
+    const incompleteSources=(alarms?.source_status||[]).some(source=>source.available===false);
     const alarmItems=Array.isArray(alarms?.items)?alarms.items:null;
     const riskFreshness=row=>{
       const stamp=row.updated_at||row.triggered_at||row.evidence?.collect_time;
@@ -212,7 +213,7 @@ export async function render(root,ctx) {
       ['粮库节点',number(depots.length),'处 · 当前筛选'],
       ['粮食储备',number(summary.stock_quantity),'吨 · 当前筛选'],
       [knownDepots.length===depots.length?'库容利用率':'已知库容利用率',percent(overallUtilization(knownDepots)),knownDepots.length===depots.length?'按库存吨数 / 总库容':'已知 '+knownDepots.length+'/'+depots.length+' 处 · 按库存 / 库容'],
-      ['活跃告警',count,alarmItems?'条 · 统一风险':'风险服务尚未接通']
+      [incompleteSources?'已知活跃风险':'活跃风险',count,alarmItems?(incompleteSources?'条 · 部分外部数据源不可用':'条 · 当前账号可见'):'风险服务尚未接通']
     ].map(([title,value,caption],i)=>h('div',{class:'gis-metric'+(i===3?' alarm-metric':'')},staticSymbol(metricSymbols[i],'gis-metric-icon'),h('div',{class:'gis-metric-copy'},h('span',{},title),h('strong',{},value),h('small',{},caption)))));
     const alarmMetric=metrics.querySelector('.alarm-metric');
     if(alarmItems?.length){alarmMetric.setAttribute('role','button');alarmMetric.tabIndex=0;alarmMetric.title='定位活跃告警';const locate=()=>{const alarm=alarmItems.find(a=>depots.some(d=>String(d.depot_id)===String(a.depot_id)));const depot=alarm&&depots.find(d=>String(d.depot_id)===String(alarm.depot_id));if(depot)showDepot(depot,true);const more=root.querySelector('.gis-more');more.open=true;alarmList.scrollIntoView({block:'nearest',behavior:'smooth'});};alarmMetric.onclick=locate;alarmMetric.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();locate();}};}
@@ -293,6 +294,7 @@ export async function render(root,ctx) {
         h('small',{},'调出 '+(sourceDepot?.depot_name||t.source_depot_name||'—')+' · 调入 '+(targetDepot?.depot_name||t.target_depot_name||'—')),
         h('small',{},'发运 '+time(t.dispatched_at)+' · 收货 '+time(t.received_at)),...buttons));
     }
+    if(incompleteSources)alarmList.append(h('p',{class:'gis-muted'},'部分天气或路况数据源暂不可用；当前数量只包含已知风险，不代表所有外部条件正常。'));
     if(!alarmItems)alarmList.append(h('p',{class:'gis-muted'},'告警服务暂不可用，未将缺失数据展示为零告警。库存、地图和运输数据仍可查看。'));
     else if(!alarmItems.length)alarmList.append(h('p',{class:'gis-muted'},'当前接口返回暂无活跃告警。'));
     else{

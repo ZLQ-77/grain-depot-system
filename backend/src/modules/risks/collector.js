@@ -41,7 +41,8 @@ export async function refreshRiskSources(repository,snapshot,{external=false}={}
  let entries=cache.get(repository);if(!entries){entries=new Map();cache.set(repository,entries);}
  const run=(key,load,kind,target)=>{
   const saved=entries.get(key);if(saved?.until>Date.now())return saved.pending||Promise.resolve();
-  const pending=(async()=>{try{const data=await load();await observeExternal(repository,kind,target,data);entries.set(key,{until:Date.now()+300000});}catch{entries.set(key,{until:Date.now()+30000});}})();entries.set(key,{until:Date.now()+300000,pending});return pending;
+  const metadata={kind,target_id:String(kind==='weather'?target.depot_id:target.route_id)};
+  const pending=(async()=>{try{const data=await load();await observeExternal(repository,kind,target,data);entries.set(key,{...metadata,available:true,observed_at:data.observed_at||data.update_time,until:Date.now()+300000});}catch{entries.set(key,{...metadata,available:false,message:'数据源暂不可用，不能据此认定无风险',until:Date.now()+30000});}})();entries.set(key,{...metadata,available:false,pending,until:Date.now()+300000});return pending;
  };
  for(const route of snapshot.routes||[]){
   const manual=['临时封闭','废弃'].includes(route.route_status);
@@ -56,6 +57,11 @@ export async function refreshRiskSources(repository,snapshot,{external=false}={}
 }
 
 // 服务后台按间隔采集；与页面刷新共用缓存，避免重复消耗外部配额。
+export function riskSourceStatus(repository,snapshot){
+ const entries=cache.get(repository);if(!entries)return [];
+ const depotIds=new Set((snapshot.depots||[]).map(d=>String(d.depot_id))),routeIds=new Set((snapshot.routes||[]).map(r=>String(r.route_id)));
+ return [...entries.values()].filter(row=>row.kind==='weather'?depotIds.has(row.target_id):routeIds.has(row.target_id)).map(({kind,target_id,available,observed_at,message,until})=>({kind,target_id,available:available===true&&until>Date.now(),observed_at:observed_at||null,message:message||null}));
+}
 export function startRiskPolling(repository,{intervalMs=300000,onError=()=>{}}={}){
  if(repository.mode!=='mysql'||process.env.EXTERNAL_POLL_ENABLED==='false')return ()=>{};
  let busy=false,stopped=false;

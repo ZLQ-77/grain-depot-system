@@ -29,6 +29,10 @@ test('整组修整：重复迁移、仓房告警事务、报价多序列与历�
   await observeExternal(repo,'weather',weatherTarget,{...weather,available:false});
   await observeExternal(repo,'weather',weatherTarget,{...weather,raw:{weather_code:0},rainfall:0,wind_speed:0});
   const [[riskRecovered]]=await db.query("SELECT status FROM t_risk_event WHERE kind='weather' ORDER BY risk_id DESC LIMIT 1");assert.equal(riskRecovered.status,'recovered');
+  const [[snapshotBefore]]=await db.query('SELECT COUNT(*) total FROM t_external_snapshot');
+  await db.query("CREATE TRIGGER qa_risk_failure BEFORE INSERT ON t_risk_event FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='QA risk rollback'");
+  await assert.rejects(()=>observeExternal(repo,'weather',weatherTarget,weather));
+  const [[snapshotAfter]]=await db.query('SELECT COUNT(*) total FROM t_external_snapshot');assert.equal(snapshotAfter.total,snapshotBefore.total);await db.query('DROP TRIGGER qa_risk_failure');
   const [[warehouse]]=await db.query("SELECT * FROM t_warehouse WHERE status='正常' ORDER BY warehouse_id LIMIT 1");const id=String(warehouse.warehouse_id);
   await saveWarehouseThreshold(repo,id,{temperature_min:0,temperature_max:30,humidity_min:0,humidity_max:70},{user_id:'1'});
   await saveWarehouseSample(repo,id,{device_code:'QA-1',temperature:40,humidity:50});
@@ -47,5 +51,5 @@ test('整组修整：重复迁移、仓房告警事务、报价多序列与历�
   await createQuote(repo,{...quote,grade:'二级'});await assert.rejects(()=>createQuote(repo,quote),error=>error.status===409);
   const snapshot=await repo.getSnapshot();assert.ok(snapshot.warehouseThresholds.length);assert.ok(snapshot.prices.length>=3);
   await db.query('ALTER TABLE t_market_price DROP COLUMN grade');await assert.rejects(()=>upgradeMarket(db,{log:()=>{}}),/004结构冲突/);await assert.rejects(()=>createQuote(repo,quote),error=>error.status===503);
- }finally{if(repo)await repo.close();config.db.database=database;await db.query('DROP DATABASE IF EXISTS '+mysql.escapeId(name));await db.end();}
+ }finally{if(repo)await repo.close();config.db.database=database;try{await db.query('DROP DATABASE IF EXISTS '+mysql.escapeId(name));}finally{await db.end();}}
 });

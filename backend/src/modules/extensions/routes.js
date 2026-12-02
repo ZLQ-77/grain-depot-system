@@ -1,4 +1,4 @@
-import {observeExternal,refreshRiskSources} from '../risks/collector.js';
+import {observeExternal,refreshRiskSources,riskSourceStatus} from '../risks/collector.js';
 import {createQuote,auditQuote} from '../market-price/writer.js';
 import {saveWarehouseSample,saveWarehouseThreshold} from '../warehouse-monitoring/writer.js';
 import { Router } from 'express';
@@ -142,7 +142,8 @@ export function extensionRoutes(repository) {
     'get /risks': asyncRoute(async (req, res) => {
       const snapshot = await repository.getSnapshot();
       await refreshRiskSources(repository,snapshot,{external:req.query.refresh==='1'});
-      ok(res, { ...listRisks(await repository.getSnapshot(), req.query), data_mode: repository.mode });
+      const updated=await repository.getSnapshot();
+      ok(res, { ...listRisks(updated, req.query),source_status:riskSourceStatus(repository,updated), data_mode: repository.mode });
     }),
 
     // ---- 3号新接口：仓房级粮情监测 ----

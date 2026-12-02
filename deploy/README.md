@@ -84,3 +84,11 @@
 ## 7. 什么时候再升级到容器化
 
 如果老师明确要求“一条命令在任何机器跑起来”或要部署到 Linux 服务器，再做 Docker Compose：后端写 Dockerfile，MySQL 用官方镜像 + 数据卷，`docker compose up -d`，首次用一次性 init 容器跑 `npm run db:init`。本机方案的数据可用第 3 节的备份导入容器。现在不做这一步，是因为本机没有 Docker，强行引入会增加安装和数据迁移两个不必要的风险点。
+
+## 2026-12-02 收尾后的账号分离
+
+不要向组员分发.env。组员访问统一后端网址，用系统账号登录。公开注册账号须先由管理员审核。
+
+初始化/升级后运行node backend/scripts/setup-app-user.js，将业务连接改为仅有当前库CRUD权限的grain_app。管理员配置仅保存在本机.env.admin（Git忽略）。db:migrate、db:init及test:mysql入口自动加载该本机管理配置；正常业务服务只加载.env。
+
+项目演示阈值补齐命令：node backend/scripts/configure-monitoring.js --apply-project-defaults，仅补缺失配置，不作为行业保管标准。验收记录见docs/CLOSEOUT_ACCEPTANCE_2026-12-02.md。
