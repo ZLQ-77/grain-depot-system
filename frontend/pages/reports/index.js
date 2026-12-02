@@ -1,7 +1,7 @@
 // 6号：统计报表页面，挂进1号的动态页面框架（app.js 已预留 ./pages/reports/index.js）。
 // 三类报表（库存/流水/告警）共用同一套：筛选表单 + summary + 表格 + 分页 + CSV 导出。
 // 筛选口径与后端完全一致，CSV 用同一份筛选参数，只去掉 page/page_size。
-import { api, setToken } from '../../shared/api.js';
+import { api } from '../../shared/api.js';
 import { h, field, table, pager, params, readForm, options, toISO8601, fail } from '../master/common.js';
 
 export const pages = [{ id: 'reports', label: '统计报表', view: 'report:read', file: '/pages/reports/index.js' }];
@@ -63,32 +63,25 @@ const FILTER_LABELS = {
 };
 const percent = v => v === null || v === undefined ? '—' : v;
 
-// CSV 导出：api() 强制解析 JSON，不能用于 text/csv，这里单独 fetch + blob 下载。
-// 带 token，筛选参数与查询共用同一份，仅去掉 page/page_size。
-async function downloadCsv(ctx, endpoint, query) {
-  const exportQuery = { ...query };
-  delete exportQuery.page; delete exportQuery.page_size;
-  const token = sessionStorage.getItem('grain_token');
-  let response;
-  try {
-    response = await fetch('/api' + endpoint + '/export?' + params(exportQuery), {
-      headers: token ? { Authorization: 'Bearer ' + token } : {}
-    });
-  } catch {
-    ctx.notice('无法连接后端，导出失败', 'error'); return;
-  }
-  if (response.status === 401) { setToken(null); location.reload(); return; }
-  if (!response.ok) {
-    let message = '导出失败';
-    try { message = (await response.json()).message || message; } catch {}
-    ctx.notice(message, 'error'); return;
-  }
-  const blob = await response.blob();
-  const url = URL.createObjectURL(blob);
-  const a = h('a', { href: url, download: endpoint.split('/').pop() + '-report.csv' });
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  ctx.notice('报表已开始下载，可用 Excel 打开。');
+// 同时接受报表基础地址或完整导出地址，确保只追加一次/export。
+export function csvExportPath(endpoint){return endpoint.replace(/\/export\/?$/,'').replace(/\/$/,'')+'/export';}
+export async function downloadCsv(ctx,endpoint,query,button,feedback){
+ if(button?.disabled)return;
+ const original=button?.textContent;
+ const notify=(message,kind='info')=>{ctx.notice(message,kind);if(feedback){feedback.textContent=message;feedback.dataset.kind=kind;}};
+ if(button){button.disabled=true;button.textContent='正在导出…';button.setAttribute('aria-busy','true');}
+ try{
+  notify('正在准备 CSV 文件…');
+  const exportQuery={...query};delete exportQuery.page;delete exportQuery.page_size;
+  const result=await api(csvExportPath(endpoint)+'?'+params(exportQuery),{asBlob:true,withResponse:true});
+  if(!/text\/csv/i.test(result.headers.get('Content-Type')||''))throw new Error('导出接口未返回 CSV 文件，请稍后重试');
+  const base=endpoint.replace(/\/export\/?$/,'').split('/').pop();
+  const filename=(result.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1]||base+'-report.csv').split(/[\\/]/).pop();
+  const url=URL.createObjectURL(result.data);
+  try{const a=h('a',{href:url,download:filename});document.body.append(a);try{a.click();}finally{a.remove();}}finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  notify('已发起下载：'+filename+'。暂无在途记录时，CSV 仍包含表头。','success');
+ }catch(error){notify(error.message||'导出失败，请稍后重试','error');if(error.status===401)fail(ctx,error);}
+ finally{if(button){button.disabled=false;button.textContent=original;button.removeAttribute('aria-busy');}}
 }
 
 export async function render(root, ctx) {
@@ -104,6 +97,7 @@ export async function render(root, ctx) {
   const listBox = h('div', { class: 'table-wrap' });
   const pagerBox = h('div');
   const exportBox = h('div', { class: 'report-footer' });
+  const exportFeedback=h('p',{class:'report-export-status',role:'status','aria-live':'polite'});
 
   // 预拉粮库、仓房、品种下拉（与流水页同一个来源）
   let depots = [], materials = [], warehouses = [];
@@ -190,14 +184,14 @@ export async function render(root, ctx) {
       const exportControls = [
         h('button', {
           type: 'button', text: reportId === 'inventory' ? '导出在库明细 CSV' : '导出 CSV',
-          onclick: () => downloadCsv(ctx, cfg.endpoint, query)
+          onclick:event=>downloadCsv(ctx,cfg.endpoint,query,event.currentTarget,exportFeedback)
         })
       ];
       // 库存页的「在库+在途」总量不能用单个CSV核对，另给在途明细导出。
       if (reportId === 'inventory') exportControls.push(
         h('button', {
           type: 'button', class: 'gis-secondary', text: '导出在途明细 CSV',
-          onclick: () => downloadCsv(ctx, '/reports/in-transit/export', query)
+          onclick:event=>downloadCsv(ctx,'/reports/in-transit',query,event.currentTarget,exportFeedback)
         })
       );
       exportBox.replaceChildren(
@@ -207,7 +201,7 @@ export async function render(root, ctx) {
           reportId === 'inventory' && data.summary?.in_transit_scope
             ? h('span', { text: '在途口径：' + data.summary.in_transit_scope }) : null
         ),
-        ...exportControls
+        ...exportControls,exportFeedback
       );
     } catch (error) { if (seq === requestSeq) fail(ctx, error); }
   }
