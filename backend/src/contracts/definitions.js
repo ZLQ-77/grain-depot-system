@@ -3033,7 +3033,7 @@ apiDefinitions.push(...[
     "permission": "monitoring:read",
     "summary": "三点位实时天气",
     "owner": "3号",
-    "state": "scaffold",
+    "state": "implemented",
     "query": {
       "depot_id": {
         "$ref": "#/components/schemas/Id"
@@ -3047,7 +3047,7 @@ apiDefinitions.push(...[
     "permission": "gis:read",
     "summary": "运输路线实时路况",
     "owner": "3号",
-    "state": "scaffold",
+    "state": "implemented",
     "query": {
       "route_id": {
         "$ref": "#/components/schemas/Id"
@@ -3061,7 +3061,7 @@ apiDefinitions.push(...[
     "permission": "report:read",
     "summary": "粮油价格与来源",
     "owner": "3号",
-    "state": "scaffold",
+    "state": "implemented",
     "query": {
       "page": {
         "type": "integer",
@@ -3090,7 +3090,7 @@ apiDefinitions.push(...[
     "permission": "alarm:read",
     "summary": "天气路况价格统一风险列表",
     "owner": "3号",
-    "state": "scaffold",
+    "state": "implemented",
     "query": {
       "page": {
         "type": "integer",
@@ -3116,7 +3116,7 @@ apiDefinitions.push(...[
     "permission": "monitoring:read",
     "summary": "仓房粮情与温湿度阈值",
     "owner": "3号",
-    "state": "scaffold",
+    "state": "implemented",
     "extension": true
   }
 ]);
@@ -3137,9 +3137,9 @@ apiDefinitions.find(e=>e.method==='get'&&e.path==='/inventories').query.warehous
 const legacyIot=schemas[apiDefinitions.find(e=>e.method==='post'&&e.path==='/collections/iot').body];
 schemas.WarehouseIotCreate={...legacyIot,properties:Object.fromEntries(Object.entries(legacyIot.properties).filter(([k])=>k!=='depot_id')),required:(legacyIot.required||[]).filter(k=>k!=='depot_id')};
 apiDefinitions.push(
-{method:'get',path:'/warehouses/{id}/thresholds',permission:'monitoring:read',owner:'3号',summary:'仓房温湿度阈值',state:'scaffold',extension:true},
-{method:'put',path:'/warehouses/{id}/thresholds',permission:'threshold:write',owner:'3号',summary:'设置仓房温湿度阈值',state:'scaffold',extension:true,body:'EnvironmentThresholdWrite'},
-{method:'post',path:'/warehouses/{id}/iot',permission:'collection:create',owner:'3号',summary:'录入仓房粮情',state:'scaffold',extension:true,body:'WarehouseIotCreate'},
+{method:'get',path:'/warehouses/{id}/thresholds',permission:'monitoring:read',owner:'3号',summary:'仓房温湿度阈值',state:'implemented',extension:true},
+{method:'put',path:'/warehouses/{id}/thresholds',permission:'threshold:write',owner:'3号',summary:'设置仓房温湿度阈值',state:'implemented',extension:true,body:'EnvironmentThresholdWrite'},
+{method:'post',path:'/warehouses/{id}/iot',permission:'collection:create',owner:'3号',summary:'录入仓房粮情',state:'implemented',extension:true,body:'WarehouseIotCreate'},
 {method:'get',path:'/stocktakes/{id}',permission:'stocktake:read',owner:'2号',summary:'盘存单详情',state:'implemented',extension:true},
 {method:'get',path:'/transfers/{id}',permission:'transfer:read',owner:'2号',summary:'调拨单详情',state:'implemented',extension:true});
 

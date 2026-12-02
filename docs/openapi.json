@@ -12281,7 +12281,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -12394,7 +12394,7 @@
         },
         "x-owner": "3号",
         "x-permission": "monitoring:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     },
     "/api/external/traffic": {
@@ -12418,7 +12418,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -12531,7 +12531,7 @@
         },
         "x-owner": "3号",
         "x-permission": "gis:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     },
     "/api/market/prices": {
@@ -12585,7 +12585,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -12698,7 +12698,7 @@
         },
         "x-owner": "3号",
         "x-permission": "report:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     },
     "/api/risks": {
@@ -12744,7 +12744,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -12857,7 +12857,7 @@
         },
         "x-owner": "3号",
         "x-permission": "alarm:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     },
     "/api/warehouses/{id}/monitoring": {
@@ -12881,7 +12881,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -12994,7 +12994,7 @@
         },
         "x-owner": "3号",
         "x-permission": "monitoring:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     },
     "/api/users/{id}/dispatch-access": {
@@ -13165,7 +13165,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -13278,7 +13278,7 @@
         },
         "x-owner": "3号",
         "x-permission": "monitoring:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       },
       "put": {
         "summary": "设置仓房温湿度阈值",
@@ -13300,7 +13300,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -13413,7 +13413,7 @@
         },
         "x-owner": "3号",
         "x-permission": "threshold:write",
-        "x-implementation": "scaffold",
+        "x-implementation": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -13447,7 +13447,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -13560,7 +13560,7 @@
         },
         "x-owner": "3号",
         "x-permission": "collection:create",
-        "x-implementation": "scaffold",
+        "x-implementation": "implemented",
         "requestBody": {
           "required": true,
           "content": {

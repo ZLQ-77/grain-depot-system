@@ -1,0 +1,95 @@
+// 3号：仓房粮情、统一风险与外部数据降级的专项测试。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { evaluateWarehouseSample, buildWarehouseMonitoring } from '../src/modules/warehouse-monitoring/service.js';
+import { listRisks, evaluatePriceRisk } from '../src/modules/risks/service.js';
+import { unavailable } from '../src/modules/external/service.js';
+
+const threshold = { temperature_min: 10, temperature_max: 25, humidity_min: 40, humidity_max: 70 };
+
+function sample(temp, hum, time = '2026-12-02T08:00:00.000Z') {
+  return { temperature: temp, humidity: hum, collect_time: time, device_code: 'T1' };
+}
+
+test('严格超限才告警：等于阈值算正常', () => {
+  const alarms = [];
+  evaluateWarehouseSample({ alarms, threshold, sample: sample(25, 70), warehouseId: '1', depotId: '1' });
+  assert.equal(alarms.length, 0, '等于上下限不应触发告警');
+});
+
+test('温度湿度是两个独立事件，活跃键按仓房区分', () => {
+  const alarms = [];
+  evaluateWarehouseSample({ alarms, threshold, sample: sample(30, 80), warehouseId: '5', depotId: '1' });
+  assert.equal(alarms.length, 2);
+  assert.deepEqual(alarms.map(a => a.kind).sort(), ['humidity', 'temperature']);
+  assert.ok(alarms.every(a => a.active_key.endsWith(':warehouse:5')));
+  assert.ok(alarms.every(a => a.warehouse_id === '5'));
+});
+
+test('持续超限只更新不新增，恢复正常清除活跃键并保留历史', () => {
+  const alarms = [];
+  const base = { alarms, threshold, warehouseId: '1', depotId: '1' };
+  evaluateWarehouseSample({ ...base, sample: sample(30, 50, '2026-12-02T08:00:00.000Z') });
+  assert.equal(alarms.length, 1);
+  const first = alarms[0];
+  evaluateWarehouseSample({ ...base, sample: sample(32, 50, '2026-12-02T09:00:00.000Z') });
+  assert.equal(alarms.length, 1, '持续超限不新增');
+  assert.equal(alarms[0].latest_value, 32);
+  evaluateWarehouseSample({ ...base, sample: sample(20, 50, '2026-12-02T10:00:00.000Z') });
+  assert.equal(alarms[0].status, 'recovered');
+  assert.ok(alarms[0].recovered_at, '恢复要记时间');
+  assert.equal(alarms[0].active_key, '', '恢复后清空活跃键');
+  evaluateWarehouseSample({ ...base, sample: sample(31, 50, '2026-12-02T11:00:00.000Z') });
+  assert.equal(alarms.length, 2, '恢复后再次超限生成新事件');
+});
+
+test('迟到历史数据不清除较新告警', () => {
+  const alarms = [];
+  const base = { alarms, threshold, warehouseId: '1', depotId: '1' };
+  evaluateWarehouseSample({ ...base, sample: sample(30, 50, '2026-12-02T09:00:00.000Z') });
+  evaluateWarehouseSample({ ...base, sample: sample(20, 50, '2026-12-02T08:00:00.000Z') });
+  assert.equal(alarms[0].status, 'active', '迟到正常数据不能清除较新告警');
+});
+
+test('未配置阈值时仓房监测标记configured=false', () => {
+  const result = buildWarehouseMonitoring({
+    warehouse: { warehouse_id: '9', depot_id: '2', warehouse_name: '测试仓' },
+    threshold: null,
+    snapshot: {}
+  });
+  assert.equal(result.configured, false);
+  assert.equal(result.threshold, null);
+  assert.deepEqual(result.active_alarms, []);
+});
+
+test('粮价涨跌阈值触发买卖建议', () => {
+  const up = evaluatePriceRisk({ depotId: '1', materialName: '小麦', changeRate: 0.06, price: 2680, baseline: 2530 });
+  assert.ok(up);
+  assert.match(up.advice, /卖出/);
+  const down = evaluatePriceRisk({ depotId: '1', materialName: '稻谷', changeRate: -0.06, price: 3000, baseline: 3190 });
+  assert.ok(down);
+  assert.match(down.advice, /买入/);
+  assert.equal(evaluatePriceRisk({ depotId: '1', materialName: '小麦', changeRate: 0.01, price: 2530, baseline: 2505 }), null);
+});
+
+test('统一风险收拢温湿度、库存与价格，字段齐全', () => {
+  const snapshot = {
+    alarms: [{ alarm_id: '1', kind: 'temperature', depot_id: '1', status: 'active', triggered_at: '2026-12-02T08:00:00.000Z', message: '仓温超标' }],
+    prices: [{ price_id: 'p1', depot_id: '1', material_id: '1', price: 2680, baseline_price: 2500, change_rate: 0.072, source: '测试' }],
+    materials: [{ material_id: '1', material_name: '一级小麦' }]
+  };
+  const result = listRisks(snapshot, {});
+  assert.ok(result.total >= 2);
+  for (const risk of result.items) {
+    for (const field of ['risk_id', 'kind', 'depot_id', 'warehouse_id', 'severity', 'status', 'triggered_at', 'updated_at', 'source', 'message', 'advice', 'evidence'])
+      assert.ok(Object.hasOwn(risk, field), '缺少字段 ' + field);
+  }
+  assert.ok(result.items.some(r => r.kind === 'price' && r.message.includes('大涨')));
+});
+
+test('外部API失败降级明确标记不可用，不伪造实时值', () => {
+  const result = unavailable('weather', { depot_id: '1' }, '连接超时');
+  assert.equal(result.available, false);
+  assert.equal(result.data_source, 'unavailable');
+  assert.match(result.error_message, /超时/);
+});

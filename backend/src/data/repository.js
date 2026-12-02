@@ -9,6 +9,8 @@ export const tables = Object.freeze({
   envThresholds:'t_environment_threshold', alarms:'t_alarm_event'
 });
 export const foundationTables={enterprises:'t_enterprise',warehouses:'t_warehouse',warehouseThresholds:'t_warehouse_environment_threshold'};
+// 3号：003迁移新增的外部数据与统一风险表；demo模式用state内存副本，mysql模式走真实表。
+export const riskTables={prices:'t_market_price',externalSnapshots:'t_external_snapshot',risks:'t_risk_event'};
 function normalize(row) {
   return Object.fromEntries(Object.entries(row).map(([key, value]) =>
     [key, key.endsWith('_id') && value !== null ? String(value) : (typeof value==='string' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value) ? new Date(value.replace(' ','T')+'+08:00').toISOString() : value)]));
@@ -17,6 +19,27 @@ export function createRepository(mode = config.mode) {
   const pool = mode === 'mysql' ? mysql.createPool(config.db) : null;
   // demo 模式也要可写，因此保留一份可变副本；mysql 模式仍以数据库为准。
   const state = structuredClone(demoSnapshot);
+  // 3号：003新增表在demo快照里默认补齐空集合，保证新接口在demo模式返回空数据而不是报错。
+  for (const key of ['warehouses', 'warehouseThresholds', 'enterprises', 'prices', 'externalSnapshots', 'risks'])
+    if (!Array.isArray(state[key])) state[key] = [];
+  // demo模式补一组三点位仓房与价格样本，便于无数据库时演示新接口（明确标注模拟来源）。
+  if (mode !== 'mysql' && !state.warehouses.length) {
+    state.enterprises = [{ enterprise_id: '1', enterprise_name: '示例民营粮油企业', enterprise_type: '民营粮油企业' }];
+    state.warehouses = [
+      { warehouse_id: '1', depot_id: '1', warehouse_code: 'LEGACY-1', warehouse_name: '武汉一号仓', total_capacity: 12000, status: '正常', update_time: state.depots[0]?.update_time },
+      { warehouse_id: '2', depot_id: '1', warehouse_code: 'WH-WH-02', warehouse_name: '武汉二号仓', total_capacity: 8000, status: '正常', update_time: state.depots[0]?.update_time },
+      { warehouse_id: '3', depot_id: '2', warehouse_code: 'LEGACY-2', warehouse_name: '宜昌一号仓', total_capacity: 15000, status: '正常', update_time: state.depots[1]?.update_time },
+      { warehouse_id: '4', depot_id: '3', warehouse_code: 'LEGACY-3', warehouse_name: '襄阳一号仓', total_capacity: 18000, status: '正常', update_time: state.depots[2]?.update_time }
+    ];
+    state.warehouseThresholds = [
+      { threshold_id: '1', warehouse_id: '1', temperature_min: 10, temperature_max: 25, humidity_min: 40, humidity_max: 70, updated_by: '1', update_time: state.depots[0]?.update_time },
+      { threshold_id: '2', warehouse_id: '3', temperature_min: 10, temperature_max: 28, humidity_min: 40, humidity_max: 68, updated_by: '1', update_time: state.depots[1]?.update_time }
+    ];
+    state.prices = [
+      { price_id: '1', depot_id: '1', material_id: '1', price: 2680, baseline_price: 2500, change_rate: 0.072, unit: '元/吨', source: '模拟数据', collect_time: state.depots[0]?.update_time },
+      { price_id: '2', depot_id: '2', material_id: '2', price: 3120, baseline_price: 3300, change_rate: -0.0545, unit: '元/吨', source: '模拟数据', collect_time: state.depots[1]?.update_time }
+    ];
+  }
   let sequence = 0;
   let ready=false;
   async function hasFoundation(){if(!pool)return false;if(ready)return true;const [tables]=await pool.execute('SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?',['t_foundation_migration']);if(!tables.length)return false;const [rows]=await pool.execute('SELECT version FROM t_foundation_migration WHERE version=?',['002_multi_depot_warehouse']);ready=!!rows.length;return ready;}
@@ -82,7 +105,8 @@ export function createRepository(mode = config.mode) {
         await connection.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
         await connection.beginTransaction();
         const snapshot = {};
-        for (const [key, table] of Object.entries(await hasFoundation()?{...tables,...foundationTables}:tables)) {
+        const available = await hasFoundation() ? { ...tables, ...foundationTables, ...riskTables } : tables;
+        for (const [key, table] of Object.entries(available)) {
           // 表名仅来自上面的固定白名单，不接受用户输入。
           const [rows] = await connection.query('SELECT * FROM ' + table);
           snapshot[key] = rows.map(normalize);
