@@ -112,11 +112,16 @@ GET /monitoring/latest返回MonitoringLatest分页列表：depot_id、latest_iot
 
 库存报表按depot_id、material_id及分页，返回InventoryReport；不接受时间区间，因为它是当前库存快照。流水报表接受上述字段加flow_type、start_time、end_time，返回FlowReport。告警报表接受上述告警筛选，返回AlarmReport。summary基于全部筛选结果，不能只算当前页。
 
+**口径（9.5补充）：**
+- 内部调拨不是对外采购或销售。按 t_business_flow_ref 登记并在 t_stock_flow.request_id 留痕的 `TRF-*-OUT`/`TRF-*-IN`（调拨发运/收货）、`STK-*-ADJ`（盘存调账）单独归类，禁止并入 `in_quantity`/`out_quantity`。对外进出量只统计普通出入库；内部量用 transfer_in_quantity、transfer_out_quantity、adjust_in_quantity、adjust_out_quantity、internal_in_quantity、internal_out_quantity 单独列示。明细行附 `business_category` 字段。
+- 在途量 `in_transit_quantity` 直接复用2号 `GET /api/transfers?depot_id=` 的 `summary.in_transit_quantity`（即 `t_transfer.status='in_transit'` 汇总），6号不另写筛选SQL。
+- 企业总库存 `total_quantity = stock_quantity + in_transit_quantity`；`stock_quantity` 仍是 `SUM(t_grain_inventory.stock_quantity)` 在库量，两者不可混淆。
+
 导出使用相同查询逻辑，返回text/csv; charset=utf-8，UTF-8 BOM及Content-Disposition附件名称。导出不接受page/page_size，最多10000条，超限422；禁止静默截断。正确转义引号、逗号和换行，并处理文本公式注入。
 
 固定CSV列：
 - 库存：粮库编码、粮库名称、物资编码、物资名称、库存吨数、可用吨数、最低库存吨数、是否低库存、库存更新时间。
-- 流水：流水编号、粮库名称、物资名称、类型、数量吨数、变更前库存、变更后库存、业务时间、经办人、备注。
+- 流水：流水编号、粮库名称、物资名称、类型、业务类别、数量吨数、变更前库存、变更后库存、业务时间、经办人、备注。
 - 告警：事件编号、粮库名称、物资名称（环境告警留空）、类别、触发值、最新值、下限快照、上限快照、状态、触发时间、最近检测时间、恢复时间。
 
 ## 成员接入方式

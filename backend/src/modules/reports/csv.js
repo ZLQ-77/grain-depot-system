@@ -44,6 +44,8 @@ export const COLUMNS = {
     { key: 'depot_name', label: '粮库名称' },
     { key: 'material_name', label: '物资名称' },
     { key: 'flow_type', label: '类型', format: v => v === 'in' ? '入库' : v === 'out' ? '出库' : (v ?? '') },
+    // 业务类别区分对外采购/销售与内部调拨、盘存调整，避免把内部单据误读成企业进出量。
+    { key: 'business_category', label: '业务类别' },
     { key: 'quantity', label: '数量吨数' },
     { key: 'before_stock', label: '变更前库存' },
     { key: 'after_stock', label: '变更后库存' },

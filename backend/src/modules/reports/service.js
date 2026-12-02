@@ -1,6 +1,60 @@
 // 6号报表业务层：筛选口径全部复用2号/3号查询函数，这里只做统计与分页。
 import { queryInventoryRows, queryStockFlows } from '../master/service.js';
+import { listTransfers } from '../master/transfer.js';   // 2号在途量口径：GET /api/transfers?depot_id= 的 summary
 import { listAlarms } from '../monitoring/service.js';   // 3号告警查询，复用其筛选口径
+
+// 内部单据不是对外采购/销售。2号在 t_business_flow_ref 中登记这些单据，
+// 并把同一种标识写进 t_stock_flow.request_id，这里按该标识分类，不另写筛选SQL。
+// TRF-<单号>-OUT/IN = 调拨发运/收货；STK-<单号>-ADJ = 盘存调账。
+const INTERNAL_FLOW = {
+  transferOut: /^TRF-\d+-OUT$/,
+  transferIn: /^TRF-\d+-IN$/,
+  stockAdjust: /^STK-\d+-ADJ$/
+};
+const CATEGORY_LABEL = {
+  external_in: '对外入库', external_out: '对外出库',
+  transfer_out: '内部调拨出库', transfer_in: '内部调拨入库',
+  adjust_in: '盘盈调整', adjust_out: '盘亏调整', other: '其他'
+};
+
+// 分类结果直接决定哪些流水计入「企业进出量」：只有 external_in / external_out 计入。
+export function flowCategory(row) {
+  const requestId = String(row?.request_id ?? '');
+  if (INTERNAL_FLOW.transferOut.test(requestId)) return 'transfer_out';
+  if (INTERNAL_FLOW.transferIn.test(requestId)) return 'transfer_in';
+  if (INTERNAL_FLOW.stockAdjust.test(requestId)) return row?.flow_type === 'in' ? 'adjust_in' : 'adjust_out';
+  return row?.flow_type === 'in' ? 'external_in' : row?.flow_type === 'out' ? 'external_out' : 'other';
+}
+export function flowCategoryLabel(row) {
+  return CATEGORY_LABEL[flowCategory(row)] ?? '其他';
+}
+export function withFlowCategory(rows) {
+  return rows.map(row => ({ ...row, business_category: flowCategoryLabel(row) }));
+}
+
+// 纯统计函数，便于单测：内部调拨/盘存调账单独列示，绝不混入企业进/出库量。
+export function summarizeFlows(rows) {
+  const by = {};
+  for (const row of rows) {
+    const category = flowCategory(row);
+    by[category] = (by[category] || 0) + Number(row.quantity || 0);
+  }
+  const amount = category => q2(by[category] || 0);
+  const inQuantity = amount('external_in');
+  const outQuantity = amount('external_out');
+  return {
+    in_quantity: inQuantity,
+    out_quantity: outQuantity,
+    net_quantity: q2(inQuantity - outQuantity),
+    transfer_in_quantity: amount('transfer_in'),
+    transfer_out_quantity: amount('transfer_out'),
+    adjust_in_quantity: amount('adjust_in'),
+    adjust_out_quantity: amount('adjust_out'),
+    internal_in_quantity: q2(amount('transfer_in') + amount('adjust_in')),
+    internal_out_quantity: q2(amount('transfer_out') + amount('adjust_out')),
+    flow_count: rows.length
+  };
+}
 
 const pageOf = query => {
   const page = Number(query.page || 1), pageSize = Number(query.page_size || 20);
@@ -36,13 +90,25 @@ export async function attachNames(repository, rows) {
     material_name: r.material_name ?? (r.material_id ? (materials[String(r.material_id)] || '') : '') }));
 }
 
+// 在途量直接复用2号 listTransfers 的口径（与 GET /api/transfers?depot_id= 同一个函数）。
+// 只传 depot_id，避免把报表的 page/page_size 带进去触发2号的分页参数校验。
+export async function inTransitQuantity(repository, query) {
+  const scoped = query?.depot_id ? { depot_id: query.depot_id } : {};
+  const result = await listTransfers(repository, scoped);
+  return q2(Number(result?.summary?.in_transit_quantity || 0));
+}
+
 export async function inventoryReport(repository, query) {
   const { page, pageSize, offset } = pageOf(query);
   const all = await allInventoryRows(repository, query);
+  const stockQuantity = q2(sum(all, 'stock_quantity'));
+  const inTransit = await inTransitQuantity(repository, query);
   return {
     as_of: new Date().toISOString(),
     summary: {
-      stock_quantity: q2(sum(all, 'stock_quantity')),
+      stock_quantity: stockQuantity,          // 在库量：SUM(t_grain_inventory.stock_quantity)
+      in_transit_quantity: inTransit,         // 在途量：t_transfer.status='in_transit'
+      total_quantity: q2(stockQuantity + inTransit), // 企业总库存 = 在库 + 在途
       available_quantity: q2(sum(all, 'available_quantity')),
       inventory_count: all.length,
       low_inventory_count: all.filter(r => r.is_low === true).length,
@@ -55,15 +121,9 @@ export async function inventoryReport(repository, query) {
 export async function flowReport(repository, query) {
   const { page, pageSize, offset } = pageOf(query);
   const all = await allFlowRows(repository, query);
-  const ins = all.filter(r => r.flow_type === 'in'), outs = all.filter(r => r.flow_type === 'out');
   return {
-    summary: {
-      in_quantity: q2(sum(ins, 'quantity')),
-      out_quantity: q2(sum(outs, 'quantity')),
-      net_quantity: q2(sum(ins, 'quantity') - sum(outs, 'quantity')),
-      flow_count: all.length,
-    },
-    items: all.slice(offset, offset + pageSize),
+    summary: summarizeFlows(all),
+    items: withFlowCategory(all.slice(offset, offset + pageSize)),
     total: all.length, page, page_size: pageSize, data_mode: repository.mode,
   };
 }

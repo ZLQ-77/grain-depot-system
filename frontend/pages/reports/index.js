@@ -13,21 +13,30 @@ const REPORTS = {
     endpoint: '/reports/inventory',
     filters: [['depot_id', '粮库'], ['material_id', '品种']],
     columns: [
-      ['depot_name', '粮库'], ['material_name', '品种'], ['stock_quantity', '库存/吨'],
+      ['depot_name', '粮库'], ['material_name', '品种'], ['stock_quantity', '在库/吨'],
       ['available_quantity', '可用/吨'], ['min_quantity', '最低库存'], ['is_low_text', '低库存']
     ],
-    summary: [['stock_quantity', '库存合计/吨'], ['available_quantity', '可用合计/吨'], ['inventory_count', '库存组合数'], ['low_inventory_count', '低库存数']]
+    summary: [
+      ['stock_quantity', '在库合计/吨'], ['in_transit_quantity', '在途合计/吨'], ['total_quantity', '企业总库存/吨'],
+      ['available_quantity', '可用合计/吨'], ['inventory_count', '库存组合数'], ['low_inventory_count', '低库存数']
+    ]
   },
   'stock-flows': {
     label: '出入库流水报表',
     endpoint: '/reports/stock-flows',
     filters: [['depot_id', '粮库'], ['material_id', '品种'], ['flow_type', '类型'], ['start_time', '开始时间'], ['end_time', '结束时间']],
     columns: [
-      ['depot_name', '粮库'], ['material_name', '品种'], ['flow_type_text', '类型'],
+      ['depot_name', '粮库'], ['material_name', '品种'], ['flow_type_text', '类型'], ['business_category', '业务类别'],
       ['quantity', '数量/吨'], ['before_stock', '变更前'], ['after_stock', '变更后'],
       ['operator_name', '经办人'], ['operation_time_text', '业务时间']
     ],
-    summary: [['in_quantity', '入库合计/吨'], ['out_quantity', '出库合计/吨'], ['net_quantity', '净变动/吨'], ['flow_count', '流水笔数']]
+    summary: [
+      ['in_quantity', '对外入库/吨'], ['out_quantity', '对外出库/吨'], ['net_quantity', '对外净变动/吨'],
+      ['transfer_in_quantity', '调拨入库/吨'], ['transfer_out_quantity', '调拨出库/吨'],
+      ['adjust_in_quantity', '盘盈/吨'], ['adjust_out_quantity', '盘亏/吨'],
+      ['internal_in_quantity', '内部流入/吨'], ['internal_out_quantity', '内部流出/吨'],
+      ['flow_count', '流水笔数']
+    ]
   },
   alarms: {
     label: '告警报表',
@@ -154,6 +163,7 @@ export async function render(root, ctx) {
         depot_name: r.depot_name || dn[String(r.depot_id)] || r.depot_id || '—',
         material_name: r.material_name || (r.material_id ? mn[String(r.material_id)] || r.material_id : '—'),
         flow_type_text: r.flow_type === 'in' ? '入库' : r.flow_type === 'out' ? '出库' : '—',
+        business_category: r.business_category || '—',
         is_low_text: r.is_low === true ? '是' : '否',
         status_text: r.status === 'active' ? '活跃' : r.status === 'recovered' ? '已恢复' : '—',
         operation_time_text: r.operation_time ? new Date(r.operation_time).toLocaleString('zh-CN', { hour12: false }) : '—',
@@ -175,7 +185,7 @@ export async function render(root, ctx) {
 
   root.append(
     tabs,
-    h('p', { class: 'hint', text: '库存报表显示当前库存，流水和告警可按时间查询。合计与导出均按全部筛选结果计算。' }),
+    h('p', { class: 'hint', text: '库存报表：企业总库存 = 在库量 + 在途量。流水报表：内部调拨与盘存调整单独列示，不计入对外进出量。合计与导出均按全部筛选结果计算。' }),
     filterBox, summaryBox, listBox, pagerBox, exportBox
   );
   buildTabs(); buildFilter();
