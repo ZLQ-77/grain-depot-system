@@ -6,12 +6,16 @@
 // 粮价：本轮不接实时API，采用"公开报价＋审核录入"，字段与来源在 market-price/service.js。
 // 统一约定：返回来源、更新时间、可用/失败状态；失败时available=false，绝不伪造实时值。
 import { HttpError } from '../../shared/http.js';
+import { convertPointString, gcj02ToWgs84, wgs84ToGcj02 } from '../../shared/coordinates.js';
 
 const REQUEST_TIMEOUT_MS = 4000;
 const TRAFFIC_CACHE_MS = 5 * 60 * 1000; // 组长建议：每条路线缓存5分钟
+const REFRESH_MIN_INTERVAL_MS = 30 * 1000; // 强制刷新最小间隔，避免绕过缓存耗尽 Key 额度
 
 // 内存缓存：route_id -> { value, cachedAt }。仅缓存在进程内，重启失效。
 const trafficCache = new Map();
+// 强制刷新限频：route_id -> 上次强刷时间戳。
+const lastRefreshAt = new Map();
 
 function env(name, fallback = '') {
   return (process.env[name] ?? fallback).trim();
@@ -71,12 +75,14 @@ export async function fetchWeather(depot, { now = Date.now() } = {}) {
 const SEGMENT_SEVERITY = { '严重拥堵': 4, '拥堵': 3, '缓行': 2, '畅通': 1, '未知': 0 };
 const SEVERITY_ORDER = ['未知', '畅通', '缓行', '拥堵', '严重拥堵'];
 
+// 系统坐标为 WGS84，高德 Web 服务要求 GCJ02：请求前转换，避免路线偏移。
 function coordinate(depot, label) {
   const lng = Number(depot?.longitude);
   const lat = Number(depot?.latitude);
   if (!Number.isFinite(lng) || !Number.isFinite(lat))
     throw new HttpError(422, label + '缺少有效经纬度，无法请求路况规划');
-  return lng.toFixed(6) + ',' + lat.toFixed(6);
+  const gcj = wgs84ToGcj02(lng, lat);
+  return gcj.lng.toFixed(6) + ',' + gcj.lat.toFixed(6);
 }
 
 // 高德返回 -> 系统统一字段。普通驾车规划结果，明确标注未考虑货车限高限重。
@@ -85,7 +91,9 @@ export function normalizeTraffic(data, { route, startDepot, endDepot, now = isoN
   const segments = (Array.isArray(path.tmcs) ? path.tmcs : []).map(segment => ({
     status: String(segment.status || '未知'),
     direction: String(segment.direction || ''),
-    distance_m: toNumber(segment.distance)
+    distance_m: toNumber(segment.distance),
+    // 高德 polyline 为 GCJ02，转回系统 WGS84 后再给前端叠加地图。
+    polyline_wgs84: segment.polyline ? parseAmapPolyline(segment.polyline) : null
   }));
   let worst = 0;
   for (const segment of segments) worst = Math.max(worst, SEGMENT_SEVERITY[segment.status] ?? 0);
@@ -97,18 +105,45 @@ export function normalizeTraffic(data, { route, startDepot, endDepot, now = isoN
     start_depot_id: String(route.start_depot_id ?? startDepot?.depot_id ?? ''),
     end_depot_id: String(route.end_depot_id ?? endDepot?.depot_id ?? ''),
     status,
+    // 人工状态与供应商状态分别保留，方便解释两者差异；本条为供应商数据。
+    manual_status: null,
+    manual_reason: null,
+    supplier_status: status,
     congestion_index: segments.length
       ? Number((segments.reduce((sum, s) => sum + (SEGMENT_SEVERITY[s.status] ?? 0), 0) / (segments.length * 4)).toFixed(4))
       : null,
     distance_km: distanceM === null ? null : Number((distanceM / 1000).toFixed(2)),
     duration_min: durationS === null ? null : Number((durationS / 60).toFixed(2)),
     segments,
+    // 坐标统一为系统 WGS84：高德返回的坐标转回后再叠加地图，避免路线偏移。
+    origin_wgs84: depotPoint(startDepot),
+    destination_wgs84: depotPoint(endDepot),
+    coordinate_system: 'WGS84',
     description: segments.length ? segments.map(s => s.status).filter((v, i, a) => a.indexOf(v) === i).join('、') : '无分段路况数据',
     data_source: '高德路径规划2.0',
     navigation_note: '普通驾车规划结果，未考虑货车限高限重',
     available: true,
     update_time: now
   };
+}
+
+// 粮库坐标本身即系统 WGS84，直接输出供地图叠加；高德返回的 GCJ02 点位若需叠加，
+// 必须先经 gcj02ToWgs84 转回（见 parseAmapPolyline），切勿把 WGS84 粮库点再反解一次。
+function depotPoint(depot) {
+  if (!depot) return null;
+  const lng = Number(depot.longitude), lat = Number(depot.latitude);
+  return Number.isFinite(lng) && Number.isFinite(lat) ? { longitude: lng, latitude: lat } : null;
+}
+
+// 高德分段返回的 GCJ02 折线点位串 → 系统 WGS84，避免路线叠加偏移。
+export function parseAmapPolyline(value) {
+  if (!value) return null;
+  return String(value).split(';').map(point => {
+    const converted = convertPointString(point, gcj02ToWgs84);
+    if (!converted) return null;
+    const [lng, lat] = converted.split(',').map(Number);
+    return { longitude: lng, latitude: lat };
+  }).filter(Boolean);
 }
 
 // 人工临时封闭：这是人工维护状态，外部API不得覆盖；返回为可用但来源标注"人工维护"。
@@ -118,10 +153,17 @@ export function manualTraffic(route) {
     start_depot_id: String(route.start_depot_id ?? ''),
     end_depot_id: String(route.end_depot_id ?? ''),
     status: '临时封闭',
+    // 人工状态与供应商状态分别保留：本条只有人工结论，供应商状态为空。
+    manual_status: '临时封闭',
+    manual_reason: String(route.remark || '人工维护的临时封闭状态'),
+    supplier_status: null,
     congestion_index: null,
     distance_km: toNumber(route.distance_km),
     duration_min: null,
     segments: [],
+    origin_wgs84: depotPoint({ longitude: route.start_longitude, latitude: route.start_latitude }),
+    destination_wgs84: depotPoint({ longitude: route.end_longitude, latitude: route.end_latitude }),
+    coordinate_system: 'WGS84',
     description: String(route.remark || '人工维护的临时封闭状态'),
     data_source: '人工维护',
     navigation_note: '人工临时封闭，未请求外部路况',
@@ -141,16 +183,26 @@ function cachePut(routeId, value, now) {
   trafficCache.set(String(routeId), { value, cachedAt: now });
 }
 
-// 供测试清理缓存。
-export function clearTrafficCache() { trafficCache.clear(); }
+// 供测试清理缓存与限频记录。
+export function clearTrafficCache() { trafficCache.clear(); lastRefreshAt.clear(); }
 
 // 路况主入口：route 需含 start/end_depot_id；startDepot/endDepot 由调用方从快照查好传入（含经纬度）。
-// refresh=true 时跳过缓存强制请求，用于管理员手动刷新。
+// refresh=true 时跳过缓存强制请求，但受最小间隔限频保护，避免绕过缓存耗尽 Key 额度。
 export async function fetchTraffic(route, { startDepot, endDepot, nowMs = Date.now(), refresh = false } = {}) {
   // 人工临时封闭优先：不请求外部API，避免覆盖人工状态。
   if (String(route.route_status || '') === '临时封闭') return manualTraffic(route);
   const cacheKey = String(route.route_id);
-  if (!refresh) {
+  if (refresh) {
+    const last = lastRefreshAt.get(cacheKey);
+    if (Number.isFinite(last) && nowMs - last < REFRESH_MIN_INTERVAL_MS) {
+      const cached = cacheGet(cacheKey, nowMs);
+      if (cached) return { ...cached, cached: true, refresh_throttled: true };
+      // 无缓存且强刷过频：不发起外部请求，明确返回限频降级，绝不伪造路况。
+      const error = new Error('强制刷新过于频繁，请间隔 ' + (REFRESH_MIN_INTERVAL_MS / 1000) + ' 秒后重试');
+      error.throttled = true;
+      throw error;
+    }
+  } else {
     const cached = cacheGet(cacheKey, nowMs);
     if (cached) return { ...cached, cached: true };
   }
@@ -175,6 +227,7 @@ export async function fetchTraffic(route, { startDepot, endDepot, nowMs = Date.n
     throw new Error('高德路径规划返回失败：' + String(data.info || data.infocode || '未知错误'));
   const value = normalizeTraffic(data, { route, startDepot, endDepot, now: isoNow() });
   cachePut(cacheKey, value, nowMs);
+  if (refresh) lastRefreshAt.set(cacheKey, nowMs);
   return { ...value, cached: false };
 }
 

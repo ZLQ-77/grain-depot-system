@@ -60,19 +60,27 @@ export function validateQuote(body, materials = []) {
   };
 }
 
-// 查重：同一原文链接+报价日期只允许一条，防止把一份全国报价复制成多库本地报价。
-export function assertNoDuplicate(rows, record, excludeId = null) {
-  const duplicate = (rows || []).find(row =>
-    String(row.source_url) === record.source_url && str(row.quote_date).slice(0, 10) === str(record.quote_date).slice(0, 10)
-    && String(row.price_id) !== String(excludeId));
-  if (duplicate) throw new HttpError(409, '该原文链接与报价日期已录入，不能重复或复制成多地报价');
+// 查重键（组长2026-12-02调整）：来源文档＋报价日期＋品种＋等级＋地区＋价格类型＋单位。
+// 同一份周报可能含多个品种/等级/地区报价，应允许逐项录入；只有这七项全相同才算重复。
+// 全国参考价仍保持全国口径（region='全国'→depot_id=null），不复制为三地本地报价。
+export function dedupKey(row) {
+  return [str(row.source_url), str(row.quote_date).slice(0, 10), str(row.material_id || row.grain_type),
+    str(row.grade), str(row.region), str(row.price_type), str(row.unit)].join('|');
 }
 
-// 找上一有效报价：同一可比序列、已审核、报价日期早于当前、取最近的一条。
+export function assertNoDuplicate(rows, record, excludeId = null) {
+  const key = dedupKey(record);
+  const duplicate = (rows || []).find(row =>
+    dedupKey(row) === key && String(row.price_id) !== String(excludeId));
+  if (duplicate) throw new HttpError(409, '来源文档＋报价日期＋品种＋等级＋地区＋价格类型＋单位完全相同的报价已存在，不能重复录入');
+}
+
+// 找上一有效报价：同一可比序列、已审核通过、报价日期严格早于当前、取最近的一条。
+// 门禁收紧：未审核/驳回记录一律不得作为基准（不再用 || 'approved' 默认放行）。
 export function previousApproved(rows, record) {
   const currentTime = Date.parse(record.quote_date);
   return (rows || [])
-    .filter(row => String(row.audit_status || 'approved') === 'approved'
+    .filter(row => String(row.audit_status) === 'approved'
       && String(row.comparable_key || comparableKey(row)) === record.comparable_key
       && String(row.price_id) !== String(record.price_id)
       && Date.parse(row.quote_date) < currentTime)

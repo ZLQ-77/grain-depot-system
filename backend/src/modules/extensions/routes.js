@@ -117,9 +117,12 @@ export function extensionRoutes(repository) {
     'get /market/prices': asyncRoute(async (req, res) => {
       const snapshot = await repository.getSnapshot();
       let rows = snapshot.prices || [];
-      // 默认只展示已审核的公开市场参考价；管理员可带 audit_status 查看待审核记录。
-      const statusFilter = req.query.audit_status || 'approved';
-      rows = rows.filter(row => asId(row.audit_status || 'approved') === asId(statusFilter));
+      // 默认只展示已审核的公开市场参考价；管理员可带 audit_status=all 查看待审核/驳回记录。
+      // 缺 audit_status 的旧记录一律不进入默认展示，避免未审核数据被当成正式报价。
+      const statusFilter = String(req.query.audit_status || '');
+      rows = statusFilter === 'all'
+        ? rows
+        : rows.filter(row => String(row.audit_status) === (statusFilter || 'approved'));
       if (req.query.depot_id) rows = rows.filter(row => asId(row.depot_id) === asId(req.query.depot_id));
       if (req.query.material_id) rows = rows.filter(row => asId(row.material_id) === asId(req.query.material_id));
       const page = Math.max(1, Number(req.query.page || 1));
