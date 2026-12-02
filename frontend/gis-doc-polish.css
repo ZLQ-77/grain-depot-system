@@ -1,0 +1,128 @@
+/* 组长《前端修改意见》（二）GIS 部分界面。
+ * 只作用于 GIS 指挥模式（body.gis-command-mode），不动地图本体、登录页与展示首页。
+ * 加载顺序放在 nav-groups.css 之后，作为最上层覆盖。
+ */
+
+/* 色板：深海冷青 #061118 取代原来的 #061320 */
+body.gis-command-mode { background: #061118 !important; }
+
+/* ---------- 1. Header：指挥中心质感 ---------- */
+body.gis-command-mode header {
+  border-bottom-color: rgba(45, 212, 191, .14) !important;
+  background:
+    radial-gradient(ellipse 62% 150% at 16% 0%, rgba(20, 184, 166, .13), transparent 72%),
+    linear-gradient(180deg, rgba(6, 17, 24, .82), rgba(6, 17, 24, .28));
+}
+/* 标题：轻微字间距 + 顶部高光渐变（纯白→浅青灰），避免纯白刺眼 */
+body.gis-command-mode header h1 {
+  letter-spacing: 1.5px;
+  font-weight: 700;
+  color: transparent;
+  background: linear-gradient(180deg, #ffffff 0%, #cbd5e1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+/* 底部分割线：两端透明渐隐，取代原来突兀的青黄短线 */
+body.gis-command-mode header::after {
+  left: 0; right: 0; width: auto; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(148, 163, 184, .22) 22%, rgba(148, 163, 184, .22) 78%, transparent);
+}
+/* 标题正下方：带发光光晕的青色高亮短条 */
+body.gis-command-mode header > div:first-child::after {
+  content: "";
+  display: block;
+  width: 46px;
+  height: 2px;
+  margin-top: 7px;
+  border-radius: 2px;
+  background: #2dd4bf;
+  box-shadow: 0 0 8px rgba(45, 212, 191, .6);
+}
+
+/* ---------- 2. 连接状态徽章：呼吸灯 + 弱化边框 ---------- */
+body.gis-command-mode #mode {
+  background: rgba(17, 57, 54, .42) !important;
+  border-color: rgba(40, 102, 90, .5) !important;
+}
+body.gis-command-mode #mode::before {
+  background: #34d399;
+  animation: gs-online-pulse 2s ease-out infinite;
+}
+@keyframes gs-online-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(52, 211, 153, .55); }
+  70%  { box-shadow: 0 0 0 7px rgba(52, 211, 153, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+}
+
+/* ---------- 3. 用户信息：头像 + 名称 + 在线调度小标签 ---------- */
+body.gis-command-mode #user-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(16, 43, 58, .5) !important;
+  border-color: rgba(45, 212, 191, .18) !important;
+}
+body.gis-command-mode #user-info::before {
+  content: "";
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #14b8a6, #0e7490);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .18);
+}
+body.gis-command-mode #user-info::after {
+  content: "在线调度";
+  font-size: 9px;
+  line-height: 1.4;
+  color: #5eead4;
+  border: 1px solid rgba(45, 212, 191, .26);
+  border-radius: 3px;
+  padding: 1px 4px;
+}
+
+/* ---------- 4. 退出登录：Ghost Button，悬停才显暗红微光 ---------- */
+body.gis-command-mode #logout {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: #7f9ca8;
+  box-shadow: none !important;
+  transition: background .18s ease, color .18s ease;
+}
+body.gis-command-mode #logout:hover {
+  background: rgba(239, 68, 68, .12) !important;
+  color: #fca5a5;
+}
+
+/* ---------- 5. KPI 指标卡精细化 ---------- */
+body.gis-command-mode .gis-metric {
+  background: linear-gradient(145deg, rgba(16, 38, 48, .75), rgba(10, 25, 34, .9)) !important;
+  border-color: rgba(45, 212, 191, .18) !important;
+  border-radius: 9px !important;
+  transition: border-color .2s ease, transform .2s ease;
+}
+body.gis-command-mode .gis-metric:hover {
+  border-color: rgba(45, 212, 191, .45) !important;
+  transform: translateY(-2px);
+}
+/* 图标方块由 52×54 收小到 40×40，边框柔化 */
+body.gis-command-mode .gis-metric-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  border-color: rgba(45, 212, 191, .28);
+}
+/* 核心数据：等宽数字 + 冷调亮白；告警值用琥珀金提亮 */
+body.gis-command-mode .gis-metric strong {
+  font-family: "DIN Alternate", "Roboto Mono", Inter, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  color: #f8fafc;
+}
+body.gis-command-mode .gis-metric.alarm-metric strong,
+body.gis-command-mode .gis-metric .alarm-value {
+  color: #fbbf24 !important;
+}
+body.gis-command-mode .gis-metric span,
+body.gis-command-mode .gis-metric small { color: #8aa5b6; }

@@ -106,7 +106,11 @@ function setLoggedIn(value) {
   $('logout').hidden = !value;
   $('user-info').hidden = !value;
   if (value && state.user) {
-    $('user-info').textContent = `${state.user.real_name || state.user.username}（${state.user.role}）`;
+    // 组长意见：去掉"调度员（调度员）"这类括号重复文案，姓名与角色相同则只显示一次。
+    const displayName = state.user.real_name || state.user.username || '';
+    const displayRole = state.user.role || '';
+    $('user-info').textContent = displayName && displayRole && displayName !== displayRole
+      ? `${displayName} · ${displayRole}` : (displayName || displayRole);
   }
 }
 
@@ -128,7 +132,31 @@ function navButton(p) {
   b.dataset.id = p.id;
   b.onclick = () => loadPage(p.id);
   const icon=document.createElement('span');icon.className='nav-icon command-nav-icon';icon.setAttribute('aria-hidden','true');
-  const paths={"overview":"M3 3h7v7H3Z M14 3h7v7h-7Z M3 14h7v7H3Z M14 14h7v7h-7Z","depots":"M3 9 12 3l9 6v12H3Z M8 21V11h8v10","warehouses":"M3 21V8l9-5 9 5v13 M3 21h18 M9 21v-6h6v6","materials":"M12 22V2 M12 9C5 9 4 3 4 3s8 0 8 6Zm0 6c7 0 8-6 8-6s-8 0-8 6Z","inventories":"m3 7 9-4 9 4-9 4Z M3 12l9 4 9-4 M3 17l9 4 9-4","stockFlows":"M3 7h17m-4-4 4 4-4 4 M21 17H4m4-4-4 4 4 4","stocktakes":"M9 3h6l1 3h4v15H4V6h4Z M8 12h8 M8 16h8 M8 8h5","transfers":"M3 7h13m-4-4 4 4-4 4 M21 17H8m4-4-4 4 4 4","thresholds":"m12 3 10 18H2Z M12 9v5 M12 17h.01","users":"M20 21v-3a5 5 0 0 0-5-5H9a5 5 0 0 0-5 5v3 M16 6a4 4 0 1 1-8 0 4 4 0 0 1 8 0","gis":"M19 10c0 6-7 11-7 11S5 16 5 10a7 7 0 1 1 14 0Z M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0","reports":"M4 20V10 M10 20V4 M16 20v-7 M22 21H2"};
+  // 组长意见：从"粮情采集"到"运输路线管理"不能再共用四宫格，按业务语义各配线性图标。
+  const paths = {
+    overview:"M3 3h7v7H3Z M14 3h7v7h-7Z M3 14h7v7H3Z M14 14h7v7h-7Z",
+    depots:"M3 9 12 3l9 6v12H3Z M8 21V11h8v10",
+    warehouses:"M3 21V8l9-5 9 5v13 M3 21h18 M9 21v-6h6v6",
+    materials:"M12 22V2 M12 9C5 9 4 3 4 3s8 0 8 6Zm0 6c7 0 8-6 8-6s-8 0-8 6Z",
+    inventories:"m3 7 9-4 9 4-9 4Z M3 12l9 4 9-4 M3 17l9 4 9-4",
+    stockFlows:"M3 7h17m-4-4 4 4-4 4 M21 17H4m4-4-4 4 4 4",
+    stocktakes:"M9 3h6l1 3h4v15H4V6h4Z M8 12h8 M8 16h8 M8 8h5",
+    transfers:"M3 7h13m-4-4 4 4-4 4 M21 17H8m4-4-4 4 4 4",
+    thresholds:"m12 3 10 18H2Z M12 9v5 M12 17h.01",
+    users:"M20 21v-3a5 5 0 0 0-5-5H9a5 5 0 0 0-5 5v3 M16 6a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
+    'collection-iot':"M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0Z M12 9v6",
+    'collection-weather':"M6 16a4 4 0 0 1 .6-8A5 5 0 0 1 16 9a3.5 3.5 0 0 1 .5 7Z M6 20h12",
+    'collection-locations':"M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11Z M12 9a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z",
+    'collection-monitoring':"M3 12h4l3-7 4 14 3-7h4",
+    'collection-alarms':"M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9 M10 21h4",
+    'collection-prices':"M3 17l6-6 4 4 8-8 M15 7h6v6",
+    'collection-conditions':"M7 15a3.5 3.5 0 0 1 .5-7A4.5 4.5 0 0 1 16 9a3 3 0 0 1 .5 6Z M8 21l2-6 M16 21l-2-6",
+    'collection-backups':"M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3Z M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6 M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
+    'logistics-vehicles':"M3 6h11v10H3Z M14 9h4l3 3v4h-7Z M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z M17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
+    'logistics-routes':"M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z M18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z M8 17c5 0 3-8 8-8",
+    gis:"M19 10c0 6-7 11-7 11S5 16 5 10a7 7 0 1 1 14 0Z M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+    reports:"M4 20V10 M10 20V4 M16 20v-7 M22 21H2"
+  };
   icon.innerHTML='<svg viewBox="0 0 24 24"><path d="'+(paths[p.id]||paths.overview)+'"/></svg>';
   b.prepend(icon);
   return b;

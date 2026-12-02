@@ -69,6 +69,9 @@ body.theme-dark:not(.gis-command-mode) > aside .nav-group-items button {
   min-height: 40px;
 }
 body.theme-dark > aside .nav-icon svg { width: 16px; height: 16px; }
+/* 未选中态图标比文字略暗（文字 #94A3B8 / 图标 #64748B），避免图标抢文字焦点 */
+body.theme-dark:not(.gis-command-mode) > aside .nav-group-items button .nav-icon { color: #64748b; }
+body.theme-dark:not(.gis-command-mode) > aside .nav-group-items button:hover .nav-icon { color: #9fc4cf; }
 body.theme-dark > aside .nav-group-items button.active .nav-icon { color: #eafff9; }
 body.theme-dark > aside .nav-group-items button.active {
   color: #eafff9 !important;
@@ -151,21 +154,36 @@ body .page-content th { color: #94becb; }
 }
 
 /* ---------- 4. 粮情采集等 5 号列表页：组长《前端修改意见》整改 ---------- */
+/* 清除顶部重复装饰线：Header 下方已有一条，大卡片顶部再叠一条会错位。 */
+body.theme-dark:not(.gis-command-mode) .page-content::before { display: none; }
+
 /* 标签强制单行，避免"结束时间（不含）"折行导致输入框错位 */
 body .page-content .filters label { white-space: nowrap; }
 body .page-content .filters label .date-placeholder { white-space: nowrap; }
 
-/* 表头柔和灰青（原来是高饱和亮青，深底刺眼） */
-body[data-collection] .page-content th,
-body .collection-page th { color: #94a3b8; }
+/* 表头柔和灰青：原来的 body[data-collection]/.collection-page 选择器在页面里根本不存在，
+   导致 layout-tune.css 的高饱和亮青一直生效。这里直接覆盖通用规则。 */
+body .page-content th { color: #94a3b8 !important; }
 
-/* 数据状态列改胶囊徽章：按文字内容着色，覆盖"正常/已更新/已过期/暂不可用" */
-body .page-content td span.status-badge,
-body .page-content td .badge-ok { color: #5eead4; border-color: rgba(20,184,166,.35); background: rgba(20,184,166,.12); }
+/* 状态胶囊配色由 common.js 的 statusClass 决定；这里只补红色异常态，
+   不再用全局规则把所有徽章强制刷成绿色。 */
+body .status-badge.status-alarm {
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, .35);
+  background: rgba(239, 68, 68, .12);
+}
 
 /* 数字/时间列用等宽数字，上下行对齐 */
 body .page-content td,
 body .page-content .date-placeholder { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+
+/* 弱化偏技术的接口说明文案，释放纵向空间 */
+body .page-content > .hint,
+body .page-content .hint { color: #5d7684 !important; }
+
+/* 时间框放宽、占位文字不再被省略号截断，完整显示"请选择开始时间" */
+body .page-content .filters .date-control { min-width: 172px; }
+body .page-content .filters .date-placeholder { right: 12px; overflow: visible; text-overflow: clip; }
 
 /* 查询=主按钮，重置=幽灵按钮，收窄宽度 */
 body .page-content .filters > button[type="submit"] {
