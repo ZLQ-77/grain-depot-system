@@ -1,16 +1,11 @@
 // 6号报表业务层：筛选口径全部复用2号/3号查询函数，这里只做统计与分页。
 import { queryInventoryRows, queryStockFlows } from '../master/service.js';
-import { listTransfers } from '../master/transfer.js';   // 2号在途量口径：GET /api/transfers?depot_id= 的 summary
+import { queryTransitSummary } from '../master/transfer.js'; // 2号在途汇总：与 GET /api/transfers 同口径，支持品种筛选
 import { listAlarms } from '../monitoring/service.js';   // 3号告警查询，复用其筛选口径
 
-// 内部单据不是对外采购/销售。2号在 t_business_flow_ref 中登记这些单据，
-// 并把同一种标识写进 t_stock_flow.request_id，这里按该标识分类，不另写筛选SQL。
-// TRF-<单号>-OUT/IN = 调拨发运/收货；STK-<单号>-ADJ = 盘存调账。
-const INTERNAL_FLOW = {
-  transferOut: /^TRF-\d+-OUT$/,
-  transferIn: /^TRF-\d+-IN$/,
-  stockAdjust: /^STK-\d+-ADJ$/
-};
+// 内部单据不是对外采购/销售。分类以 t_business_flow_ref 的真实关联为准（2号查询层带出
+// business_type / business_phase），request_id 只是单据编号，不能作为财务统计依据：
+// 一条普通入库即使编号为 TRF-123-IN，没有真实调拨关联也必须算对外入库。
 const CATEGORY_LABEL = {
   external_in: '对外入库', external_out: '对外出库',
   transfer_out: '内部调拨出库', transfer_in: '内部调拨入库',
@@ -19,10 +14,12 @@ const CATEGORY_LABEL = {
 
 // 分类结果直接决定哪些流水计入「企业进出量」：只有 external_in / external_out 计入。
 export function flowCategory(row) {
-  const requestId = String(row?.request_id ?? '');
-  if (INTERNAL_FLOW.transferOut.test(requestId)) return 'transfer_out';
-  if (INTERNAL_FLOW.transferIn.test(requestId)) return 'transfer_in';
-  if (INTERNAL_FLOW.stockAdjust.test(requestId)) return row?.flow_type === 'in' ? 'adjust_in' : 'adjust_out';
+  const type = row?.business_type;
+  if (type === 'transfer') {
+    if (row?.business_phase === 'receipt' || row?.flow_type === 'in') return 'transfer_in';
+    if (row?.business_phase === 'dispatch' || row?.flow_type === 'out') return 'transfer_out';
+  }
+  if (type === 'stocktake') return row?.flow_type === 'in' ? 'adjust_in' : 'adjust_out';
   return row?.flow_type === 'in' ? 'external_in' : row?.flow_type === 'out' ? 'external_out' : 'other';
 }
 export function flowCategoryLabel(row) {
@@ -63,10 +60,12 @@ const pageOf = query => {
 // 只挑出筛选字段，page/page_size 不参与筛选
 const filters = query => {
   const out = {};
-  for (const key of ['depot_id','material_id','flow_type','start_time','end_time','kind','status'])
+  for (const key of ['depot_id','warehouse_id','material_id','flow_type','start_time','end_time','kind','status'])
     if (query[key]) out[key] = query[key];
   return out;
 };
+// 是否按粮库/仓房/品种收窄了范围：用于「企业总库存 / 当前范围库存」命名区分。
+const isScoped = query => ['depot_id','warehouse_id','material_id'].some(k => query[k]);
 const q2 = n => Number(n.toFixed(2));
 const sum = (rows, key) => rows.reduce((n, r) => n + Number(r[key] || 0), 0);
 
@@ -90,12 +89,11 @@ export async function attachNames(repository, rows) {
     material_name: r.material_name ?? (r.material_id ? (materials[String(r.material_id)] || '') : '') }));
 }
 
-// 在途量直接复用2号 listTransfers 的口径（与 GET /api/transfers?depot_id= 同一个函数）。
-// 只传 depot_id，避免把报表的 page/page_size 带进去触发2号的分页参数校验。
+// 在途量直接复用2号在途汇总口径，并用与在库明细相同的筛选条件（depot_id + material_id）。
+// 防止「查小麦却计入稻谷在途量」：两个口径必须共用同一份 filters(query)。
 export async function inTransitQuantity(repository, query) {
-  const scoped = query?.depot_id ? { depot_id: query.depot_id } : {};
-  const result = await listTransfers(repository, scoped);
-  return q2(Number(result?.summary?.in_transit_quantity || 0));
+  const result = await queryTransitSummary(repository, filters(query));
+  return q2(Number(result?.in_transit_quantity || 0));
 }
 
 export async function inventoryReport(repository, query) {
@@ -107,8 +105,12 @@ export async function inventoryReport(repository, query) {
     as_of: new Date().toISOString(),
     summary: {
       stock_quantity: stockQuantity,          // 在库量：SUM(t_grain_inventory.stock_quantity)
-      in_transit_quantity: inTransit,         // 在途量：t_transfer.status='in_transit'
-      total_quantity: q2(stockQuantity + inTransit), // 企业总库存 = 在库 + 在途
+      in_transit_quantity: inTransit,         // 在途量：t_transfer.status='in_transit'，按同范围筛选
+      total_quantity: q2(stockQuantity + inTransit), // 在库 + 在途
+      total_label: isScoped(query) ? '当前范围库存' : '企业总库存',
+      in_transit_scope: query.depot_id
+        ? '按调出或调入该粮库相关的在途单汇总'
+        : query.material_id ? '按所选品种的在途单汇总' : '全部在途调拨单汇总',
       available_quantity: q2(sum(all, 'available_quantity')),
       inventory_count: all.length,
       low_inventory_count: all.filter(r => r.is_low === true).length,

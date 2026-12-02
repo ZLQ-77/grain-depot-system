@@ -40,7 +40,7 @@ export async function render(root,ctx) {
   document.querySelectorAll('#nav button').forEach(button=>{if(!button.querySelector('.command-nav-icon'))button.prepend(staticSymbol(navSymbols[button.dataset.id]||warehouseSvg,'command-nav-icon'));});
 
   const controller=new AbortController();
-  let disposed=false,map,snapshot,selectedId=null,selectedRouteId=null,request=0,boundaryLayer,resizeObserver,streetFailed=false,districtLayer,provinceBounds;
+  let disposed=false,map,snapshot,selectedId=null,selectedRouteId=null,selectedTransferId=null,request=0,boundaryLayer,resizeObserver,streetFailed=false,districtLayer,provinceBounds,transfers=[];
   const cleanup=()=>{if(disposed)return;disposed=true;document.body.classList.remove('gis-command-mode');controller.abort();observer.disconnect();resizeObserver?.disconnect();map?.stop();map?.remove();};
   const observer=new MutationObserver(()=>{if(!root.isConnected)cleanup();});
   observer.observe(root.parentElement,{childList:true});
@@ -49,29 +49,39 @@ export async function render(root,ctx) {
   const material=h('select',{'aria-label':'粮食品种筛选'},h('option',{value:''},'全部品种'));
   const refresh=h('button',{type:'button'},'刷新数据');
   const fit=h('button',{type:'button',class:'gis-secondary'},'总览粮库');
-  const vehiclesToggle=h('input',{type:'checkbox',checked:true}),routesToggle=h('input',{type:'checkbox',checked:true}),streetsToggle=h('input',{type:'checkbox'});
+  // 真正的全屏/退出全屏：与「恢复地图总览」是两个不同操作。
+  const fullscreen=h('button',{type:'button',class:'gis-secondary',title:'进入或退出全屏大屏'},'全屏大屏');
+  fullscreen.onclick=async()=>{
+    try{
+      if(document.fullscreenElement)await document.exitFullscreen();
+      else await (root.closest('.page-content')||root).requestFullscreen();
+    }catch{ctx.notice('当前浏览器不支持全屏，请使用浏览器菜单进入全屏。','error');}
+  };
+  document.addEventListener('fullscreenchange',()=>{fullscreen.textContent=document.fullscreenElement?'退出全屏':'全屏大屏';});
+  const vehiclesToggle=h('input',{type:'checkbox',checked:true}),routesToggle=h('input',{type:'checkbox',checked:true}),transfersToggle=h('input',{type:'checkbox',checked:true}),streetsToggle=h('input',{type:'checkbox'});
   const metrics=h('div',{class:'gis-metrics'});
   const message=h('div',{class:'gis-message',role:'status','aria-live':'polite'},'正在读取态势数据…');
   const baseStatus=h('span',{},'正在加载本地行政区底图…');
   const mapNode=h('div',{class:'gis-map',role:'region','aria-label':'粮库与运输地图',title:'滚轮或双指缩放，拖动移动地图'});
   const depotList=h('div',{class:'gis-depot-list'});
   const detail=h('div',{class:'gis-details'},h('p',{},'选择粮库，查看库存与最新粮情。'));
-  const vehicleList=h('div',{class:'gis-vehicle-list'}),routeList=h('div',{class:'gis-route-list'}),alarmList=h('div',{class:'gis-alarm-list'});
+  const vehicleList=h('div',{class:'gis-vehicle-list'}),routeList=h('div',{class:'gis-route-list'}),alarmList=h('div',{class:'gis-alarm-list'}),transferList=h('div',{class:'gis-transfer-list'});
 
   root.replaceChildren(
     metrics,
     h('div',{class:'gis-layout'},
       h('section',{class:'gis-directory','aria-label':'筛选与粮库列表'},
         h('h3',{},'筛选与图层'),
-        h('div',{class:'gis-toolbar'},h('label',{},'所在地区',region),h('label',{},'运行状态',status),h('label',{},'粮食品种',material),refresh,fit),
-        h('div',{class:'gis-layer-controls'},h('label',{},vehiclesToggle,'车辆位置'),h('label',{},routesToggle,'运输路线'),h('label',{},streetsToggle,'在线街道底图')),
+        h('div',{class:'gis-toolbar'},h('label',{},'所在地区',region),h('label',{},'运行状态',status),h('label',{},'粮食品种',material),refresh,fit,fullscreen),
+        h('div',{class:'gis-layer-controls'},h('label',{},vehiclesToggle,'车辆位置'),h('label',{},routesToggle,'运输路线'),h('label',{},transfersToggle,'调拨运输'),h('label',{},streetsToggle,'在线街道底图')),
         h('div',{class:'gis-directory-heading'},h('h4',{},'粮库目录'),h('span',{class:'gis-muted'},'点击定位')),depotList,
-        h('details',{class:'gis-directory-routes',open:true},h('summary',{},'运输路线'),routeList)),
+        h('details',{class:'gis-directory-routes',open:true},h('summary',{},'运输路线（基础资料）'),routeList),
+        h('details',{class:'gis-directory-transfers',open:true},h('summary',{},'调拨运输（业务单据）'),transferList)),
       h('div',{class:'gis-map-column'},
-        h('div',{class:'gis-map-heading'},h('span',{},'粮库分布与运输联系'),h('div',{class:'gis-map-actions'},refresh,fit)),
+        h('div',{class:'gis-map-heading'},h('span',{},'粮库分布、运输联系与调拨在途'),h('div',{class:'gis-map-actions'},refresh,fit,fullscreen)),
         mapNode,
-        h('div',{class:'gis-map-caption'},baseStatus,h('span',{},'路线为示意连线')),
-        h('div',{class:'gis-legend'},chip('正常','normal'),chip('维护中','maintenance'),chip('停用','disabled'),chip('路线封闭','disabled'),chip('车辆','vehicle'),chip('定位过期','stale'))),
+        h('div',{class:'gis-map-caption'},baseStatus,h('span',{},'路线/调拨均为示意连线，非导航路径')),
+        h('div',{class:'gis-legend'},chip('正常','normal'),chip('维护中','maintenance'),chip('停用','disabled'),chip('路线封闭','disabled'),chip('车辆','vehicle'),chip('定位过期','stale'),chip('调拨在途','transit'))),
       h('section',{class:'gis-side','aria-label':'选中粮库详情'},h('h3',{class:'gis-panel-title'},'粮库详情'),detail)),
     h('section',{class:'gis-transport-dock'},message),
     h('details',{class:'gis-more'},h('summary',{},'车辆定位与告警记录'),
@@ -94,7 +104,9 @@ export async function render(root,ctx) {
     if(streetsToggle.checked){districtLayer?.setStyle({fillOpacity:0,opacity:.25});streetLayer.addTo(map);boundaryLayer?.setStyle({fillOpacity:0,opacity:.35});baseStatus.textContent='正在连接街道底图…';}
     else{districtLayer?.setStyle({fillOpacity:.7,opacity:.85});map.removeLayer(streetLayer);boundaryLayer?.setStyle({fillOpacity:.45,opacity:.7});baseStatus.textContent=boundaryLayer?'离线行政区底图 · Natural Earth（概略）':'底图不可用，业务标点仍可操作';}
   };
-  for(const [input,layer] of [[vehiclesToggle,vehiclesLayer],[routesToggle,routesLayer]])input.onchange=()=>input.checked?layer.addTo(map):map.removeLayer(layer);
+  const transfersLayer=L.layerGroup().addTo(map);
+  const transferLines=new Map();
+  for(const [input,layer] of [[vehiclesToggle,vehiclesLayer],[routesToggle,routesLayer],[transfersToggle,transfersLayer]])input.onchange=()=>input.checked?layer.addTo(map):map.removeLayer(layer);
   function icon(kind,tone,ratio=null) {
     const dash=ratio===null?0:Math.max(0,Math.min(100,ratio));
     const ring=kind==='depot'?'<svg class="gis-capacity-ring" viewBox="0 0 56 56" aria-hidden="true"><circle class="ring-track" cx="28" cy="28" r="24"/><circle class="ring-value" cx="28" cy="28" r="24" pathLength="100" stroke-dasharray="'+dash+' 100"/></svg>':'';
@@ -112,10 +124,20 @@ export async function render(root,ctx) {
   resizeObserver=new ResizeObserver(()=>{if(!disposed){map.invalidateSize({pan:false});if(snapshot)fitDepots();}});resizeObserver.observe(mapNode);
   function styleNetwork() {
     const selected=(snapshot?.routes||[]).find(r=>String(r.route_id)===selectedRouteId);
+    const transfer=transfers.find(t=>String(t.transfer_id)===selectedTransferId);
+    const endpoints=transfer?[String(transfer.source_depot_id),String(transfer.target_depot_id)]:[];
     for(const [id,marker] of depotMarkers){
       const element=marker.getElement();element?.classList.toggle('is-selected',id===selectedId);
-      element?.classList.toggle('is-endpoint',!!selected&&[String(selected.start_depot_id),String(selected.end_depot_id)].includes(id));
+      const routeEnd=!!selected&&[String(selected.start_depot_id),String(selected.end_depot_id)].includes(id);
+      element?.classList.toggle('is-endpoint',routeEnd||endpoints.includes(id));
     }
+    for(const [id,line] of transferLines){
+      const chosen=id===selectedTransferId;
+      line.setStyle({weight:chosen?5:2,opacity:selectedTransferId?(chosen?1:.25):.8});
+      line.getElement()?.classList.toggle('is-transfer-selected',chosen);
+      if(chosen)line.bringToFront();
+    }
+    transferList.querySelectorAll('button[data-transfer]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.transfer===selectedTransferId)));
     for(const route of snapshot?.routes||[]){
       const line=routeLines.get(String(route.route_id));if(!line)continue;
       const chosen=String(route.route_id)===selectedRouteId;
@@ -127,13 +149,20 @@ export async function render(root,ctx) {
     routeList.querySelectorAll('button[data-route]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.route===selectedRouteId)));
   }
   function selectRoute(route,focus=true){
-    selectedRouteId=String(route.route_id);
+    selectedRouteId=String(route.route_id);selectedTransferId=null;
     routesToggle.checked=true;routesLayer.addTo(map);styleNetwork();
     const line=routeLines.get(selectedRouteId);
     if(line&&focus){map.fitBounds(line.getBounds(),{padding:[60,60],maxZoom:10,animate:false});line.openPopup();}
   }
+  function selectTransfer(transfer,focus=true){
+    selectedTransferId=String(transfer.transfer_id);selectedRouteId=null;
+    transfersToggle.checked=true;transfersLayer.addTo(map);styleNetwork();
+    const line=transferLines.get(selectedTransferId);
+    if(line&&focus){line.openPopup();
+      const bounds=line.getBounds();if(bounds.isValid()&&!bounds.equals(bounds.pad(0)))map.fitBounds(bounds,{padding:[70,70],maxZoom:11,animate:false});}
+  }
   function showDepot(depot,focus=false){
-    selectedId=String(depot.depot_id);selectedRouteId=null;
+    selectedId=String(depot.depot_id);selectedRouteId=null;selectedTransferId=null;
     depotList.querySelectorAll('button').forEach(b=>{b.classList.toggle('selected',b.dataset.id===selectedId);b.setAttribute('aria-pressed',String(b.dataset.id===selectedId));});
     const ratio=utilization(depot),iot=depot.latest_iot,weather=depot.latest_weather;
     const bar=h('div',{class:'gis-capacity-bar',role:'img','aria-label':'库容利用率 '+percent(ratio)},h('span',{style:'width:'+(ratio===null?0:Math.min(100,ratio))+'%'}));
@@ -159,26 +188,39 @@ export async function render(root,ctx) {
     styleNetwork();
     if(focus){const marker=depotMarkers.get(selectedId);if(marker){map.setView(marker.getLatLng(),Math.max(map.getZoom(),9),{animate:false});marker.openPopup();}}
   }
-  function draw(data,alarmResult){
+  function draw(data,alarmResult,transferResult){
     snapshot=data;
+    transfers=transferResult?.status==='fulfilled' && Array.isArray(transferResult.value?.items) ? transferResult.value.items : [];
+    const transitTotal=transferResult?.status==='fulfilled' ? Number(transferResult.value?.summary?.in_transit_quantity||0) : null;
     const depots=data.depots||[],vehicles=data.vehicles||[],routes=data.routes||[],summary=data.summary||{};
     const alarms=alarmResult.status==='fulfilled'?alarmResult.value:null;
+    // /risks 统一风险视图（告警+天气+路况+粮价），字段 risk_id/kind/severity/source/evidence。
     const alarmItems=Array.isArray(alarms?.items)?alarms.items:null;
+    const riskFreshness=row=>{
+      const stamp=row.updated_at||row.triggered_at||row.evidence?.collect_time;
+      if(!stamp)return{text:'采集时间未知',stale:true};
+      const age=Date.now()-Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/.test(stamp)?stamp:String(stamp).replace(' ','T')+'+08:00');
+      return !Number.isFinite(age)?{text:'采集时间待核实',stale:true}
+        :age>86400000?{text:'数据超过24小时',stale:true}
+        :{text:'最近24小时内',stale:false};
+    };
+    const sourceLabel={warehouse_iot:'仓内粮情',external_api:'外部接口',market_price_api:'粮价接口'};
+    const kindLabel={stock:'库存不足',temperature:'温度异常',humidity:'湿度异常',weather:'天气风险',traffic:'路况风险',price:'粮价预警'};
     const knownDepots=depots.filter(depot=>utilization(depot)!==null);
     const count=alarmItems&&Number.isFinite(Number(alarms.total))?number(alarms.total):'暂不可用';
     metrics.replaceChildren(...[
       ['粮库节点',number(depots.length),'处 · 当前筛选'],
       ['粮食储备',number(summary.stock_quantity),'吨 · 当前筛选'],
       [knownDepots.length===depots.length?'库容利用率':'已知库容利用率',percent(overallUtilization(knownDepots)),knownDepots.length===depots.length?'按库存吨数 / 总库容':'已知 '+knownDepots.length+'/'+depots.length+' 处 · 按库存 / 库容'],
-      ['活跃告警',count,alarmItems?'条 · 全局告警':'告警服务尚未接通']
+      ['活跃告警',count,alarmItems?'条 · 统一风险':'风险服务尚未接通']
     ].map(([title,value,caption],i)=>h('div',{class:'gis-metric'+(i===3?' alarm-metric':'')},staticSymbol(metricSymbols[i],'gis-metric-icon'),h('div',{class:'gis-metric-copy'},h('span',{},title),h('strong',{},value),h('small',{},caption)))));
     const alarmMetric=metrics.querySelector('.alarm-metric');
     if(alarmItems?.length){alarmMetric.setAttribute('role','button');alarmMetric.tabIndex=0;alarmMetric.title='定位活跃告警';const locate=()=>{const alarm=alarmItems.find(a=>depots.some(d=>String(d.depot_id)===String(a.depot_id)));const depot=alarm&&depots.find(d=>String(d.depot_id)===String(alarm.depot_id));if(depot)showDepot(depot,true);const more=root.querySelector('.gis-more');more.open=true;alarmList.scrollIntoView({block:'nearest',behavior:'smooth'});};alarmMetric.onclick=locate;alarmMetric.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();locate();}};}
-    map.stop();map.closePopup();depotsLayer.clearLayers();vehiclesLayer.clearLayers();routesLayer.clearLayers();
-    depotMarkers.clear();routeLines.clear();depotList.replaceChildren();vehicleList.replaceChildren();routeList.replaceChildren();alarmList.replaceChildren();
+    map.stop();map.closePopup();depotsLayer.clearLayers();vehiclesLayer.clearLayers();routesLayer.clearLayers();transfersLayer.clearLayers();
+    depotMarkers.clear();routeLines.clear();transferLines.clear();depotList.replaceChildren();vehicleList.replaceChildren();routeList.replaceChildren();alarmList.replaceChildren();transferList.replaceChildren();
     const invalid=depots.filter(d=>d.coordinate_valid===false||!latLng(d));
     message.dataset.kind=invalid.length?'warning':'info';
-    message.textContent='本次读取：'+time(data.generated_at)+'（北京时间） · 车辆 '+vehicles.length+' 辆（全局） · 路线 '+routes.length+' 条（筛选）'+(invalid.length?' · '+invalid.length+'处粮库坐标异常，仅保留列表':'')+(depots.length?'':' · 当前筛选无粮库');
+    message.textContent='本次读取：'+time(data.generated_at)+'（北京时间） · 车辆 '+vehicles.length+' 辆（全局） · 路线 '+routes.length+' 条（筛选） · 调拨 '+transfers.length+' 单'+(transitTotal===null?'（调拨服务未接通）':'（在途 '+number(transitTotal)+' 吨）')+(invalid.length?' · '+invalid.length+'处粮库坐标异常，仅保留列表':'')+(depots.length?'':' · 当前筛选无粮库');
     for(const depot of depots){
       const tone=depotTone(depot.status),point=depot.coordinate_valid===false?null:latLng(depot),ratio=utilization(depot);
       depotList.append(h('button',{type:'button',class:'gis-depot-item','data-id':depot.depot_id,'aria-pressed':'false',onclick:()=>showDepot(depot,true)},
@@ -212,15 +254,59 @@ export async function render(root,ctx) {
         ...(points.length?[h('button',{type:'button',class:'gis-secondary','data-route':route.route_id,'aria-pressed':'false',onclick:()=>selectRoute(route)},'高亮路线与粮库')]:[])));
     }
     if(!routes.length)routeList.append(h('p',{class:'gis-muted'},'当前范围内暂无运输路线'));
+    // 调拨运输（业务单据）：与运输路线（基础资料）分开展示。
+    // 跨库按两端粮库坐标画示意虚线；仓间在同一粮库点位画小环；在途用橙色；不虚构车辆/车牌/ETA。
+    transferList.append(h('div',{class:'gis-transit-summary'},
+      h('strong',{},'在途量 '+(transitTotal===null?'暂不可用':number(transitTotal)+' 吨')),
+      h('small',{},'在途与在库分开统计；示意连线非导航路径，不显示未关联车辆的位置')));
+    if(!transfers.length)transferList.append(h('p',{class:'gis-muted'},'当前筛选范围内暂无调拨单。'));
+    for(const t of transfers){
+      const sourceDepot=depots.find(d=>String(d.depot_id)===String(t.source_depot_id));
+      const targetDepot=depots.find(d=>String(d.depot_id)===String(t.target_depot_id));
+      const cross=String(t.source_depot_id)!==String(t.target_depot_id);
+      const inTransit=t.status==='in_transit';
+      const statusText=({draft:'草稿',in_transit:'在途',received:'已收货',cancelled:'已取消'})[t.status]||t.status||'未知';
+      const from=sourceDepot?latLng(sourceDepot):null,to=targetDepot?latLng(targetDepot):null;
+      const label=String(t.transfer_id||t.request_id||'');
+      const detailText=(cross?'跨库调拨':'仓间调拨')+' '+number(t.quantity)+' 吨 · '+(t.material_name||'品种未知');
+      let line=null;
+      if(cross&&from&&to){
+        line=L.polyline([from,to],{color:inTransit?'#f08a3c':'#8fb8a8',weight:2,opacity:.8,dashArray:'6 8',className:'gis-transfer-line'})
+          .bindPopup(h('div',{class:'gis-popup'},h('strong',{},'调拨单 '+label),h('p',{},detailText),
+            h('p',{},'调出：'+(sourceDepot?.depot_name||t.source_depot_name||'—')+' / '+(t.source_warehouse_name||'仓房未知')),
+            h('p',{},'调入：'+(targetDepot?.depot_name||t.target_depot_name||'—')+' / '+(t.target_warehouse_name||'仓房未知')),
+            h('p',{},'状态：'+statusText),h('small',{},'示意连线，非导航路径；未关联车辆不显示位置')))
+          .addTo(transfersLayer);
+      }else if(!cross&&from){
+        // 仓间调拨：同一粮库点位的小环，不假装两点运输。
+        line=L.circleMarker(from,{radius:11,color:inTransit?'#f08a3c':'#8fb8a8',weight:2,fill:false,dashArray:'4 4',className:'gis-transfer-line'})
+          .bindPopup(h('div',{class:'gis-popup'},h('strong',{},'仓间调拨 '+label),h('p',{},detailText),
+            h('p',{},'粮库：'+(sourceDepot?.depot_name||'—')+' · '+(t.source_warehouse_name||'仓房未知')+' → '+(t.target_warehouse_name||'仓房未知')),
+            h('p',{},'状态：'+statusText),h('small',{},'同一粮库内仓间调拨，非两点运输')))
+          .addTo(transfersLayer);
+      }
+      if(line){line.on('click',()=>selectTransfer(t,false));transferLines.set(String(t.transfer_id),line);}
+      const buttons=line?[h('button',{type:'button',class:'gis-secondary','data-transfer':t.transfer_id,'aria-pressed':'false',onclick:()=>selectTransfer(t)},'高亮两端')]:[];
+      transferList.append(h('div',{class:'gis-logistics-item'},
+        h('strong',{},label),chip(statusText,inTransit?'maintenance':t.status==='received'?'normal':'unknown'),
+        h('p',{},detailText),
+        h('small',{},'调出 '+(sourceDepot?.depot_name||t.source_depot_name||'—')+' · 调入 '+(targetDepot?.depot_name||t.target_depot_name||'—')),
+        h('small',{},'发运 '+time(t.dispatched_at)+' · 收货 '+time(t.received_at)),...buttons));
+    }
     if(!alarmItems)alarmList.append(h('p',{class:'gis-muted'},'告警服务暂不可用，未将缺失数据展示为零告警。库存、地图和运输数据仍可查看。'));
     else if(!alarmItems.length)alarmList.append(h('p',{class:'gis-muted'},'当前接口返回暂无活跃告警。'));
     else{
       if(Number(alarms.total)>alarmItems.length)alarmList.append(h('p',{class:'gis-muted'},'全局共 '+number(alarms.total)+' 条，仅展示前 '+alarmItems.length+' 条。'));
       for(const alarm of alarmItems){
         const depot=depots.find(d=>String(d.depot_id)===String(alarm.depot_id));
-        const button=h('button',{type:'button',class:'gis-alarm-item',disabled:!depot,onclick:()=>showDepot(depot,true)},
-          h('strong',{},({stock:'库存不足',temperature:'温度异常',humidity:'湿度异常'})[alarm.kind]||'业务告警'),
-          h('span',{},depot?.depot_name||'粮库 '+alarm.depot_id+'（不在筛选范围）'),h('small',{},time(alarm.triggered_at)));
+        const fresh=riskFreshness(alarm);
+        const severity=alarm.severity||'medium';
+        const button=h('button',{type:'button',class:'gis-alarm-item'+(fresh.stale?' is-stale':''),disabled:!depot,onclick:()=>showDepot(depot,true)},
+          h('strong',{},kindLabel[alarm.kind]||alarm.message||'业务风险'),
+          h('span',{},(depot?.depot_name||'粮库 '+alarm.depot_id+'（不在筛选范围）')+(severity==='high'?' · 高风险':'')),
+          h('small',{},alarm.message||''),
+          h('small',{},'来源 '+(sourceLabel[alarm.source]||alarm.source||'未知')+' · '+time(alarm.updated_at||alarm.triggered_at)+' · '+fresh.text),
+          alarm.advice?h('small',{},'建议：'+alarm.advice):null);
         alarmList.append(button);
       }
     }
@@ -232,7 +318,12 @@ export async function render(root,ctx) {
     const current=++request;refresh.disabled=true;refresh.textContent='读取中…';
     try{
       const query=new URLSearchParams({status:status.value});if(region.value)query.set('area_code',region.value);
-      const results=await Promise.allSettled([ctx.api('/gis/overview?'+query,{signal:controller.signal}),ctx.api('/alarms?status=active&page_size=100',{signal:controller.signal})]);
+      // 三接口并行：GIS 聚合、告警、调拨单（业务单据，不塞进 /gis/overview）。
+      const results=await Promise.allSettled([
+        ctx.api('/gis/overview?'+query,{signal:controller.signal}),
+        ctx.api('/risks?page_size=100',{signal:controller.signal}),
+        ctx.api('/transfers?page_size=100',{signal:controller.signal})
+      ]);
       if(disposed||current!==request)return;
       if(results[0].status==='rejected')throw results[0].reason;
       const data=results[0].value;
@@ -242,7 +333,7 @@ export async function render(root,ctx) {
       const options=new Map();for(const depot of data.depots||[])for(const item of depot.inventory||[])options.set(String(item.material_id),item.material_name||'未命名品种');
       const selectedMaterial=material.value;material.replaceChildren(h('option',{value:''},'全部品种'),...Array.from(options,([value,label])=>h('option',{value},label)));if(options.has(selectedMaterial))material.value=selectedMaterial;
       if(material.value){const depots=data.depots.filter(d=>(d.inventory||[]).some(i=>String(i.material_id)===material.value&&Number(i.stock_quantity)>0));const ids=new Set(depots.map(d=>String(d.depot_id)));data.depots=depots;data.routes=(data.routes||[]).filter(r=>ids.has(String(r.start_depot_id))&&ids.has(String(r.end_depot_id)));data.summary={...data.summary,stock_quantity:depots.reduce((sum,d)=>sum+Number(d.stock_quantity||0),0)};}
-      draw(data,results[1]);ctx.notice('');
+      draw(data,results[1],results[2]);ctx.notice('');
     }catch(error){
       if(disposed||current!==request)return;
       message.dataset.kind='error';message.textContent='地图读取失败：'+error.message+(snapshot?'；保留上次数据，当前筛选未生效。':'；请刷新重试。');ctx.notice(message.textContent,'error');

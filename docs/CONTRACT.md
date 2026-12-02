@@ -110,19 +110,29 @@ GET /monitoring/latest返回MonitoringLatest分页列表：depot_id、latest_iot
 
 ## 6号报表与导出
 
-库存报表按depot_id、material_id及分页，返回InventoryReport；不接受时间区间，因为它是当前库存快照。流水报表接受上述字段加flow_type、start_time、end_time，返回FlowReport。告警报表接受上述告警筛选，返回AlarmReport。summary基于全部筛选结果，不能只算当前页。
+库存报表按depot_id、warehouse_id、material_id及分页，返回InventoryReport；不接受时间区间，因为它是当前库存快照。流水报表接受上述字段加flow_type、start_time、end_time，返回FlowReport。告警报表接受上述告警筛选，返回AlarmReport。summary基于全部筛选结果，不能只算当前页。
 
-**口径（9.5补充）：**
-- 内部调拨不是对外采购或销售。按 t_business_flow_ref 登记并在 t_stock_flow.request_id 留痕的 `TRF-*-OUT`/`TRF-*-IN`（调拨发运/收货）、`STK-*-ADJ`（盘存调账）单独归类，禁止并入 `in_quantity`/`out_quantity`。对外进出量只统计普通出入库；内部量用 transfer_in_quantity、transfer_out_quantity、adjust_in_quantity、adjust_out_quantity、internal_in_quantity、internal_out_quantity 单独列示。明细行附 `business_category` 字段。
-- 在途量 `in_transit_quantity` 直接复用2号 `GET /api/transfers?depot_id=` 的 `summary.in_transit_quantity`（即 `t_transfer.status='in_transit'` 汇总），6号不另写筛选SQL。
-- 企业总库存 `total_quantity = stock_quantity + in_transit_quantity`；`stock_quantity` 仍是 `SUM(t_grain_inventory.stock_quantity)` 在库量，两者不可混淆。
+**口径（9.5补充 + 组长复验整改）：**
+- 内部调拨不是对外采购或销售。分类以 `t_business_flow_ref` 的真实关联（2号查询层带出 business_type / business_phase）为准，request_id 只是单据编号、不能作为财务统计依据：普通入库即便编号为 `TRF-123-IN`，没有真实关联也必须算对外入库。内部量用 transfer_in_quantity、transfer_out_quantity、adjust_in_quantity、adjust_out_quantity、internal_in_quantity、internal_out_quantity 单独列示，明细行附 `business_category`。
+- 在途量 `in_transit_quantity` 复用2号在途汇总（与 `GET /api/transfers` 同口径，`t_transfer.status='in_transit'`），**与在库明细共用 depot_id + material_id 筛选**：查小麦不得计入稻谷在途量。6号不另写筛选SQL。
+- `total_quantity = stock_quantity + in_transit_quantity`；`stock_quantity` 仍是 `SUM(t_grain_inventory.stock_quantity)` 在库量。未筛选时 `total_label='企业总库存'`，按粮库/仓房/品种筛选后为 `total_label='当前范围库存'`；`in_transit_scope` 说明单库在途为调出或调入相关量。
+- 库存行含 `warehouse_id`/`warehouse_name`，同库同品种不同仓房可区分。页面与CSV口径一致。
 
-导出使用相同查询逻辑，返回text/csv; charset=utf-8，UTF-8 BOM及Content-Disposition附件名称。导出不接受page/page_size，最多10000条，超限422；禁止静默截断。正确转义引号、逗号和换行，并处理文本公式注入。
+导出使用相同查询逻辑，返回text/csv; charset=utf-8，UTF-8 BOM及Content-Disposition附件名称。导出不接受page/page_size，最多10000条，超限422；禁止静默截断。正确转义引号、逗号和换行，并处理文本公式注入。库存CSV只含在库明细，另提供 `/reports/in-transit/export` 导出在途调拨明细，避免用在库合计核对页面总库存。
 
 固定CSV列：
-- 库存：粮库编码、粮库名称、物资编码、物资名称、库存吨数、可用吨数、最低库存吨数、是否低库存、库存更新时间。
+- 库存（在库明细）：粮库编码、粮库名称、仓房编码、仓房名称、物资编码、物资名称、库存吨数、可用吨数、最低库存吨数、是否低库存、库存更新时间。
+- 在途调拨：调拨单号、业务编号、调出粮库、调出仓房、调入粮库、调入仓房、品种、在途吨数、状态、发运时间。
 - 流水：流水编号、粮库名称、物资名称、类型、业务类别、数量吨数、变更前库存、变更后库存、业务时间、经办人、备注。
 - 告警：事件编号、粮库名称、物资名称（环境告警留空）、类别、触发值、最新值、下限快照、上限快照、状态、触发时间、最近检测时间、恢复时间。
+
+## GIS 调拨运输与统一预警展示
+
+GIS `frontend/pages/gis` 并行请求 `/api/gis/overview`（粮库坐标/库存/粮情/车辆定位/维护的运输路线）、`/api/transfers`（调拨单业务单据）与 `/api/risks`（统一风险视图），按粮库、仓房编号关联。**不把调拨明细塞进 `/gis/overview`，不写 `t_route`**（该表是常态运输路线，3号路况与路线统计共用，塞一次性调拨会污染统计）。
+- 跨库调拨按 source_depot_id → target_depot_id 画示意虚线；仓间调拨在同一粮库点位画小环并标注吨数；在途用橙色；图例注明"示意，非导航路径"。不虚构车牌、实时位置或预计到达时间。
+- 点击调拨单高亮两端粮库。在途量与在库量分开显示，企业库存总量才按二者相加。
+- 统一预警接 `/risks`（告警+天气+路况+粮价，粮价 kind=price 涨跌超5%触发），展示来源、采集时间、超过24小时标为过期；`/alarms` 仅用于钻取底层明细。接口未配置外部 API 时返回 available=false 而非假数据，前端须据此判断。
+- 大屏并入现有 GIS 页，提供真正的全屏/退出全屏；"恢复地图总览"不等于全屏。新导航入口由4号统一接入。
 
 ## 成员接入方式
 

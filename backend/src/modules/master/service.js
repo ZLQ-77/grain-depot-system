@@ -2,7 +2,7 @@
 import { HttpError } from '../../shared/http.js';
 import { withTransaction, requireMysql, toDbDateTime, normalizeRow, normalizeRows, quantity, isDuplicate, isForeignKey } from '../../data/writer.js';
 import { applyStockAlarm, currentThreshold } from './stock-alarm.js';
-import { flowSelect } from './inventory-core.js';
+import { flowSelect, flowReportSelect } from './inventory-core.js';
 
 const pageParams = query => {
   const page = Number(query.page || 1);
@@ -281,11 +281,12 @@ function flowFilter(filters) {
 }
 
 // 不带分页的全量查询，供6号统计与CSV导出复用，避免重复实现筛选口径。
+// 用 flowReportSelect 带出 t_business_flow_ref 的真实业务类别，request_id 不再作为财务统计依据。
 export async function queryStockFlows(repository, filters = {}) {
   if (repository.mode !== 'mysql') return [];
   const { clause, params } = flowFilter(filters);
   const [rows] = await repository.pool.execute(
-    flowSelect + clause + ' ORDER BY f.operation_time DESC,f.flow_id DESC', params);
+    flowReportSelect + clause + ' ORDER BY f.operation_time DESC,f.flow_id DESC', params);
   return normalizeRows(rows);
 }
 
@@ -352,11 +353,12 @@ export async function queryInventoryThresholds(repository, filters = {}) {
 
 // 库存行+粮库/品种名称+最低阈值，一次JOIN到位，供6号库存报表与导出直接使用。
 const inventoryReportSelect = `SELECT i.inventory_id,i.depot_id,d.depot_code,d.depot_name,
-  i.material_id,m.material_code,m.material_name,i.stock_quantity,i.available_quantity,
-  i.storage_capacity,i.update_time,t.min_quantity
+  i.material_id,m.material_code,m.material_name,i.warehouse_id,w.warehouse_code,w.warehouse_name,
+  i.stock_quantity,i.available_quantity,i.storage_capacity,i.update_time,t.min_quantity
   FROM t_grain_inventory i
   JOIN t_grain_depot d ON d.depot_id=i.depot_id
   JOIN t_grain_material m ON m.material_id=i.material_id
+  LEFT JOIN t_warehouse w ON w.warehouse_id=i.warehouse_id
   LEFT JOIN t_inventory_threshold t ON t.inventory_id=i.inventory_id`;
 
 export async function queryInventoryRows(repository, filters = {}) {
@@ -365,9 +367,10 @@ export async function queryInventoryRows(repository, filters = {}) {
   const params = [];
   if (filters.depot_id) { where.push('i.depot_id=?'); params.push(filters.depot_id); }
   if (filters.material_id) { where.push('i.material_id=?'); params.push(filters.material_id); }
+  if (filters.warehouse_id) { where.push('i.warehouse_id=?'); params.push(filters.warehouse_id); }
   const clause = where.length ? ' WHERE ' + where.join(' AND ') : '';
   const [rows] = await repository.pool.execute(
-    inventoryReportSelect + clause + ' ORDER BY i.depot_id,i.material_id', params);
+    inventoryReportSelect + clause + ' ORDER BY i.depot_id,i.warehouse_id,i.material_id', params);
   return rows.map(row => {
     const view = normalizeRow(row);
     view.configured = row.min_quantity !== null && row.min_quantity !== undefined;
