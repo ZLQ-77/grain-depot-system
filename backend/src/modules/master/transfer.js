@@ -1,7 +1,7 @@
 // 2号调拨：草稿→在途→收货，跨库与仓间共用一套流程。
 // 发运扣来源库存并写out流水，收货增目标库存并写in流水，两端在同一事务内完成。
 import { HttpError } from '../../shared/http.js';
-import { withTransaction, quantity, normalizeRow, isDuplicate } from '../../data/writer.js';
+import { withTransaction, quantity, normalizeRow, isDuplicate, toDbDateTime } from '../../data/writer.js';
 import { applyStockAlarm, currentThreshold } from './stock-alarm.js';
 import { lockInventory, assertCapacity, applyStockDelta, writeFlow, linkBusinessFlow, round2 } from './inventory-core.js';
 
@@ -19,6 +19,7 @@ const transferSelect = `SELECT t.transfer_id,t.source_inventory_id,i.depot_id AS
   tw.warehouse_name AS target_warehouse_name,t.quantity,t.status,t.created_by,cu.real_name AS created_by_name,
   t.dispatched_by,du.real_name AS dispatched_by_name,t.received_by,ru.real_name AS received_by_name,
   t.created_at,t.dispatched_at,t.received_at,t.request_id,t.remark,
+  t.cancelled_by,xu.real_name AS cancelled_by_name,t.cancelled_at,t.cancel_reason,
   rd.flow_id AS dispatch_flow_id,rr.flow_id AS receipt_flow_id
   FROM t_transfer t
   JOIN t_grain_inventory i ON i.inventory_id=t.source_inventory_id
@@ -30,6 +31,7 @@ const transferSelect = `SELECT t.transfer_id,t.source_inventory_id,i.depot_id AS
   LEFT JOIN t_user cu ON cu.user_id=t.created_by
   LEFT JOIN t_user du ON du.user_id=t.dispatched_by
   LEFT JOIN t_user ru ON ru.user_id=t.received_by
+  LEFT JOIN t_user xu ON xu.user_id=t.cancelled_by
   LEFT JOIN t_business_flow_ref rd ON rd.business_type='transfer' AND rd.business_id=t.transfer_id AND rd.phase='dispatch'
   LEFT JOIN t_business_flow_ref rr ON rr.business_type='transfer' AND rr.business_id=t.transfer_id AND rr.phase='receipt'`;
 
@@ -38,12 +40,26 @@ const transferFrom = ` FROM t_transfer t
   JOIN t_warehouse tw ON tw.warehouse_id=t.target_warehouse_id`;
 
 // 仓管按“本库相关”可见：调出或调入任一端属于该库都算。
+// direction=out 只看本库调出，direction=in 只看本库调入（“待本库收货”用 in + status=in_transit）。
 const transferFilter = query => {
+  if (query.direction && !query.depot_id)
+    throw new HttpError(400, 'direction 需要与 depot_id 一起使用');
   const where = [];
   const params = [];
   if (query.depot_id) { where.push('(i.depot_id=? OR tw.depot_id=?)'); params.push(query.depot_id, query.depot_id); }
+  if (query.direction === 'in') { where.push('tw.depot_id=?'); params.push(query.depot_id); }
+  if (query.direction === 'out') { where.push('i.depot_id=?'); params.push(query.depot_id); }
+  if (query.status) { where.push('t.status=?'); params.push(query.status); }
+  if (query.source_warehouse_id) { where.push('i.warehouse_id=?'); params.push(query.source_warehouse_id); }
+  if (query.target_warehouse_id) { where.push('t.target_warehouse_id=?'); params.push(query.target_warehouse_id); }
   // 6号报表在途量需随品种筛选：按来源库存的品种过滤，与在库明细同口径。
   if (query.material_id) { where.push('i.material_id=?'); params.push(query.material_id); }
+  if (query.start_time) { where.push('t.created_at>=?'); params.push(toDbDateTime(query.start_time)); }
+  if (query.end_time) { where.push('t.created_at<?'); params.push(toDbDateTime(query.end_time)); }
+  if (query.keyword) {
+    where.push('(CAST(t.transfer_id AS CHAR) LIKE ? OR t.remark LIKE ?)');
+    params.push('%' + query.keyword + '%', '%' + query.keyword + '%');
+  }
   return { clause: where.length ? ' WHERE ' + where.join(' AND ') : '', params };
 };
 
@@ -120,10 +136,18 @@ export async function createTransfer(repository, body, user) {
         throw new HttpError(409, '来源库存未关联仓房，请先在仓房库存中补齐后再办理调拨');
       if (String(source.warehouse_id) === String(body.target_warehouse_id))
         throw new HttpError(409, '调出与调入不能是同一仓房');
-      const [result] = await connection.execute(
-        `INSERT INTO t_transfer (source_inventory_id,target_warehouse_id,quantity,status,created_by,created_at,request_id,remark)
-         VALUES (?,?,?,'draft',?,NOW(),?,?)`,
-        [body.source_inventory_id, body.target_warehouse_id, qty, user.user_id, body.request_id, body.remark ?? null]);
+      let result;
+      try {
+        const [inserted] = await connection.execute(
+          `INSERT INTO t_transfer (source_inventory_id,target_warehouse_id,quantity,status,created_by,created_at,request_id,remark)
+           VALUES (?,?,?,'draft',?,NOW(),?,?)`,
+          [body.source_inventory_id, body.target_warehouse_id, qty, user.user_id, body.request_id, body.remark ?? null]);
+        result = inserted;
+      } catch (error) {
+        // 并发同request_id：唯一键拦截，回滚后由外层按幂等重放处理，不能变成500。
+        if (isDuplicate(error, 'uk_transfer_request')) throw new HttpError(409, 'request_id 并发重复，请重试');
+        throw error;
+      }
       const [rows] = await connection.execute(transferSelect + ' WHERE t.transfer_id=?', [result.insertId]);
       return { transfer: normalizeRow(rows[0]), replayed: false };
     });
@@ -146,6 +170,29 @@ const statusMessage = {
   cancelled: '调拨单已取消，不能执行该操作'
 };
 
+// 发运前的接收条件预检查：只读，不加锁、不预留容量。
+// 目的是避免“目标仓早已停用/明显没容量还发运”；最终能否收货仍以收货事务的重新校验为准。
+async function assertReceivable(connection, warehouseId, qty) {
+  const [warehouses] = await connection.execute('SELECT * FROM t_warehouse WHERE warehouse_id=?', [warehouseId]);
+  if (!warehouses.length) throw new HttpError(404, '目标仓房不存在');
+  const warehouse = warehouses[0];
+  if (warehouse.status !== '正常')
+    throw new HttpError(409, `目标仓房当前状态为「${warehouse.status}」，不能发运`);
+  const [[used]] = await connection.execute(
+    'SELECT COALESCE(SUM(stock_quantity),0) AS total FROM t_grain_inventory WHERE warehouse_id=?', [warehouse.warehouse_id]);
+  const capacity = Number(warehouse.total_capacity);
+  if (Number(used.total) + qty > capacity + 0.000001)
+    throw new HttpError(409, `目标仓房剩余容量不足：已占用 ${Number(used.total)} 吨，容量 ${capacity} 吨，本次 ${qty} 吨`);
+  const [[depot]] = await connection.execute(
+    'SELECT total_capacity FROM t_grain_depot WHERE depot_id=?', [warehouse.depot_id]);
+  if (depot) {
+    const [[depotUsed]] = await connection.execute(
+      'SELECT COALESCE(SUM(stock_quantity),0) AS total FROM t_grain_inventory WHERE depot_id=?', [warehouse.depot_id]);
+    if (Number(depotUsed.total) + qty > Number(depot.total_capacity) + 0.000001)
+      throw new HttpError(409, `目标粮库剩余容量不足：已占用 ${Number(depotUsed.total)} 吨，总容量 ${Number(depot.total_capacity)} 吨`);
+  }
+}
+
 export async function dispatchTransfer(repository, transferId, user) {
   return withTransaction(repository, async connection => {
     const [records] = await connection.execute(
@@ -159,6 +206,7 @@ export async function dispatchTransfer(repository, transferId, user) {
     const qty = round2(record.quantity);
     if (round2(inventory.available_quantity) + 0.000001 < qty)
       throw new HttpError(409, `可用库存不足：当前可用 ${round2(inventory.available_quantity)} 吨，调拨 ${qty} 吨`);
+    await assertReceivable(connection, record.target_warehouse_id, qty);
 
     const change = await applyStockDelta(connection, { inventory, delta: -qty });
     const flowId = await writeFlow(connection, {
@@ -255,14 +303,16 @@ export async function receiveTransfer(repository, transferId, user) {
   });
 }
 
-export async function cancelTransfer(repository, transferId) {
+export async function cancelTransfer(repository, transferId, body, user) {
   return withTransaction(repository, async connection => {
     const [records] = await connection.execute(
       'SELECT * FROM t_transfer WHERE transfer_id=? FOR UPDATE', [transferId]);
     if (!records.length) throw new HttpError(404, '调拨单不存在');
     if (records[0].status !== 'draft') throw new HttpError(409, statusMessage[records[0].status] || '仅草稿调拨单可取消');
     const [updated] = await connection.execute(
-      `UPDATE t_transfer SET status='cancelled' WHERE transfer_id=? AND status='draft'`, [transferId]);
+      `UPDATE t_transfer SET status='cancelled',cancelled_by=?,cancelled_at=NOW(),cancel_reason=?
+       WHERE transfer_id=? AND status='draft'`,
+      [user.user_id, body?.reason ?? null, transferId]);
     if (!updated.affectedRows) throw new HttpError(409, '调拨单状态已变化，请刷新后重试');
     const [rows] = await connection.execute(transferSelect + ' WHERE t.transfer_id=?', [transferId]);
     return normalizeRow(rows[0]);

@@ -44,6 +44,13 @@ export async function updateDepot(repository, depotId, body) {
     const capacity = Number(quantity(body.total_capacity));
     if (Number(used[0].total) > capacity)
       throw new HttpError(409, `粮库总容量不能小于已占用容量 ${Number(used[0].total)} 吨`);
+    // 仓房分配容量合计也不能超过粮库总容量，与“仓房容量不得超过所属粮库”双向一致。
+    if (await repository.hasFoundation?.()) {
+      const [[allocated]] = await connection.execute(
+        'SELECT COALESCE(SUM(total_capacity),0) AS total FROM t_warehouse WHERE depot_id=?', [depotId]);
+      if (Number(allocated.total) > capacity + 0.000001)
+        throw new HttpError(409, `粮库总容量不能小于仓房分配容量合计 ${Number(allocated.total)} 吨`);
+    }
     try {
       await connection.execute(
         `UPDATE t_grain_depot SET depot_code=?,depot_name=?,depot_type=?,area_code=?,address=?,longitude=?,latitude=?,

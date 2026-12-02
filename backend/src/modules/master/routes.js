@@ -7,7 +7,7 @@ import {
   createInventory, createStockFlow, listStockFlows, getStockFlow,
   listInventoryThresholds, setInventoryThreshold
 } from './service.js';
-import { listStocktakes, getStocktake, createStocktake, confirmStocktake } from './stocktake.js';
+import { listStocktakes, getStocktake, createStocktake, confirmStocktake, cancelStocktake } from './stocktake.js';
 import { listTransfers, getTransfer, createTransfer, dispatchTransfer, receiveTransfer, cancelTransfer } from './transfer.js';
 
 export function masterRoutes(repository, auth) {
@@ -50,6 +50,8 @@ export function masterRoutes(repository, auth) {
   }));
   router.post('/stocktakes/:id/confirm', asyncRoute(async (req,res) =>
     ok(res, await confirmStocktake(repository, req.params.id, req.user))));
+  router.post('/stocktakes/:id/cancel', asyncRoute(async (req,res) =>
+    ok(res, await cancelStocktake(repository, req.params.id, req.body, req.user))));
 
   // 调拨：draft→in_transit→received，发运扣来源、收货增目标，两端同一事务。
   router.get('/transfers', asyncRoute(async (req,res) => ok(res, await listTransfers(repository, req.query))));
@@ -64,7 +66,7 @@ export function masterRoutes(repository, auth) {
   router.post('/transfers/:id/receive', asyncRoute(async (req,res) =>
     ok(res, await receiveTransfer(repository, req.params.id, req.user))));
   router.post('/transfers/:id/cancel', asyncRoute(async (req,res) =>
-    ok(res, await cancelTransfer(repository, req.params.id))));
+    ok(res, await cancelTransfer(repository, req.params.id, req.body, req.user))));
 
   return router;
 }

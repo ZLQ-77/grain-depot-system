@@ -150,6 +150,7 @@ npm.cmd run test:mysql    # 真实库：出入库同事务、幂等、库存不�
 | `POST /api/stocktakes` | `stocktake:create` | 制单，只快照账面数，**不改库存** |
 | `GET /api/stocktakes/{id}` | `stocktake:read` | 详情 |
 | `POST /api/stocktakes/{id}/confirm` | `stocktake:confirm` | 确认并调账 |
+| `POST /api/stocktakes/{id}/cancel` | `stocktake:create` | 作废草稿单，不动库存、不写流水；请求体 `{reason}` 可省略 |
 
 请求：
 
@@ -164,7 +165,7 @@ npm.cmd run test:mysql    # 真实库：出入库同事务、幂等、库存不�
 - 同一单不能重复确认（状态条件更新 + 关联唯一键双保险），第二次返回 **409**。
 - 盘盈受仓房容量和粮库总容量限制，超限返回 **409**。
 
-返回字段：`stocktake_id`、`inventory_id`、`depot_id`、`depot_name`、`warehouse_id`、`warehouse_name`、`material_id`、`material_name`、`book_quantity`、`actual_quantity`、`difference_quantity`、`reason`、`status`、`created_by`、`created_by_name`、`confirmed_by`、`confirmed_by_name`、`created_at`、`confirmed_at`、`request_id`、`adjust_flow_id`。
+返回字段：`stocktake_id`、`inventory_id`、`depot_id`、`depot_name`、`warehouse_id`、`warehouse_name`、`material_id`、`material_name`、`book_quantity`、`actual_quantity`、`difference_quantity`、`reason`、`status`、`created_by`、`created_by_name`、`confirmed_by`、`confirmed_by_name`、`created_at`、`confirmed_at`、`request_id`、`adjust_flow_id`、`cancelled_by`、`cancelled_by_name`、`cancelled_at`、`cancel_reason`。
 
 确认成功额外返回 `flow_id`（差额为 0 时为 `null`）。
 
@@ -186,13 +187,16 @@ npm.cmd run test:mysql    # 真实库：出入库同事务、幂等、库存不�
 ```
 
 - 状态机：`draft → in_transit → received`；只有 `draft` 可 `cancel`。
+- 取消会记录 `cancelled_by`、`cancelled_at`、`cancel_reason`（请求体 `{reason}` 可省略），详情与列表都会返回 `cancelled_by_name`。
 - 同仓调拨直接 **409**；跨库与仓间共用同一流程。
 - 品种取来源库存的 `material_id`，**不由前端传**；目标库存按（目标仓房 × 同品种）自动查找，不存在时建零余额行。
 - 发运扣 `stock_quantity` 与 `available_quantity`，可用不足返回 **409**；收货按目标仓房容量、目标粮库总容量校验，超限返回 **409**。
-- 发运与收货各写一条流水（`TRF-<调拨单ID>-OUT` / `TRF-<调拨单ID>-IN`）并挂 `t_business_flow_ref` 的 `dispatch` / `receipt`；收货失败整笔回滚，单据仍在途。
-- 两端在同一事务内完成，锁顺序固定为「粮库→仓房→库存」。
+- 发运与收货各写一条流水（`TRF-<调拨单ID>-OUT` / `TRF-<调拨单ID>-IN`）并挂 `t_business_flow_ref` 的 `dispatch` / `receipt`。
+- **发运与收货是两个独立事务，不是在途两端包在一个事务里**：发运事务保证「来源库存 + 出库流水 + 单据状态」一致；收货事务保证「目标库存 + 入库流水 + 单据状态」一致；两阶段通过在途状态衔接。任一步失败只回滚该步，单据保持进入该步前的状态。
+- 发运前会做接收条件**预检查**（目标仓房状态、目标仓房剩余容量、目标粮库剩余容量）。预检查只读、不加锁、**不预留容量**，不保证最终一定收得动；收货阶段会重新校验容量与状态，失败返回 409，单据留在在途。
+- 锁顺序固定为「粮库→仓房→库存」；预检查不加锁，避免与收货互等。
 
-返回字段：`transfer_id`、`source_inventory_id`、`source_depot_id`、`source_depot_name`、`source_warehouse_id`、`source_warehouse_name`、`material_id`、`material_name`、`target_warehouse_id`、`target_depot_id`、`target_depot_name`、`target_warehouse_name`、`quantity`、`status`、`created_by`、`created_by_name`、`dispatched_by`、`dispatched_by_name`、`received_by`、`received_by_name`、`created_at`、`dispatched_at`、`received_at`、`request_id`、`remark`、`dispatch_flow_id`、`receipt_flow_id`。
+返回字段：`transfer_id`、`source_inventory_id`、`source_depot_id`、`source_depot_name`、`source_warehouse_id`、`source_warehouse_name`、`material_id`、`material_name`、`target_warehouse_id`、`target_depot_id`、`target_depot_name`、`target_warehouse_name`、`quantity`、`status`、`created_by`、`created_by_name`、`dispatched_by`、`dispatched_by_name`、`received_by`、`received_by_name`、`created_at`、`dispatched_at`、`received_at`、`request_id`、`remark`、`dispatch_flow_id`、`receipt_flow_id`、`cancelled_by`、`cancelled_by_name`、`cancelled_at`、`cancel_reason`。
 
 发运成功额外返回 `flow_id`；收货成功额外返回 `flow_id` 与 `target_inventory_id`。
 
@@ -202,10 +206,16 @@ npm.cmd run test:mysql    # 真实库：出入库同事务、幂等、库存不�
 2. 每条库存变动必定对应一条 `t_stock_flow`；盘存差额为 0 是唯一不产生流水的情况。
 3. 盘存、调拨产生的流水通过 `t_business_flow_ref` 与单据一一对应，`(business_type,business_id,phase)` 唯一，重复办理会被数据库挡住。
 4. 企业总量 = 各仓 `stock_quantity` 之和 + 在途量；在途量 = `t_transfer.status='in_transit'` 的 `quantity` 之和。
+5. **建草稿不是库存预留**：草稿不扣库存、不占可用量，同一库存可以建出合计超过可用量的多张草稿，最终在发运时按当时可用量校验。页面必须写明这一点，不能把“已创建调拨单”当成“库存已锁定”。
+6. 作废盘存单、取消调拨单都只改状态与审计字段，**不产生流水、不改库存**；已确认盘存单与已发运调拨单不可作废/取消。
 
 ### 9.4 给 4号
 
-- 页面：盘存单列表/新建/确认；调拨单列表/新建/发运/收货/取消。
+- 页面：盘存单列表/新建/确认/作废；调拨单列表/新建/发运/收货/取消。
+- 列表筛选（两端一致，汇总与列表用同一份条件）：
+  - 盘存：`status`、`warehouse_id`、`material_id`、`start_time`、`end_time`、`keyword`（单号或原因）
+  - 调拨：`status`、`direction`（`in`=待本库收货、`out`=本库调出，必须与 `depot_id` 同时用）、`source_warehouse_id`、`target_warehouse_id`、`material_id`、`start_time`、`end_time`、`keyword`（单号或备注）
+- “待本库收货”= `direction=in&status=in_transit`；“草稿盘存”= `status=draft`。
 - 按钮按权限显示：盘存制单与确认 = 粮库管理员；调拨创建与发运 = 已授权调度员；收货 = **目标粮库**仓管；系统管理员对这两块只有只读权限。
 - 新建盘存单只需选库存记录 + 填实盘数 + 原因；账面数和差额由后端返回，不要自己算。
 - 调拨单要同时显示调出仓房和调入仓房（`source_warehouse_name` / `target_warehouse_name`），不能只显示粮库。
@@ -216,7 +226,22 @@ npm.cmd run test:mysql    # 真实库：出入库同事务、幂等、库存不�
 - 内部调拨**不是**对外采购或销售，报表要按 `t_business_flow_ref` 识别 `TRF-*-OUT/IN`、`STK-*-ADJ`，不能与普通出入库一起算成企业进出量。
 - 在途量直接取 `GET /api/transfers?depot_id=` 返回的 `summary.in_transit_quantity`，或自行汇总 `t_transfer.status='in_transit'`。
 - 企业总库存 = `SUM(t_grain_inventory.stock_quantity)` + 在途量，不要只算在库量。
+- **调拨在地图上的精度**：`t_warehouse` 没有经纬度，不要为了画线去补假坐标。跨库调拨用 `source_depot_id → target_depot_id` 连线；同库仓间调拨用同一个粮库点位画一个小环或极短偏移线，并标注“仓间调拨 N 吨”。调拨单不是固定运输路线，**不要写入 `t_route`**（那里是带路况的常态路线，写入会污染路线统计）；用调拨单起终点画示意虚线即可，图例里注明“示意，非导航路径”。
 
 ### 9.6 给 7号
 
-可执行验收项：盘亏/盘盈调账后库存与流水一致、差额为 0 不产生流水、重复确认 409、确认前账面变化 409、调拨三状态流转、同仓拒绝、重复发运/收货 409、收货超容整笔回滚、在途守恒（发运后在库量减少、收货后企业总量不变）、仓管越权 403、管理员无调拨/盘存权限 403。
+可执行验收项：盘亏/盘盈调账后库存与流水一致、差额为 0 不产生流水、重复确认 409、确认前账面变化 409、调拨三状态流转、同仓拒绝、重复发运/收货 409、在途守恒（发运后在库量减少、收货后企业总量不变）、仓管越权 403、管理员无调拨/盘存权限 403。
+
+本轮整改后新增可验收项（`backend/integration/mysql-consistency.test.js` 已覆盖）：
+
+- 同一 `request_id` 同内容并发提交 5 次：全部 200，仅 1 条新建、4 条重放，不出现 500；不同内容 409。
+- 粮库总容量不能改到低于仓房分配容量合计（双向约束）。
+- 目标仓房停用、目标仓房/粮库剩余容量不足时，发运即 409，库存不动。
+- 预检查通过但收货前容量被占用：收货 409，单据留在在途。
+- 同一盘存单并发确认、同一调拨单并发发运/收货：一次 200、一次 409。
+- 流水写入失败（request_id 冲突）时整笔回滚：库存不变、单据状态不变。
+- 盘存作废与调拨取消记录操作人、时间、原因；已确认/已发运单据不可作废/取消。
+
+### 9.7 升级说明（003）
+
+盘存作废与调拨取消的审计字段由 `backend/scripts/operations-lib.js` 单独升级，记录到 `t_foundation_migration` 的 `003_stocktake_transfer_ops`。**拉取本轮代码后必须执行一次 `npm.cmd run db:migrate`**，否则 `t_stocktake`/`t_transfer` 缺少 `cancelled_by`、`cancelled_at`、`cancel_reason`，盘存与调拨查询会报列不存在。001/002 的 SQL 文件未改动。

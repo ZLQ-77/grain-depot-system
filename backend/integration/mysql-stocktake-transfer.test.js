@@ -11,6 +11,7 @@ import { createRepository } from '../src/data/repository.js';
 import { hashPassword } from '../src/shared/password.js';
 import { migrateDatabase } from '../scripts/migration-lib.js';
 import { upgradeFoundation } from '../scripts/foundation-lib.js';
+import { upgradeOperations } from '../scripts/operations-lib.js';
 
 test('2号：盘存调账与调拨全流程，库存与流水一致', async () => {
   const { database, connectionLimit, ...options } = config.db;
@@ -24,6 +25,7 @@ test('2号：盘存调账与调拨全流程，库存与流水一致', async () =
     await admin.query(await readFile(new URL('../../database/seed.sql', import.meta.url), 'utf8'));
     await migrateDatabase(admin, { backup: false, log: () => {} });
     await upgradeFoundation(admin, { backup: false, log: () => {} });
+    await upgradeOperations(admin, { log: () => {} });
 
     const users = [
       [1, 'admin', '系统管理员', '系统管理员'],
@@ -233,7 +235,7 @@ test('2号：盘存调账与调拨全流程，库存与流水一致', async () =
     assert.match(shortDispatch.data.message, /可用库存不足/);
     assert.equal(Number((await stock(1)).stock_quantity), 7070, '发运失败不得扣减库存');
 
-    /* ---------- 目标仓容量：收货失败必须整体回滚 ---------- */
+    /* ---------- 目标仓容量：发运前预检查直接拦住 ---------- */
     const warehouses3 = await call('admin', 'GET', '/warehouses?depot_id=3&page_size=100');
     const smallWarehouse = warehouses3.data.data.items.find(item => item.warehouse_code === 'RESERVE-3');
     assert.ok(smallWarehouse);
@@ -241,12 +243,11 @@ test('2号：盘存调账与调拨全流程，库存与流水一致', async () =
       source_inventory_id: '1', target_warehouse_id: smallWarehouse.warehouse_id, quantity: '5500.00', request_id: 'trf-cap-001'
     });
     assert.equal(overCapacity.status, 200);
-    assert.equal((await call('dispatcher', 'POST', `/transfers/${overCapacity.data.data.transfer_id}/dispatch`)).status, 200);
-    const rejectedReceive = await call('keeper3', 'POST', `/transfers/${overCapacity.data.data.transfer_id}/receive`);
-    assert.equal(rejectedReceive.status, 409);
-    assert.match(rejectedReceive.data.message, /超出仓房容量/);
-    const stillTransit = await call('keeper3', 'GET', `/transfers/${overCapacity.data.data.transfer_id}`);
-    assert.equal(stillTransit.data.data.status, 'in_transit', '收货失败不得改状态');
+    const overDispatch = await call('dispatcher', 'POST', `/transfers/${overCapacity.data.data.transfer_id}/dispatch`);
+    assert.equal(overDispatch.status, 409, '明显超过目标仓容量的调拨不得发运');
+    assert.match(overDispatch.data.message, /目标仓房剩余容量不足/);
+    assert.equal(Number((await stock(1)).stock_quantity), 7070, '预检查失败不得扣库存');
+    assert.equal((await call('dispatcher', 'GET', `/transfers/${overCapacity.data.data.transfer_id}`)).data.data.status, 'draft');
 
     /* ---------- 列表与权限收口 ---------- */
     assert.equal((await call('admin', 'POST', '/transfers', {
@@ -267,8 +268,8 @@ test('2号：盘存调账与调拨全流程，库存与流水一致', async () =
     // 每一条库存变动都必须能在流水中找到，且盘存/调拨流水都有单据关联。
     const [[flowSum]] = await admin.execute('SELECT COUNT(*) AS n FROM t_stock_flow');
     const [[refSum]] = await admin.execute('SELECT COUNT(*) AS n FROM t_business_flow_ref');
-    // 盘亏、盘盈、正常调拨发运、正常调拨收货、超容调拨发运（收货被拒，无关联）
-    assert.equal(Number(refSum.n), 5, '每笔成功调账或调拨动作各一条关联流水');
+    // 盘亏、盘盈、正常调拨发运、正常调拨收货；失败或取消的单据不产生关联流水
+    assert.equal(Number(refSum.n), 4, '每笔成功调账或调拨动作各一条关联流水');
     assert.ok(Number(flowSum.n) >= Number(refSum.n));
   } finally {
     config.db.database = database;
