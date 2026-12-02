@@ -298,3 +298,5 @@ test('上一有效报价只取同序列、更早、已审核的最近一条', ()
   const previous = previousApproved(rows, record);
   assert.equal(previous.price_id, '2');
 });
+
+test('高德正式响应 paths/steps/tmcs 字段适配，不伪造拥堵指数',()=>{const out=normalizeTraffic({route:{paths:[{distance:'123000',cost:{duration:'7200'},steps:[{tmcs:[{tmc_status:'拥堵',tmc_distance:'5000'}]}]}]}},{route,startDepot,endDepot});assert.equal(out.distance_km,123);assert.equal(out.duration_min,120);assert.equal(out.condition,'拥堵');assert.equal(out.segments[0].distance_m,5000);assert.equal(out.congestion_index,null);});

@@ -90,11 +90,11 @@ function coordinate(depot, label) {
 
 // 高德返回 -> 系统统一字段。普通驾车规划结果，明确标注未考虑货车限高限重。
 export function normalizeTraffic(data, { route, startDepot, endDepot, now = isoNow() } = {}) {
-  const path = data?.route || {};
-  const segments = (Array.isArray(path.tmcs) ? path.tmcs : []).map(segment => ({
-    status: String(segment.status || '未知'),
+  const path = data?.route?.paths?.[0] || data?.route || {};
+  const segments = (Array.isArray(path.steps)?path.steps.flatMap(step=>Array.isArray(step.tmcs)?step.tmcs:step.tmcs?[step.tmcs]:[]):Array.isArray(path.tmcs)?path.tmcs:[]).map(segment => ({
+    status: String(segment.tmc_status || segment.status || '未知'),
     direction: String(segment.direction || ''),
-    distance_m: toNumber(segment.distance),
+    distance_m: toNumber(segment.tmc_distance ?? segment.distance),
     // 高德 polyline 为 GCJ02，转回系统 WGS84 后再给前端叠加地图。
     polyline_wgs84: segment.polyline ? parseAmapPolyline(segment.polyline) : null
   }));
@@ -111,10 +111,8 @@ export function normalizeTraffic(data, { route, startDepot, endDepot, now = isoN
     // 人工状态与供应商状态分别保留，方便解释两者差异；本条为供应商数据。
     manual_status: null,
     manual_reason: null,
-    supplier_status: status,
-    congestion_index: segments.length
-      ? Number((segments.reduce((sum, s) => sum + (SEGMENT_SEVERITY[s.status] ?? 0), 0) / (segments.length * 4)).toFixed(4))
-      : null,
+    supplier_status: status,condition:status,source:'高德路径规划2.0',observed_at:now,
+    congestion_index: null,
     distance_km: distanceM === null ? null : Number((distanceM / 1000).toFixed(2)),
     duration_min: durationS === null ? null : Number((durationS / 60).toFixed(2)),
     segments,
@@ -155,7 +153,7 @@ export function manualTraffic(route) {
     route_id: String(route.route_id),
     start_depot_id: String(route.start_depot_id ?? ''),
     end_depot_id: String(route.end_depot_id ?? ''),
-    status: '临时封闭',
+    status:'临时封闭',condition:'临时封闭',source:'人工维护',observed_at:isoNow(),
     // 人工状态与供应商状态分别保留：本条只有人工结论，供应商状态为空。
     manual_status: '临时封闭',
     manual_reason: String(route.remark || '人工维护的临时封闭状态'),
@@ -255,7 +253,7 @@ export function unavailable(kind, key, message, { now = isoNow() } = {}) {
     ...key,
     available: false,
     error_message: String(message || '外部数据源不可用').slice(0, 200),
-    data_source: 'unavailable',
+    data_source:'unavailable',source:'unavailable',status:'unavailable',condition:'暂无观测',observed_at:null,
     update_time: now
   };
 }

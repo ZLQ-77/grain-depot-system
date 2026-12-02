@@ -63,7 +63,7 @@ test('已实现接口可识别，未实现接口及缺失字段仍禁止启用',
   assert.equal(supports(spec, 'post', supplemental.samples, {body:['unrecognized_field']}), false);
   assert.equal(supports(spec, 'get', '/monitoring/latest', { query: ['depot_id'] }), true);
   assert.equal(supports(spec, 'get', '/monitoring/latest', { query: ['warehouse_id'] }), false);
-  assert.equal(responseFields(spec, supplemental.weather, ['source', 'observed_at', 'status']), false);
+  assert.equal(responseFields(spec, supplemental.weather, ['source', 'observed_at', 'status']), true);
   assert.equal(responseFields(spec, '/warehouses', ['warehouse_id', 'warehouse_name'], { list: true }), true);
 });
 
