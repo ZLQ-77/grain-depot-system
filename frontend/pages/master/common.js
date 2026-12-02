@@ -22,7 +22,13 @@ export function h(tag, attrs = {}, ...children) {
 // 表单项：label + input/select。options 传入 [[value, label], ...] 时渲染 select。
 export function field(label, name, opts = {}) {
   const attrs = { name, ...(opts.attrs || {}) };
-  const control = h(opts.tag || 'input', attrs);
+  const tag = opts.tag || 'input';
+  const labelText = String(label || '').replace(/\s*\*\s*$/, '').trim();
+  // 组长意见：设备编号/关键词这类空输入框补齐暗灰色占位提示，与右侧时间框一致。
+  if (tag === 'input' && attrs.type !== 'datetime-local' && !attrs.placeholder && labelText) {
+    attrs.placeholder = '请输入' + labelText;
+  }
+  const control = h(tag, attrs);
   for (const [value, text] of opts.options || []) {
     control.append(h('option', { value, text }));
   }
@@ -41,7 +47,7 @@ export function field(label, name, opts = {}) {
       sync();
       control.form?.addEventListener('reset', () => queueMicrotask(sync));
     });
-    return h('label', {text:label}, h('span',{class:'date-control'},control,h('span',{class:'date-placeholder','aria-hidden':'true'},'请选择'+label.replace(/\s*\*$/, ''))));
+    return h('label', {text:label}, h('span',{class:'date-control'},control,h('span',{class:'date-placeholder','aria-hidden':'true'},'请选择'+labelText)));
   }
   return h('label', { text: label }, control);
 }
@@ -59,6 +65,15 @@ export function params(obj) {
   return p.toString();
 }
 
+// 状态列胶囊配色：先判否定词，避免"不可用"被"可用"抢先匹配。
+function statusClass(text) {
+  if (/无效|异常|告警|报警|超阈|故障|严重/.test(text)) return 'status-alarm';
+  if (/过期|延迟|在途|运输中|处理中|待处理|预警|偏高|偏低|维护中/.test(text)) return 'status-in_transit';
+  if (/不可用|草稿|已作废|已取消|停用|离线/.test(text)) return 'status-draft';
+  if (/有效|正常|已确认|已收货|已恢复|可用|已更新|在线|空闲|已通过/.test(text)) return 'status-confirmed';
+  return 'status-draft';
+}
+
 // columns: [['depot_name','粮库名称'], ...]；rows 里可以放 DOM 节点作为单元格
 export function table(columns, rows) {
   const t = h('table');
@@ -74,9 +89,13 @@ export function table(columns, rows) {
   for (const row of rows) {
     const line = h('tr');
     if (row.is_low === true) line.className = 'low';
-    for (const [key] of columns) {
+    for (const [key, label] of columns) {
       const value = row[key];
-      line.append(h('td', {}, value && value.nodeType ? value : (value ?? '—')));
+      if (value && value.nodeType) { line.append(h('td', {}, value)); continue; }
+      const text = value ?? '—';
+      // 组长意见："数据状态"等状态列改成带圆点的胶囊徽章，正常/在途/异常分色。
+      const isStatus = /(状态|有效性)$/.test(String(label)) && typeof text === 'string' && text !== '—';
+      line.append(h('td', {}, isStatus ? h('span', { class: 'status-badge ' + statusClass(text), text }) : text));
     }
     tbody.append(line);
   }
