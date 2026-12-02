@@ -6,6 +6,8 @@ import { listRisks, evaluatePriceRisk } from '../src/modules/risks/service.js';
 import { unavailable } from '../src/modules/external/service.js';
 
 const threshold = { temperature_min: 10, temperature_max: 25, humidity_min: 40, humidity_max: 70 };
+// 固定的参考"当前时间"，与下面固化的样本时间配套，避免测试受真实系统时间影响。
+const NOW = Date.parse('2026-12-02T12:00:00.000Z');
 
 function sample(temp, hum, time = '2026-12-02T08:00:00.000Z') {
   return { temperature: temp, humidity: hum, collect_time: time, device_code: 'T1' };
@@ -13,13 +15,13 @@ function sample(temp, hum, time = '2026-12-02T08:00:00.000Z') {
 
 test('严格超限才告警：等于阈值算正常', () => {
   const alarms = [];
-  evaluateWarehouseSample({ alarms, threshold, sample: sample(25, 70), warehouseId: '1', depotId: '1' });
+  evaluateWarehouseSample({ alarms, threshold, sample: sample(25, 70), warehouseId: '1', depotId: '1', now: NOW });
   assert.equal(alarms.length, 0, '等于上下限不应触发告警');
 });
 
 test('温度湿度是两个独立事件，活跃键按仓房区分', () => {
   const alarms = [];
-  evaluateWarehouseSample({ alarms, threshold, sample: sample(30, 80), warehouseId: '5', depotId: '1' });
+  evaluateWarehouseSample({ alarms, threshold, sample: sample(30, 80), warehouseId: '5', depotId: '1', now: NOW });
   assert.equal(alarms.length, 2);
   assert.deepEqual(alarms.map(a => a.kind).sort(), ['humidity', 'temperature']);
   assert.ok(alarms.every(a => a.active_key.endsWith(':warehouse:5')));
@@ -28,7 +30,7 @@ test('温度湿度是两个独立事件，活跃键按仓房区分', () => {
 
 test('持续超限只更新不新增，恢复正常清除活跃键并保留历史', () => {
   const alarms = [];
-  const base = { alarms, threshold, warehouseId: '1', depotId: '1' };
+  const base = { alarms, threshold, warehouseId: '1', depotId: '1', now: NOW };
   evaluateWarehouseSample({ ...base, sample: sample(30, 50, '2026-12-02T08:00:00.000Z') });
   assert.equal(alarms.length, 1);
   const first = alarms[0];
@@ -45,7 +47,7 @@ test('持续超限只更新不新增，恢复正常清除活跃键并保留历�
 
 test('迟到历史数据不清除较新告警', () => {
   const alarms = [];
-  const base = { alarms, threshold, warehouseId: '1', depotId: '1' };
+  const base = { alarms, threshold, warehouseId: '1', depotId: '1', now: NOW };
   evaluateWarehouseSample({ ...base, sample: sample(30, 50, '2026-12-02T09:00:00.000Z') });
   evaluateWarehouseSample({ ...base, sample: sample(20, 50, '2026-12-02T08:00:00.000Z') });
   assert.equal(alarms[0].status, 'active', '迟到正常数据不能清除较新告警');

@@ -47,6 +47,29 @@ test('迟到历史数据不清除较新告警',()=>{
   assert.equal(late.alarms[0].status,'active');
 });
 
+test('【复现修复】告警恢复后补录更早的超限样本不得重新打开告警',()=>{
+  // 报警 -> 恢复正常（今天10:05） -> 补录昨天的高温超限样本 -> 当前仍应为 recovered。
+  const raised = applySample([], threshold, sample({ temperature:25, collect_time:'2026-11-30T10:00:00+08:00' }), Date.now(), nextId);
+  const recovered = applySample(raised.alarms, threshold, sample({ temperature:15, iot_id:'11', collect_time:'2026-11-30T10:05:00+08:00' }), Date.now(), nextId);
+  assert.equal(recovered.alarms[0].status,'recovered');
+  const backfill = applySample(recovered.alarms, threshold, sample({ temperature:30, iot_id:'12', collect_time:'2026-11-29T09:00:00+08:00' }), Date.now(), nextId);
+  assert.equal(backfill.inserts.length,0,'补录历史超限不应创建新告警');
+  assert.equal(backfill.updates.length,0,'补录历史超限不应改动当前告警');
+  assert.equal(backfill.alarms[0].status,'recovered','当前状态应保持恢复');
+});
+
+test('【复现修复】未来时间的样本不参与当前状态计算',()=>{
+  const future = '2099-01-01T00:00:00+08:00';
+  const result = applySample([], threshold, sample({ temperature:99, humidity:99, collect_time:future }), Date.now(), nextId);
+  assert.equal(result.inserts.length,0,'未来时间不应触发告警');
+  // 监测查询也须把未来脏数据排除在"最新采样"之外。
+  const snapshot = { depots:[{ depot_id:'1' }], envThresholds:[{ ...threshold, threshold_id:'1', depot_id:'1', updated_by:'1', update_time:'' }],
+    iot:[{ iot_id:'9', depot_id:'1', temperature:99, humidity:99, collect_time:future, data_status:'正常' }], alarms:[] };
+  const view = buildMonitoringLatest(snapshot, {}, Date.now());
+  assert.equal(view.items[0].latest_iot,null,'未来时间的脏采样不应成为最新采样');
+  assert.notEqual(view.items[0].temperature_status,'high');
+});
+
 test('未配置阈值返回unconfigured，无数据返回no_data',()=>{
   const data = buildMonitoringLatest({ depots:[{ depot_id:'1' }], iot:[], envThresholds:[], alarms:[] });
   assert.equal(data.items[0].temperature_status,'unconfigured');

@@ -2,6 +2,8 @@
 // 严格按1号约定：使用t_warehouse_environment_threshold；活跃键 temperature:warehouse:<id> / humidity:warehouse:<id>，
 // 不复用旧depot级告警；阈值严格超出才告警，等于阈值算正常。
 import { HttpError } from '../../shared/http.js';
+import { parseTime } from '../gis/service.js';
+import { decideAlarmTransition, isFutureSample } from '../alarms/service.js';
 
 const KIND_FIELDS = {
   temperature: { value: 'temperature', min: 'temperature_min', max: 'temperature_max', label: '温度' },
@@ -39,37 +41,43 @@ export function evaluateWarehouseSample({ alarms, threshold, sample, warehouseId
   const created = [];
   const updated = [];
   const sampleTime = sample.collect_time ? Date.parse(sample.collect_time) : now;
+  // 未来时间的异常样本不参与当前状态计算（采集入口也会拒绝）。
+  if (isFutureSample(sampleTime, now)) return { created, updated };
   for (const kind of Object.keys(KIND_FIELDS)) {
     const value = decimal(sample[KIND_FIELDS[kind].value], KIND_FIELDS[kind].label);
     const hit = violated(kind, value, threshold);
     const key = activeKey(kind, warehouseId);
     const existing = alarms.find(item => item.active_key === key && item.status === 'active');
-    if (!hit) {
-      if (existing) {
-        // 迟到的历史正常数据不能清除较新的告警：只有采样时间不早于告警最近采样时间才恢复。
-        const existingTime = Date.parse(existing.last_sample_time || existing.triggered_at || 0);
-        if (sampleTime >= existingTime) {
-          existing.status = 'recovered';
-          existing.recovered_at = beijingStamp(now);
-          existing.updated_at = beijingStamp(now);
-          existing.latest_value = value;
-          existing.active_key = '';
-          updated.push(existing);
-        }
-      }
+    // 历史补录防御：比较范围是该仓房该类别所有告警（含已恢复）的最新样本时间，
+    // 不能只看活跃告警，否则已恢复告警会被更早的越界补录重新打开。
+    let lastSampleMs = NaN;
+    for (const item of alarms) {
+      if (item.kind !== kind || String(item.warehouse_id ?? '') !== String(warehouseId)) continue;
+      const itemTime = parseTime(item.last_sample_time);
+      if (Number.isFinite(itemTime) && (!Number.isFinite(lastSampleMs) || itemTime > lastSampleMs)) lastSampleMs = itemTime;
+    }
+    const decision = decideAlarmTransition({
+      active: existing, lastSampleMs, violated: !!hit, lower: threshold[KIND_FIELDS[kind].min],
+      upper: threshold[KIND_FIELDS[kind].max], sampleTimeMs: sampleTime, nowMs: now
+    });
+    if (decision.action === 'updated') {
+      existing.latest_value = value;
+      existing.last_value = value;
+      existing.last_sample_time = beijingStamp(sampleTime);
+      existing.updated_at = beijingStamp(now);
+      updated.push(existing);
       continue;
     }
-    if (existing) {
-      // 持续超限只更新最近值，不新增；迟到的历史数据不能清除较新告警。
-      if (sampleTime >= Date.parse(existing.last_sample_time || existing.triggered_at || 0)) {
-        existing.latest_value = value;
-        existing.last_value = value;
-        existing.last_sample_time = beijingStamp(sampleTime);
-        existing.updated_at = beijingStamp(now);
-        updated.push(existing);
-      }
+    if (decision.action === 'recovered') {
+      existing.status = 'recovered';
+      existing.recovered_at = beijingStamp(now);
+      existing.updated_at = beijingStamp(now);
+      existing.latest_value = value;
+      existing.active_key = '';
+      updated.push(existing);
       continue;
     }
+    if (decision.action !== 'created') continue;
     const alarm = {
       alarm_id: nextId('alarms', 'alarm_id'),
       kind,
@@ -112,7 +120,11 @@ export function toWarehouseThresholdView(row) {
 
 export function buildWarehouseMonitoring({ warehouse, threshold, snapshot, now = Date.now() }) {
   const warehouseId = String(warehouse.warehouse_id);
-  const iot = (snapshot.iot || []).filter(row => String(row.warehouse_id || '') === warehouseId);
+  const iot = (snapshot.iot || []).filter(row => {
+    if (String(row.warehouse_id || '') !== warehouseId) return false;
+    const time = Date.parse(row.collect_time);
+    return Number.isFinite(time) && !isFutureSample(time, now);
+  });
   const latest = iot.slice().sort((a, b) => Date.parse(b.collect_time) - Date.parse(a.collect_time))[0] || null;
   const alarms = (snapshot.alarms || []).filter(row =>
     String(row.warehouse_id || '') === warehouseId && row.status === 'active');

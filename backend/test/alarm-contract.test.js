@@ -10,6 +10,19 @@ function fakeConnection() {
     rows,
     async execute(sql, params = []) {
       const text = sql.replace(/\s+/g,' ').trim();
+      if(/^SELECT depot_id FROM t_grain_depot/i.test(text)) {
+        return [[], []]; // 对象级行锁：测试连接无需真实加锁，返回空结果即可
+      }
+      if(/^SELECT MAX\(last_sample_time\)/i.test(text)) {
+        const depotId = params[0], kind = params[1], inventoryId = params[2];
+        let latest = null;
+        for (const row of rows) {
+          if (String(row.depot_id) !== String(depotId) || row.kind !== kind) continue;
+          if (inventoryId !== undefined && String(row.inventory_id) !== String(inventoryId)) continue;
+          if (row.last_sample_time && (!latest || row.last_sample_time > latest)) latest = row.last_sample_time;
+        }
+        return [[{ latest }], []];
+      }
       if(/^SELECT/i.test(text)) {
         const key = params[0];
         return [rows.filter(row => row.active_key === key).map(row => ({...row})), []];
@@ -84,6 +97,22 @@ test('等于阈值与迟到数据不产生变化，未配置阈值不触发事�
  assert.equal(connection.rows[0].status,'active');
  assert.deepEqual(await syncAlarm(connection,event({value:'30',lower_limit:null,upper_limit:null,sample_time:'2026-11-30 10:04:00'})),{action:'unchanged',alarm_id:null});
  assert.equal(connection.rows.length,1);
+});
+
+test('【复现修复】恢复后补录历史超限不重开告警（共用入口）',async()=>{
+ const connection = fakeConnection();
+ assert.deepEqual(await syncAlarm(connection,event()),{action:'created',alarm_id:'1'});
+ assert.deepEqual(await syncAlarm(connection,event({value:'15',sample_time:'2026-11-30 10:02:00'})),{action:'recovered',alarm_id:'1'});
+ // 补录更早的超限样本：应被历史补录防御拦截，不新建、不改动已恢复告警。
+ assert.deepEqual(await syncAlarm(connection,event({value:'30',sample_time:'2026-11-29 09:00:00'})),{action:'unchanged',alarm_id:null});
+ assert.equal(connection.rows.length,1);
+ assert.equal(connection.rows[0].status,'recovered');
+});
+
+test('【复现修复】未来时间的告警事件不参与状态计算',async()=>{
+ const connection = fakeConnection();
+ assert.deepEqual(await syncAlarm(connection,event({value:'30',sample_time:'2099-01-01 00:00:00'})),{action:'unchanged',alarm_id:null});
+ assert.equal(connection.rows.length,0);
 });
 
 test('库存告警只用下限，温湿度同库两个类别各自独立',async()=>{

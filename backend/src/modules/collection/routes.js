@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { resourceRoutes } from '../resources.js';
 import { asyncRoute, HttpError, ok } from '../../shared/http.js';
-import { evaluateSample } from '../monitoring/service.js';
+import { recordIotSample, recordIotBatch, validateCollectTime } from './service.js';
 
 export function collectionRoutes(repository, auth) {
   const router = Router();
@@ -14,17 +14,17 @@ export function collectionRoutes(repository, auth) {
     return snapshot;
   };
 
-  // 粮情采集：写入一条 iot 后推进温湿度告警状态机。
+  // 粮情采集：采集记录与温湿度告警在同一事务内写入，失败全部回滚。
   const createIot = asyncRoute(async (req,res) => {
-    await requireDepot(req.body.depot_id);
+    const snapshot = await requireDepot(req.body.depot_id);
     const record = {
       iot_id:repository.nextId('iot','iot_id'), depot_id:String(req.body.depot_id),
       device_code:req.body.device_code, temperature:req.body.temperature, humidity:req.body.humidity,
       collect_time:req.body.collect_time || new Date().toISOString(), data_status:'正常'
     };
-    await repository.insertRow('iot',record);
-    await evaluateSample(repository,record);
-    ok(res,record);
+    validateCollectTime(record.collect_time);
+    const saved = await recordIotSample(repository, record, { snapshot });
+    ok(res, saved);
   });
 
   const createWeather = asyncRoute(async (req,res) => {
@@ -34,6 +34,7 @@ export function collectionRoutes(repository, auth) {
       wind_level:req.body.wind_level || '', collect_time:req.body.collect_time || new Date().toISOString(),
       data_source:req.body.data_source || '人工录入'
     };
+    validateCollectTime(record.collect_time);
     await repository.insertRow('weather',record);
     ok(res,record);
   });
@@ -47,6 +48,7 @@ export function collectionRoutes(repository, auth) {
       longitude:req.body.longitude, latitude:req.body.latitude, speed:req.body.speed ?? 0,
       transport_status:req.body.transport_status, update_time:req.body.update_time || new Date().toISOString()
     };
+    validateCollectTime(record.update_time, Date.now(), '定位时间');
     await repository.insertRow('locations',record);
     ok(res,record);
   });
@@ -62,20 +64,19 @@ export function collectionRoutes(repository, auth) {
       humidity_max:Number(threshold.humidity_max), humidity_min:Number(threshold.humidity_min)
     } : { temperature_max:28, temperature_min:10, humidity_max:70, humidity_min:40 };
     const now = Date.now();
-    const created = [];
+    const records = [];
     for (let i = 0; i < count; i++) {
       const over = i % 2 === 1;
-      const record = {
+      records.push({
         iot_id:repository.nextId('iot','iot_id'), depot_id:depotId, device_code:`SIM-${depotId}`,
         temperature:Number((over ? base.temperature_max + 2.5 : (base.temperature_min + base.temperature_max)/2).toFixed(2)),
         humidity:Number((over ? base.humidity_min - 3 : (base.humidity_min + base.humidity_max)/2).toFixed(2)),
         collect_time:new Date(now - (count - 1 - i) * 1000).toISOString(), data_status:'正常'
-      };
-      await repository.insertRow('iot',record);
-      await evaluateSample(repository,record,now);
-      created.push(record);
+      });
     }
-    ok(res,{ depot_id:depotId, count:created.length, items:created, data_mode:repository.mode });
+    // 整批一个事务：任一条失败整批回滚，避免部分采集入库、部分告警缺失。
+    const result = await recordIotBatch(repository, records, { now, snapshot });
+    ok(res,{ depot_id:depotId, count:result.count, items:result.items, rollback:result.rollback, data_mode:repository.mode });
   });
 
   router.post('/iot/simulate',allow,simulate);

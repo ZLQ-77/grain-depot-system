@@ -21,6 +21,21 @@ export function resourceRoutes(repository, { owner, key, idKey, allowRoles, role
       });
     }
     if (req.query.keyword) rows = rows.filter(row => Object.values(row).some(value => String(value).includes(req.query.keyword)));
+    // 稳定排序：业务时间倒序 + 编号倒序，保证新采集记录出现在第一页，翻页不重不漏。
+    // 业务时间优先取 collect_time，再取 update_time；编号取该资源主键或通用 *_id。
+    const timeOf = row => parseTime(row.collect_time || row.update_time || row.triggered_at || row.create_time);
+    const idOf = row => {
+      const value = row[idKey] ?? row[`${key}_id`] ?? row.id ?? 0;
+      const n = Number(value);
+      return Number.isFinite(n) ? n : 0;
+    };
+    rows = rows.slice().sort((a, b) => {
+      const ta = timeOf(a), tb = timeOf(b);
+      const fa = Number.isFinite(ta), fb = Number.isFinite(tb);
+      if (fa && fb && ta !== tb) return tb - ta;
+      if (fa !== fb) return fa ? -1 : 1;
+      return idOf(b) - idOf(a);
+    });
     ok(res, { items:rows.slice((page-1)*pageSize,page*pageSize), total:rows.length, page, page_size:pageSize, data_mode:repository.mode });
   }));
   router.get('/:id', asyncRoute(async (req,res) => {

@@ -1,5 +1,6 @@
 import { HttpError } from '../../shared/http.js';
 import { parseTime } from '../gis/service.js';
+import { decideAlarmTransition, latestEffectiveTime, isFutureSample } from '../alarms/service.js';
 const STALE_MS = 24 * 3600 * 1000;
 const KINDS = ['temperature','humidity'];
 
@@ -36,34 +37,38 @@ export function applySample(alarms, threshold, sample, now = Date.now(), nextId 
   if (!Number.isFinite(sampleTime)) return { alarms:next, inserts, updates };
   const depotId = String(sample.depot_id);
   const stamp = new Date(now).toISOString();
+  // 未来时间的异常样本不参与当前状态计算（采集入口也会拒绝）。
+  if (isFutureSample(sampleTime, now)) return { alarms:next, inserts, updates };
   for (const kind of KINDS) {
     const value = Number(sample[kind]);
     if (!Number.isFinite(value)) continue;
     const key = `${kind}:${depotId}`;
     const active = next.find(item => item.active_key === key && item.status === 'active');
-    // 迟到的历史数据不能清除较新告警：早于活跃告警最近样本时间的样本直接跳过。
-    if (active && sampleTime < parseTime(active.last_sample_time)) continue;
+    // 历史补录防御：比较范围是该粮库该类别"所有告警（含已恢复）"的最新有效样本时间。
+    // 只看活跃告警会让已恢复告警被更早的超限补录重新打开。
+    const lastSampleMs = latestEffectiveTime(next, { kind, depot_id: depotId });
     const lower = Number(threshold[kind + '_min']);
     const upper = Number(threshold[kind + '_max']);
     const violated = value < lower || value > upper;
-    if (violated) {
-      if (active) {
-        // 持续超限只更新最近值和时间，不新增事件，也不改触发快照。
-        const patch = { latest_value:value, last_seen_at:stamp, last_sample_time:sample.collect_time };
-        Object.assign(active, patch);
-        updates.push({ id:active.alarm_id, patch });
-      } else {
-        const alarm = {
-          alarm_id:nextId(), kind, depot_id:depotId, inventory_id:null,
-          source_iot_id: sample.iot_id == null ? null : String(sample.iot_id),
-          trigger_value:value, latest_value:value, lower_limit_snapshot:lower, upper_limit_snapshot:upper,
-          status:'active', triggered_at:sample.collect_time, last_seen_at:stamp,
-          last_sample_time:sample.collect_time, recovered_at:null, active_key:key
-        };
-        next.push(alarm);
-        inserts.push(alarm);
-      }
-    } else if (active) {
+    const decision = decideAlarmTransition({
+      active, lastSampleMs, violated, lower, upper, sampleTimeMs: sampleTime, nowMs: now
+    });
+    if (decision.action === 'created') {
+      const alarm = {
+        alarm_id:nextId(), kind, depot_id:depotId, inventory_id:null,
+        source_iot_id: sample.iot_id == null ? null : String(sample.iot_id),
+        trigger_value:value, latest_value:value, lower_limit_snapshot:lower, upper_limit_snapshot:upper,
+        status:'active', triggered_at:sample.collect_time, last_seen_at:stamp,
+        last_sample_time:sample.collect_time, recovered_at:null, active_key:key
+      };
+      next.push(alarm);
+      inserts.push(alarm);
+    } else if (decision.action === 'updated') {
+      // 持续超限只更新最近值和时间，不新增事件，也不改触发快照。
+      const patch = { latest_value:value, last_seen_at:stamp, last_sample_time:sample.collect_time };
+      Object.assign(active, patch);
+      updates.push({ id:active.alarm_id, patch });
+    } else if (decision.action === 'recovered') {
       // 恢复正常：记录恢复时间、清空 active_key 以保留历史并允许下次生成新事件。
       const patch = { status:'recovered', recovered_at:sample.collect_time, active_key:null,
         latest_value:value, last_seen_at:stamp, last_sample_time:sample.collect_time };
@@ -95,12 +100,13 @@ function classify(value, threshold, kind, isStale) {
   return 'normal';
 }
 
-function latestIotFor(snapshot, depotId) {
+function latestIotFor(snapshot, depotId, now = Date.now()) {
   let latest = null;
   for (const row of snapshot.iot || []) {
     if (String(row.depot_id) !== String(depotId) || row.data_status === '关联异常') continue;
     const time = parseTime(row.collect_time);
-    if (!Number.isFinite(time)) continue;
+    // 防御历史脏数据：无效时间与超出容差的未来时间都不参与"最新采样"判定。
+    if (!Number.isFinite(time) || isFutureSample(time, now)) continue;
     if (!latest || time > parseTime(latest.collect_time) ||
       (time === parseTime(latest.collect_time) && Number(row.iot_id) > Number(latest.iot_id))) latest = row;
   }
@@ -114,7 +120,7 @@ export function buildMonitoringLatest(snapshot, query = {}, now = Date.now()) {
   if (query.depot_id) depots = depots.filter(row => String(row.depot_id) === String(query.depot_id));
   const items = depots.map(depot => {
     const threshold = (snapshot.envThresholds || []).find(row => String(row.depot_id) === String(depot.depot_id)) || null;
-    const latest = latestIotFor(snapshot, depot.depot_id);
+    const latest = latestIotFor(snapshot, depot.depot_id, now);
     const isStale = !!latest && now - parseTime(latest.collect_time) > STALE_MS;
     const row = {
       depot_id:String(depot.depot_id),

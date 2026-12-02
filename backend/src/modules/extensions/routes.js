@@ -6,6 +6,7 @@ import { buildWarehouseMonitoring, evaluateWarehouseSample, toWarehouseThreshold
 import { fetchWeather, fetchTraffic, fetchPrices, unavailable } from '../external/service.js';
 import { listRisks, evaluatePriceRisk } from '../risks/service.js';
 import { normalizeRow } from '../../data/writer.js';
+import { reevaluateLatestSample } from '../collection/service.js';
 
 function asId(value) { return String(value); }
 
@@ -63,6 +64,10 @@ export function extensionRoutes(repository) {
       };
       if (existing) await repository.updateRow('envThresholds', 'threshold_id', record.threshold_id, record);
       else await repository.insertRow('envThresholds', record);
+      // 保存阈值后用最新有效样本重新评估，避免监测状态与活跃告警暂时矛盾。
+      // 规则：持续越界只更新最新值、保留原告警的触发阈值快照；放宽阈值后由最新样本恢复。
+      // 重新评估作为副作用执行，不改变本接口的契约响应结构（EnvironmentThreshold）。
+      await reevaluateLatestSample(repository, depotId);
       ok(res, toThresholdView(record));
     }),
     'get /monitoring/latest': asyncRoute(async (req, res) => {
