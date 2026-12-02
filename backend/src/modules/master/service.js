@@ -2,6 +2,7 @@
 import { HttpError } from '../../shared/http.js';
 import { withTransaction, requireMysql, toDbDateTime, normalizeRow, normalizeRows, quantity, isDuplicate, isForeignKey } from '../../data/writer.js';
 import { applyStockAlarm, currentThreshold } from './stock-alarm.js';
+import { flowSelect } from './inventory-core.js';
 
 const pageParams = query => {
   const page = Number(query.page || 1);
@@ -171,13 +172,6 @@ export async function createInventory(repository, body) {
 
 /* ---------------- 出入库事务 ---------------- */
 
-const flowSelect = `SELECT f.flow_id,f.inventory_id,i.depot_id,i.material_id,f.flow_type,f.quantity,
-  f.before_stock,f.after_stock,f.before_available,f.after_available,f.operation_time,
-  f.operator_user_id,u.real_name AS operator_name,f.request_id,f.remark,f.created_at
-  FROM t_stock_flow f
-  JOIN t_grain_inventory i ON i.inventory_id=f.inventory_id
-  LEFT JOIN t_user u ON u.user_id=f.operator_user_id`;
-
 // 幂等内容比较：规范化编号、类型、两位数量、同一时刻、备注（缺省空串）与登录经办人。
 const sameBusiness = (flow, body, user) =>
   String(flow.inventory_id) === String(body.inventory_id) &&
@@ -197,21 +191,27 @@ export async function createStockFlow(repository, body, user) {
         if (!sameBusiness(replayed[0], body, user)) throw new HttpError(409, '相同 request_id 已用于不同业务，请生成新的 request_id');
         return { flow: normalizeRow(replayed[0]), replayed: true };
       }
-      const [preview] = await connection.execute('SELECT inventory_id,depot_id FROM t_grain_inventory WHERE inventory_id=?', [body.inventory_id]);
+      // 用整行读取，兼容尚未执行002的旧库（此时没有warehouse_id列）。
+      const [preview] = await connection.execute('SELECT * FROM t_grain_inventory WHERE inventory_id=?', [body.inventory_id]);
       if (!preview.length) throw new HttpError(404, '库存记录不存在');
       const depotId = preview[0].depot_id;
-      // 统一加锁顺序：先粮库行，再库存行，避免并发入库绕过总容量。
+      // 统一加锁顺序：粮库→仓房→库存，与盘存/调拨保持一致，避免并发时互相死锁。
       const [depotRows] = await connection.execute('SELECT depot_id,total_capacity FROM t_grain_depot WHERE depot_id=? FOR UPDATE', [depotId]);
       if (!depotRows.length) throw new HttpError(404, '粮库不存在');
+      let warehouseRow = null;
+      if (preview[0].warehouse_id !== null && preview[0].warehouse_id !== undefined) {
+        const [warehouses] = await connection.execute(
+          'SELECT total_capacity,status FROM t_warehouse WHERE warehouse_id=? FOR UPDATE', [preview[0].warehouse_id]);
+        warehouseRow = warehouses.length ? warehouses[0] : null;
+      }
       const [rows] = await connection.execute('SELECT * FROM t_grain_inventory WHERE inventory_id=? FOR UPDATE', [body.inventory_id]);
       if (!rows.length) throw new HttpError(404, '库存记录不存在');
       const current = rows[0];
       const stock = Number(current.stock_quantity);
       const available = Number(current.available_quantity);
       if(current.warehouse_id){
-        const [warehouses]=await connection.execute('SELECT total_capacity,status FROM t_warehouse WHERE warehouse_id=? FOR UPDATE',[current.warehouse_id]);
-        if(!warehouses.length||warehouses[0].status!=='正常')throw new HttpError(409,'仓房不处于正常状态，不能办理出入库');
-        if(body.flow_type==='in'){const [[used]]=await connection.execute('SELECT COALESCE(SUM(stock_quantity),0) AS total FROM t_grain_inventory WHERE warehouse_id=?',[current.warehouse_id]);if(Number(used.total)+qty>Number(warehouses[0].total_capacity)+.000001)throw new HttpError(409,'超出仓房容量');}
+        if(!warehouseRow||warehouseRow.status!=='正常')throw new HttpError(409,'仓房不处于正常状态，不能办理出入库');
+        if(body.flow_type==='in'){const [[used]]=await connection.execute('SELECT COALESCE(SUM(stock_quantity),0) AS total FROM t_grain_inventory WHERE warehouse_id=?',[current.warehouse_id]);if(Number(used.total)+qty>Number(warehouseRow.total_capacity)+.000001)throw new HttpError(409,'超出仓房容量');}
       }
       if (body.flow_type === 'in') {
         const [used] = await connection.execute(

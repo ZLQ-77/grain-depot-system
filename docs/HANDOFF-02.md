@@ -121,20 +121,102 @@ import { queryStockFlows, queryInventoryRows, queryInventoryThresholds } from '.
 ## 七、自测
 
 ```powershell
-npm.cmd test              # 25项，含demo模式503、权限、参数校验、文档同步
-npm.cmd run test:mysql    # 真实库：出入库同事务、幂等、库存不足、超库容、并发库容、阈值边界、告警恢复
+npm.cmd test              # 66项，含demo模式503、权限、参数校验、文档同步
+npm.cmd run test:mysql    # 真实库：出入库同事务、幂等、库存不足、超库容、并发库容、阈值边界、告警恢复、盘存调账、调拨守恒
 ```
 
 两个命令都经 `backend/scripts/run-tests.js` 展开目录下的 `*.test.js` 再交给 `node --test`。不要改回 `node --test backend/test` 或 `backend/test/*.test.js`：前者在部分 Node 版本会把目录当成模块入口，后者的 `*` 在 cmd / PowerShell / bash 下展开行为不一致。
 
-`test:mysql` 只创建 `grain_master_*`、`grain_test_*` 临时库并在结束时删除，不动 `grain_shield`。
+`test:mysql` 只创建 `grain_master_*`、`grain_flow_*`、`grain_test_*` 临时库并在结束时删除，不动 `grain_shield`。
 
 ## 八、环境注意
 
 - **出入库事务使用 `READ COMMITTED`**。默认 `REPEATABLE READ` 下，入库前的 `SUM(stock_quantity)` 汇总读的是事务开始时的旧快照，即使已 `FOR UPDATE` 锁住粮库行，也会漏掉并发事务刚提交的库存，导致两笔入库同时通过总容量校验。已由并发用例锁定该行为，不要改回默认隔离级别。
-- **告警仍在回退实现**：`syncAlarm` 返回 501 时走本地等价实现。3号 交付共用服务后必须删除 `stock-alarm.js` 的 `fallbackSync` 分支，不能两套并存。
+- **库存告警**已直接调用 `modules/alarms/service.js#syncAlarm`，本地回退分支已删除，不要再加回第二套。
 
 - `.env` 里 `DB_PASSWORD` 含 `#` 时必须用双引号包裹，否则 dotenv 会把 `#` 之后当注释截断。
 - MySQL 8.0 的 `information_schema` 列名是大写（`COLUMN_NAME`），`migration-lib.js` 已改为不区分大小写读取；MySQL 5.5/5.7 仍兼容。
 - Node 22 下 `node --test <目录>` 会报 `MODULE_NOT_FOUND`，测试脚本已改为 glob 形式。
 
+## 九、盘存与调拨（002 多仓阶段新增）
+
+10 个接口已从 `scaffold` 改为 `implemented`。表沿用 1号 的 `t_stocktake`、`t_transfer`、`t_business_flow_ref`，**没有新建第二套单据表**；权限沿用 `stocktake:*` / `transfer:*`，没有新增权限码。
+
+### 9.1 盘存
+
+| 接口 | 权限 | 说明 |
+|---|---|---|
+| `GET /api/stocktakes` | `stocktake:read` | 分页，可带 `depot_id`；仓管自动限制到本库 |
+| `POST /api/stocktakes` | `stocktake:create` | 制单，只快照账面数，**不改库存** |
+| `GET /api/stocktakes/{id}` | `stocktake:read` | 详情 |
+| `POST /api/stocktakes/{id}/confirm` | `stocktake:confirm` | 确认并调账 |
+
+请求：
+
+```json
+{"inventory_id":"12","actual_quantity":"7950.00","reason":"实测短少50吨","request_id":"stocktake-20261202-001"}
+```
+
+- `book_quantity`、`difference_quantity` 由后端计算，**请求里不能传**（schema 里没有这两个字段，传了返回 400）。
+- 制单只写 `status='draft'`，库存、流水都不变。
+- 确认时重新锁库存：账面数与制单时不一致返回 **409**「账面库存已变化」，必须重新盘存。
+- 差额为 0：只置为 `confirmed`，**不写流水**；差额不为 0：写一条 `in`/`out` 流水（`request_id=STK-<盘存单ID>-ADJ`），并写入 `t_business_flow_ref`（`business_type='stocktake'`、`phase='adjustment'`）。
+- 同一单不能重复确认（状态条件更新 + 关联唯一键双保险），第二次返回 **409**。
+- 盘盈受仓房容量和粮库总容量限制，超限返回 **409**。
+
+返回字段：`stocktake_id`、`inventory_id`、`depot_id`、`depot_name`、`warehouse_id`、`warehouse_name`、`material_id`、`material_name`、`book_quantity`、`actual_quantity`、`difference_quantity`、`reason`、`status`、`created_by`、`created_by_name`、`confirmed_by`、`confirmed_by_name`、`created_at`、`confirmed_at`、`request_id`、`adjust_flow_id`。
+
+确认成功额外返回 `flow_id`（差额为 0 时为 `null`）。
+
+### 9.2 调拨
+
+| 接口 | 权限 | 说明 |
+|---|---|---|
+| `GET /api/transfers` | `transfer:read` | 分页，可带 `depot_id`；按“调出或调入属于该库”过滤，并返回 `summary.in_transit_quantity` |
+| `POST /api/transfers` | `transfer:create` | 建草稿，**不扣库存** |
+| `GET /api/transfers/{id}` | `transfer:read` | 详情 |
+| `POST /api/transfers/{id}/dispatch` | `transfer:dispatch` | 发运：扣来源库存并写 `out` 流水 |
+| `POST /api/transfers/{id}/receive` | `transfer:receive` | 收货：增目标库存并写 `in` 流水 |
+| `POST /api/transfers/{id}/cancel` | `transfer:create` | 仅草稿可取消 |
+
+请求：
+
+```json
+{"source_inventory_id":"12","target_warehouse_id":"8","quantity":"1000.00","request_id":"transfer-20261202-001","remark":"武汉调宜昌"}
+```
+
+- 状态机：`draft → in_transit → received`；只有 `draft` 可 `cancel`。
+- 同仓调拨直接 **409**；跨库与仓间共用同一流程。
+- 品种取来源库存的 `material_id`，**不由前端传**；目标库存按（目标仓房 × 同品种）自动查找，不存在时建零余额行。
+- 发运扣 `stock_quantity` 与 `available_quantity`，可用不足返回 **409**；收货按目标仓房容量、目标粮库总容量校验，超限返回 **409**。
+- 发运与收货各写一条流水（`TRF-<调拨单ID>-OUT` / `TRF-<调拨单ID>-IN`）并挂 `t_business_flow_ref` 的 `dispatch` / `receipt`；收货失败整笔回滚，单据仍在途。
+- 两端在同一事务内完成，锁顺序固定为「粮库→仓房→库存」。
+
+返回字段：`transfer_id`、`source_inventory_id`、`source_depot_id`、`source_depot_name`、`source_warehouse_id`、`source_warehouse_name`、`material_id`、`material_name`、`target_warehouse_id`、`target_depot_id`、`target_depot_name`、`target_warehouse_name`、`quantity`、`status`、`created_by`、`created_by_name`、`dispatched_by`、`dispatched_by_name`、`received_by`、`received_by_name`、`created_at`、`dispatched_at`、`received_at`、`request_id`、`remark`、`dispatch_flow_id`、`receipt_flow_id`。
+
+发运成功额外返回 `flow_id`；收货成功额外返回 `flow_id` 与 `target_inventory_id`。
+
+### 9.3 库存与流水一致的约束
+
+1. 库存数量只有三条写入口：出入库流水、盘存确认、调拨发运/收货；**没有** `PUT /inventories`。
+2. 每条库存变动必定对应一条 `t_stock_flow`；盘存差额为 0 是唯一不产生流水的情况。
+3. 盘存、调拨产生的流水通过 `t_business_flow_ref` 与单据一一对应，`(business_type,business_id,phase)` 唯一，重复办理会被数据库挡住。
+4. 企业总量 = 各仓 `stock_quantity` 之和 + 在途量；在途量 = `t_transfer.status='in_transit'` 的 `quantity` 之和。
+
+### 9.4 给 4号
+
+- 页面：盘存单列表/新建/确认；调拨单列表/新建/发运/收货/取消。
+- 按钮按权限显示：盘存制单与确认 = 粮库管理员；调拨创建与发运 = 已授权调度员；收货 = **目标粮库**仓管；系统管理员对这两块只有只读权限。
+- 新建盘存单只需选库存记录 + 填实盘数 + 原因；账面数和差额由后端返回，不要自己算。
+- 调拨单要同时显示调出仓房和调入仓房（`source_warehouse_name` / `target_warehouse_name`），不能只显示粮库。
+- `request_id` 规则同出入库：前端生成、重试复用、重放返回 `Idempotency-Replayed: true`。
+
+### 9.5 给 6号
+
+- 内部调拨**不是**对外采购或销售，报表要按 `t_business_flow_ref` 识别 `TRF-*-OUT/IN`、`STK-*-ADJ`，不能与普通出入库一起算成企业进出量。
+- 在途量直接取 `GET /api/transfers?depot_id=` 返回的 `summary.in_transit_quantity`，或自行汇总 `t_transfer.status='in_transit'`。
+- 企业总库存 = `SUM(t_grain_inventory.stock_quantity)` + 在途量，不要只算在库量。
+
+### 9.6 给 7号
+
+可执行验收项：盘亏/盘盈调账后库存与流水一致、差额为 0 不产生流水、重复确认 409、确认前账面变化 409、调拨三状态流转、同仓拒绝、重复发运/收货 409、收货超容整笔回滚、在途守恒（发运后在库量减少、收货后企业总量不变）、仓管越权 403、管理员无调拨/盘存权限 403。

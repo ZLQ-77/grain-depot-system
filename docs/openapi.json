@@ -11165,7 +11165,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -11278,7 +11278,7 @@
         },
         "x-owner": "2号",
         "x-permission": "stocktake:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       },
       "post": {
         "summary": "创建盘存单",
@@ -11291,7 +11291,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -11404,7 +11404,7 @@
         },
         "x-owner": "2号",
         "x-permission": "stocktake:create",
-        "x-implementation": "scaffold",
+        "x-implementation": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -11438,7 +11438,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -11551,7 +11551,7 @@
         },
         "x-owner": "2号",
         "x-permission": "stocktake:confirm",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     },
     "/api/transfers": {
@@ -11597,7 +11597,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -11710,7 +11710,7 @@
         },
         "x-owner": "2号",
         "x-permission": "transfer:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       },
       "post": {
         "summary": "创建仓间或跨库调拨",
@@ -11723,7 +11723,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -11836,7 +11836,7 @@
         },
         "x-owner": "2号",
         "x-permission": "transfer:create",
-        "x-implementation": "scaffold",
+        "x-implementation": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -11870,7 +11870,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -11983,7 +11983,7 @@
         },
         "x-owner": "2号",
         "x-permission": "transfer:dispatch",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     },
     "/api/transfers/{id}/receive": {
@@ -12007,7 +12007,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -12120,7 +12120,7 @@
         },
         "x-owner": "2号",
         "x-permission": "transfer:receive",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     },
     "/api/transfers/{id}/cancel": {
@@ -12144,7 +12144,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -12257,7 +12257,7 @@
         },
         "x-owner": "2号",
         "x-permission": "transfer:create",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     },
     "/api/external/weather": {
@@ -13594,7 +13594,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -13707,7 +13707,7 @@
         },
         "x-owner": "2号",
         "x-permission": "stocktake:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     },
     "/api/transfers/{id}": {
@@ -13731,7 +13731,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -13844,7 +13844,7 @@
         },
         "x-owner": "2号",
         "x-permission": "transfer:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     }
   },

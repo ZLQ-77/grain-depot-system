@@ -7,6 +7,8 @@ import {
   createInventory, createStockFlow, listStockFlows, getStockFlow,
   listInventoryThresholds, setInventoryThreshold
 } from './service.js';
+import { listStocktakes, getStocktake, createStocktake, confirmStocktake } from './stocktake.js';
+import { listTransfers, getTransfer, createTransfer, dispatchTransfer, receiveTransfer, cancelTransfer } from './transfer.js';
 
 export function masterRoutes(repository, auth) {
   const router = Router();
@@ -37,6 +39,32 @@ export function masterRoutes(repository, auth) {
   router.get('/inventory-thresholds', asyncRoute(async (req,res) => ok(res, await listInventoryThresholds(repository, req.query))));
   router.put('/inventory-thresholds/:inventory_id', asyncRoute(async (req,res) =>
     ok(res, await setInventoryThreshold(repository, req.params.inventory_id, req.body, req.user))));
+
+  // 盘存：制单只快照账面数，确认才调账，差额必写流水。
+  router.get('/stocktakes', asyncRoute(async (req,res) => ok(res, await listStocktakes(repository, req.query))));
+  router.get('/stocktakes/:id', asyncRoute(async (req,res) => ok(res, await getStocktake(repository, req.params.id))));
+  router.post('/stocktakes', asyncRoute(async (req,res) => {
+    const { stocktake, replayed } = await createStocktake(repository, req.body, req.user);
+    res.set('Idempotency-Replayed', replayed ? 'true' : 'false');
+    ok(res, stocktake);
+  }));
+  router.post('/stocktakes/:id/confirm', asyncRoute(async (req,res) =>
+    ok(res, await confirmStocktake(repository, req.params.id, req.user))));
+
+  // 调拨：draft→in_transit→received，发运扣来源、收货增目标，两端同一事务。
+  router.get('/transfers', asyncRoute(async (req,res) => ok(res, await listTransfers(repository, req.query))));
+  router.get('/transfers/:id', asyncRoute(async (req,res) => ok(res, await getTransfer(repository, req.params.id))));
+  router.post('/transfers', asyncRoute(async (req,res) => {
+    const { transfer, replayed } = await createTransfer(repository, req.body, req.user);
+    res.set('Idempotency-Replayed', replayed ? 'true' : 'false');
+    ok(res, transfer);
+  }));
+  router.post('/transfers/:id/dispatch', asyncRoute(async (req,res) =>
+    ok(res, await dispatchTransfer(repository, req.params.id, req.user))));
+  router.post('/transfers/:id/receive', asyncRoute(async (req,res) =>
+    ok(res, await receiveTransfer(repository, req.params.id, req.user))));
+  router.post('/transfers/:id/cancel', asyncRoute(async (req,res) =>
+    ok(res, await cancelTransfer(repository, req.params.id))));
 
   return router;
 }

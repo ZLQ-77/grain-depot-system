@@ -1,0 +1,137 @@
+// 2号盘存：制单时快照账面数，确认时重读并锁库存，差额通过出入库流水调账。
+// 差额为0不写流水；差额不为0必须写流水并挂到 t_business_flow_ref，保证库存与流水一致。
+import { HttpError } from '../../shared/http.js';
+import { withTransaction, quantity, normalizeRow } from '../../data/writer.js';
+import { applyStockAlarm, currentThreshold } from './stock-alarm.js';
+import { lockInventory, assertCapacity, applyStockDelta, writeFlow, linkBusinessFlow, round2 } from './inventory-core.js';
+
+const pageParams = query => {
+  const page = Number(query.page || 1);
+  const pageSize = Number(query.page_size || 20);
+  if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100)
+    throw new HttpError(400, 'page 为正整数，page_size 范围1至100');
+  return { page, pageSize, offset: (page - 1) * pageSize };
+};
+
+const stocktakeSelect = `SELECT s.stocktake_id,s.inventory_id,i.depot_id,d.depot_name,i.warehouse_id,
+  w.warehouse_name,i.material_id,m.material_name,s.book_quantity,s.actual_quantity,s.difference_quantity,
+  s.reason,s.status,s.created_by,cu.real_name AS created_by_name,s.confirmed_by,fu.real_name AS confirmed_by_name,
+  s.created_at,s.confirmed_at,s.request_id,r.flow_id AS adjust_flow_id
+  FROM t_stocktake s
+  JOIN t_grain_inventory i ON i.inventory_id=s.inventory_id
+  JOIN t_grain_depot d ON d.depot_id=i.depot_id
+  LEFT JOIN t_warehouse w ON w.warehouse_id=i.warehouse_id
+  JOIN t_grain_material m ON m.material_id=i.material_id
+  LEFT JOIN t_user cu ON cu.user_id=s.created_by
+  LEFT JOIN t_user fu ON fu.user_id=s.confirmed_by
+  LEFT JOIN t_business_flow_ref r ON r.business_type='stocktake' AND r.business_id=s.stocktake_id AND r.phase='adjustment'`;
+
+export async function listStocktakes(repository, query) {
+  const { page, pageSize, offset } = pageParams(query);
+  if (repository.mode !== 'mysql') return { items: [], total: 0, page, page_size: pageSize, data_mode: repository.mode };
+  const where = [];
+  const params = [];
+  if (query.depot_id) { where.push('i.depot_id=?'); params.push(query.depot_id); }
+  const clause = where.length ? ' WHERE ' + where.join(' AND ') : '';
+  const [rows] = await repository.pool.execute(
+    stocktakeSelect + clause + ` ORDER BY s.created_at DESC,s.stocktake_id DESC LIMIT ${pageSize} OFFSET ${offset}`, params);
+  const [totals] = await repository.pool.execute(
+    'SELECT COUNT(*) AS total FROM t_stocktake s JOIN t_grain_inventory i ON i.inventory_id=s.inventory_id' + clause, params);
+  return { items: rows.map(normalizeRow), total: Number(totals[0].total), page, page_size: pageSize };
+}
+
+export async function getStocktake(repository, stocktakeId) {
+  if (repository.mode !== 'mysql') throw new HttpError(404, '盘存单不存在');
+  const [rows] = await repository.pool.execute(stocktakeSelect + ' WHERE s.stocktake_id=? LIMIT 1', [stocktakeId]);
+  if (!rows.length) throw new HttpError(404, '盘存单不存在');
+  return normalizeRow(rows[0]);
+}
+
+const sameBusiness = (row, body, user) =>
+  String(row.inventory_id) === String(body.inventory_id) &&
+  Number(row.actual_quantity) === Number(quantity(body.actual_quantity)) &&
+  (row.reason ?? '') === body.reason &&
+  String(row.created_by) === String(user.user_id);
+
+export async function createStocktake(repository, body, user) {
+  const actual = Number(quantity(body.actual_quantity));
+  try {
+    return await withTransaction(repository, async connection => {
+      const [replayed] = await connection.execute(stocktakeSelect + ' WHERE s.request_id=? LIMIT 1', [body.request_id]);
+      if (replayed.length) {
+        if (!sameBusiness(replayed[0], body, user))
+          throw new HttpError(409, '相同 request_id 已用于不同盘存单，请生成新的 request_id');
+        return { stocktake: normalizeRow(replayed[0]), replayed: true };
+      }
+      // 账面数以加锁后的库存为准，前端只能提交实盘数。
+      const { inventory } = await lockInventory(connection, body.inventory_id);
+      const book = round2(inventory.stock_quantity);
+      const [result] = await connection.execute(
+        `INSERT INTO t_stocktake (inventory_id,book_quantity,actual_quantity,difference_quantity,reason,status,
+           created_by,created_at,request_id) VALUES (?,?,?,?,?,'draft',?,NOW(),?)`,
+        [body.inventory_id, book, actual, round2(actual - book), body.reason, user.user_id, body.request_id]);
+      const [rows] = await connection.execute(stocktakeSelect + ' WHERE s.stocktake_id=?', [result.insertId]);
+      return { stocktake: normalizeRow(rows[0]), replayed: false };
+    });
+  } catch (error) {
+    // 并发同request_id：另一事务先提交，本事务回滚后按幂等重放返回原单据。
+    if (error.status === 409 && /request_id/.test(error.message) && repository.pool) {
+      const [rows] = await repository.pool.execute(stocktakeSelect + ' WHERE s.request_id=? LIMIT 1', [body.request_id]);
+      if (rows.length) {
+        if (!sameBusiness(rows[0], body, user)) throw new HttpError(409, '相同 request_id 已用于不同盘存单，请生成新的 request_id');
+        return { stocktake: normalizeRow(rows[0]), replayed: true };
+      }
+    }
+    throw error;
+  }
+}
+
+export async function confirmStocktake(repository, stocktakeId, user) {
+  return withTransaction(repository, async connection => {
+    const [records] = await connection.execute(
+      'SELECT * FROM t_stocktake WHERE stocktake_id=? FOR UPDATE', [stocktakeId]);
+    if (!records.length) throw new HttpError(404, '盘存单不存在');
+    const record = records[0];
+    if (record.status !== 'draft')
+      throw new HttpError(409, record.status === 'confirmed' ? '该盘存单已确认，不能重复调账' : '该盘存单已取消，不能确认');
+
+    const { inventory, depot, warehouse } = await lockInventory(connection, record.inventory_id);
+    const book = round2(inventory.stock_quantity);
+    const bookAtCreate = round2(record.book_quantity);
+    if (Math.abs(book - bookAtCreate) > 0.000001)
+      throw new HttpError(409, `账面库存已变化：制单时 ${bookAtCreate} 吨，当前 ${book} 吨，请重新盘存`);
+
+    const actual = round2(record.actual_quantity);
+    const difference = round2(actual - book);
+    let flowId = null;
+    if (difference !== 0) {
+      if (difference > 0) await assertCapacity(connection, { depot, warehouse, addQuantity: difference });
+      const change = await applyStockDelta(connection, { inventory, delta: difference });
+      flowId = await writeFlow(connection, {
+        inventoryId: record.inventory_id,
+        flowType: difference > 0 ? 'in' : 'out',
+        qty: Math.abs(difference),
+        ...change,
+        operatorUserId: user.user_id,
+        requestId: `STK-${stocktakeId}-ADJ`,
+        remark: `盘存${difference > 0 ? '盘盈' : '盘亏'}调整：${record.reason}`.slice(0, 200)
+      });
+      await linkBusinessFlow(connection, {
+        flowId, businessType: 'stocktake', businessId: stocktakeId, phase: 'adjustment'
+      });
+    }
+
+    const [updated] = await connection.execute(
+      `UPDATE t_stocktake SET status='confirmed',confirmed_by=?,confirmed_at=NOW(),difference_quantity=?
+       WHERE stocktake_id=? AND status='draft'`, [user.user_id, difference, stocktakeId]);
+    if (!updated.affectedRows) throw new HttpError(409, '盘存单状态已变化，请刷新后重试');
+
+    await applyStockAlarm(connection, {
+      inventoryId: record.inventory_id, depotId: depot.depot_id, stockQuantity: actual,
+      minQuantity: await currentThreshold(connection, record.inventory_id)
+    });
+
+    const [rows] = await connection.execute(stocktakeSelect + ' WHERE s.stocktake_id=?', [stocktakeId]);
+    return { stocktake: normalizeRow(rows[0]), flow_id: flowId === null ? null : String(flowId) };
+  });
+}

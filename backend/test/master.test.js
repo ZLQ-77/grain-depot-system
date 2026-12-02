@@ -40,7 +40,13 @@ test('2号模块：demo模式写入503、只读查询返回空、状态与文档
     ['admin', 'DELETE', '/materials/2'],
     ['admin', 'POST', '/inventories', { depot_id: '1', material_id: '1' }],
     ['keeper', 'POST', '/stock-flows', flow],
-    ['admin', 'PUT', '/inventory-thresholds/1', { min_quantity: '100.00' }]
+    ['admin', 'PUT', '/inventory-thresholds/1', { min_quantity: '100.00' }],
+    ['keeper', 'POST', '/stocktakes', { inventory_id: '1', actual_quantity: '1.00', reason: '演示模式', request_id: 'stocktake-demo-001' }],
+    ['keeper', 'POST', '/stocktakes/1/confirm', undefined],
+    ['dispatcher', 'POST', '/transfers', { source_inventory_id: '1', target_warehouse_id: '2', quantity: '1.00', request_id: 'transfer-demo-001' }],
+    ['dispatcher', 'POST', '/transfers/1/dispatch', undefined],
+    ['keeper', 'POST', '/transfers/1/receive', undefined],
+    ['dispatcher', 'POST', '/transfers/1/cancel', undefined]
   ];
   for (const [who, method, path, body] of writes) {
     const response = await call(who, method, path, body);
@@ -50,6 +56,11 @@ test('2号模块：demo模式写入503、只读查询返回空、状态与文档
   assert.equal((await call('keeper', 'POST', '/depots', depot)).status, 403);
   assert.equal((await call('admin', 'POST', '/stock-flows', flow)).status, 403);
   assert.equal((await call('dispatcher', 'POST', '/stock-flows', flow)).status, 403);
+  // 盘存只给仓管，调拨创建/发运只给已授权调度员，收货只给仓管。
+  assert.equal((await call('admin', 'POST', '/stocktakes', { inventory_id: '1', actual_quantity: '1.00', reason: '越权', request_id: 'stocktake-denied-001' })).status, 403);
+  assert.equal((await call('dispatcher', 'POST', '/stocktakes', { inventory_id: '1', actual_quantity: '1.00', reason: '越权', request_id: 'stocktake-denied-002' })).status, 403);
+  assert.equal((await call('keeper', 'POST', '/transfers', { source_inventory_id: '1', target_warehouse_id: '2', quantity: '1.00', request_id: 'transfer-denied-001' })).status, 403);
+  assert.equal((await call('admin', 'POST', '/transfers', { source_inventory_id: '1', target_warehouse_id: '2', quantity: '1.00', request_id: 'transfer-denied-002' })).status, 403);
 
   const flows = await call('dispatcher', 'GET', '/stock-flows?page=1&page_size=10');
   assert.equal(flows.status, 200);
@@ -62,9 +73,24 @@ test('2号模块：demo模式写入503、只读查询返回空、状态与文档
   assert.deepEqual(thresholds.data.data.items, []);
   assert.equal((await call('dispatcher', 'GET', '/stock-flows?depot_id=1&depot_id=2')).status, 400);
 
+  const stocktakes = await call('keeper', 'GET', '/stocktakes?page=1&page_size=10');
+  assert.equal(stocktakes.status, 200);
+  assert.deepEqual(stocktakes.data.data.items, []);
+  assert.equal((await call('keeper', 'GET', '/stocktakes/1')).status, 404);
+  const transfers = await call('dispatcher', 'GET', '/transfers?page=1&page_size=10');
+  assert.equal(transfers.status, 200);
+  assert.deepEqual(transfers.data.data.items, []);
+  assert.equal(transfers.data.data.summary.in_transit_quantity, 0);
+  assert.equal((await call('dispatcher', 'GET', '/transfers/1')).status, 404);
+
   const openapi = createOpenApi();
   for (const path of ['/api/stock-flows', '/api/inventory-thresholds'])
     assert.notEqual(openapi.paths[path].get['x-implementation'], 'scaffold');
+  for (const [path, method] of [['/api/stocktakes', 'get'], ['/api/stocktakes', 'post'], ['/api/stocktakes/{id}/confirm', 'post'],
+    ['/api/transfers', 'get'], ['/api/transfers', 'post'], ['/api/transfers/{id}/dispatch', 'post'],
+    ['/api/transfers/{id}/receive', 'post'], ['/api/transfers/{id}/cancel', 'post'],
+    ['/api/stocktakes/{id}', 'get'], ['/api/transfers/{id}', 'get']])
+    assert.equal(openapi.paths[path][method]['x-implementation'], 'implemented', path + ' ' + method);
   assert.equal(openapi.paths['/api/depots'].post['x-implementation'], 'implemented');
   assert.equal(openapi.paths['/api/depots'].post['x-permission'], 'master:write');
 });

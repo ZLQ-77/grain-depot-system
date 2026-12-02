@@ -2925,7 +2925,7 @@ apiDefinitions.push(...[
     "permission": "stocktake:read",
     "summary": "盘存单列表",
     "owner": "2号",
-    "state": "scaffold",
+    "state": "implemented",
     "query": {
       "page": {
         "type": "integer",
@@ -2951,7 +2951,7 @@ apiDefinitions.push(...[
     "permission": "stocktake:create",
     "summary": "创建盘存单",
     "owner": "2号",
-    "state": "scaffold",
+    "state": "implemented",
     "body": "StocktakeCreate",
     "extension": true
   },
@@ -2961,7 +2961,7 @@ apiDefinitions.push(...[
     "permission": "stocktake:confirm",
     "summary": "确认盘存并调整库存",
     "owner": "2号",
-    "state": "scaffold",
+    "state": "implemented",
     "extension": true
   },
   {
@@ -2970,7 +2970,7 @@ apiDefinitions.push(...[
     "permission": "transfer:read",
     "summary": "调拨单列表（仓管只见本库相关单据）",
     "owner": "2号",
-    "state": "scaffold",
+    "state": "implemented",
     "query": {
       "page": {
         "type": "integer",
@@ -2996,7 +2996,7 @@ apiDefinitions.push(...[
     "permission": "transfer:create",
     "summary": "创建仓间或跨库调拨",
     "owner": "2号",
-    "state": "scaffold",
+    "state": "implemented",
     "body": "TransferCreate",
     "extension": true
   },
@@ -3006,7 +3006,7 @@ apiDefinitions.push(...[
     "permission": "transfer:dispatch",
     "summary": "确认调出并形成在途库存",
     "owner": "2号",
-    "state": "scaffold",
+    "state": "implemented",
     "extension": true
   },
   {
@@ -3015,7 +3015,7 @@ apiDefinitions.push(...[
     "permission": "transfer:receive",
     "summary": "目标粮库确认收货",
     "owner": "2号",
-    "state": "scaffold",
+    "state": "implemented",
     "extension": true
   },
   {
@@ -3024,7 +3024,7 @@ apiDefinitions.push(...[
     "permission": "transfer:create",
     "summary": "仅取消草稿调拨单",
     "owner": "2号",
-    "state": "scaffold",
+    "state": "implemented",
     "extension": true
   },
   {
@@ -3140,8 +3140,8 @@ apiDefinitions.push(
 {method:'get',path:'/warehouses/{id}/thresholds',permission:'monitoring:read',owner:'3号',summary:'仓房温湿度阈值',state:'scaffold',extension:true},
 {method:'put',path:'/warehouses/{id}/thresholds',permission:'threshold:write',owner:'3号',summary:'设置仓房温湿度阈值',state:'scaffold',extension:true,body:'EnvironmentThresholdWrite'},
 {method:'post',path:'/warehouses/{id}/iot',permission:'collection:create',owner:'3号',summary:'录入仓房粮情',state:'scaffold',extension:true,body:'WarehouseIotCreate'},
-{method:'get',path:'/stocktakes/{id}',permission:'stocktake:read',owner:'2号',summary:'盘存单详情',state:'scaffold',extension:true},
-{method:'get',path:'/transfers/{id}',permission:'transfer:read',owner:'2号',summary:'调拨单详情',state:'scaffold',extension:true});
+{method:'get',path:'/stocktakes/{id}',permission:'stocktake:read',owner:'2号',summary:'盘存单详情',state:'implemented',extension:true},
+{method:'get',path:'/transfers/{id}',permission:'transfer:read',owner:'2号',summary:'调拨单详情',state:'implemented',extension:true});
 
 schemas.Warehouse={type:'object',properties:{
  warehouse_id:{...schemas.Id},depot_id:{...schemas.Id},warehouse_code:{type:'string'},warehouse_name:{type:'string'},

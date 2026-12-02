@@ -54,12 +54,12 @@ test('1号：三点位多仓迁移、旧库存保留、权限隔离、仓房容�
   assert.equal((await call('keeper','POST','/stock-flows',{inventory_id:'1',flow_type:'in',quantity:'3000',operation_time:new Date().toISOString(),request_id:'warehouse-over-001'})).status,409);
   const assignment=await call('admin','PUT','/users/2/depot-access',{depot_id:'2'});assert.equal(assignment.status,200);
   assert.equal((await call('keeper','GET','/depots')).data.items[0].depot_id,'2');
-  assert.equal((await call('dispatcher','POST','/transfers',{source_inventory_id:'1',target_warehouse_id:reserve.warehouse_id,quantity:'1',request_id:'transfer-test-001'})).status,501);
+  assert.equal((await call('dispatcher','POST','/transfers',{source_inventory_id:'1',target_warehouse_id:reserve.warehouse_id,quantity:'1',request_id:'transfer-test-001'})).status,200);
   const registration=await fetch(base+'/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'new_dispatch',real_name:'新注册',password:'TestPass123!',confirm_password:'TestPass123!'})});assert.equal(registration.status,200);
   tokens.new=await login('new_dispatch');const request={source_inventory_id:'1',target_warehouse_id:reserve.warehouse_id,quantity:'1',request_id:'new-transfer-001'};
   assert.equal((await call('new','POST','/transfers',request)).status,403);
   const newUser=await repo.findUser('new_dispatch');assert.equal((await call('admin','PUT','/users/'+newUser.user_id+'/dispatch-access',{enabled:true})).status,200);
-  assert.equal((await call('new','POST','/transfers',request)).status,501);
+  assert.equal((await call('new','POST','/transfers',request)).status,200);
   const saved=await call('admin','POST','/system/backups');assert.equal(saved.status,200);
   const id=saved.data.backup_id;assert.ok(saved.data.sha256);assert.equal((await call('admin','GET','/system/backups')).data.items.length,1);
   const download=await fetch(base+'/system/backups/'+id+'/download',{headers:{Authorization:'Bearer '+tokens.admin}});assert.equal(download.status,200);assert.match(download.headers.get('content-disposition'),/attachment/);assert.equal((await download.json()).format,'grain-shield-backup-v1');
