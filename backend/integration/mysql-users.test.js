@@ -70,6 +70,9 @@ test('用户管理MySQL：查询、新增、密码重置、启停用、角色即
   assert.equal((await signup({...registration,username:'bad name'})).status,400);
   const registered=await signup(registration);assert.equal(registered.status,200);assert.equal(registered.data.role,'调度员');
   assert.equal((await signup(registration)).status,409);
+  assert.equal((await login('new_member','MemberPass123!')).status,401);
+  const pending=(await call('GET','/users?keyword=new_member')).data.items[0];assert.equal(pending.status,'待审核');
+  assert.equal((await call('PUT','/users/'+pending.user_id,{status:'正常'})).status,200);
   const signedIn=await login('new_member','MemberPass123!');assert.equal(signedIn.status,200);
   assert.equal(signedIn.data.user.role,'调度员');assert.ok(!signedIn.data.user.permissions.includes('user:write'));
   assert.equal((await call('GET','/users',undefined,signedIn.data.token)).status,403);

@@ -191,8 +191,8 @@ export function clearTrafficCache() { trafficCache.clear(); lastRefreshAt.clear(
 // refresh=true 时跳过缓存强制请求，但受最小间隔限频保护，避免绕过缓存耗尽 Key 额度。
 export async function fetchTraffic(route, { startDepot, endDepot, nowMs = Date.now(), refresh = false } = {}) {
   // 人工临时封闭优先：不请求外部API，避免覆盖人工状态。
-  if (String(route.route_status || '') === '临时封闭') return manualTraffic(route);
-  const cacheKey = String(route.route_id);
+  if (['临时封闭','废弃'].includes(String(route.route_status || ''))) return manualTraffic(route);
+  const cacheKey = [route.route_id,startDepot?.longitude,startDepot?.latitude,endDepot?.longitude,endDepot?.latitude,env('TRAFFIC_API_BASE')].join('|');
   if (refresh) {
     const last = lastRefreshAt.get(cacheKey);
     if (Number.isFinite(last) && nowMs - last < REFRESH_MIN_INTERVAL_MS) {
@@ -226,6 +226,8 @@ export async function fetchTraffic(route, { startDepot, endDepot, nowMs = Date.n
   // 高德业务状态码：status=1 且 infocode=10000 才算成功。
   if (String(data.status) !== '1' || String(data.infocode) !== '10000')
     throw new Error('高德路径规划返回失败：' + String(data.info || data.infocode || '未知错误'));
+  const paths=data?.route?.paths;
+  if(!Array.isArray(paths)||!paths.length||!(Number(paths[0].distance)>0)||!(Number(paths[0].cost?.duration)>0))throw new Error('高德未返回有效规划路径');
   const value = normalizeTraffic(data, { route, startDepot, endDepot, now: isoNow() });
   cachePut(cacheKey, value, nowMs);
   if (refresh) lastRefreshAt.set(cacheKey, nowMs);

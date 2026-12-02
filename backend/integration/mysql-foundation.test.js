@@ -58,6 +58,7 @@ test('1号：三点位多仓迁移、旧库存保留、权限隔离、仓房容�
   assert.equal((await call('keeper','GET','/depots')).data.items[0].depot_id,'2');
   assert.equal((await call('dispatcher','POST','/transfers',{source_inventory_id:'1',target_warehouse_id:reserve.warehouse_id,quantity:'1',request_id:'transfer-test-001'})).status,200);
   const registration=await fetch(base+'/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'new_dispatch',real_name:'新注册',password:'TestPass123!',confirm_password:'TestPass123!'})});assert.equal(registration.status,200);
+  const pendingNew=await repo.findUser('new_dispatch');assert.equal(pendingNew.status,'待审核');assert.equal((await call('admin','PUT','/users/'+pendingNew.user_id,{status:'正常'})).status,200);
   tokens.new=await login('new_dispatch');const request={source_inventory_id:'1',target_warehouse_id:reserve.warehouse_id,quantity:'1',request_id:'new-transfer-001'};
   assert.equal((await call('new','POST','/transfers',request)).status,403);
   const newUser=await repo.findUser('new_dispatch');assert.equal((await call('admin','PUT','/users/'+newUser.user_id+'/dispatch-access',{enabled:true})).status,200);

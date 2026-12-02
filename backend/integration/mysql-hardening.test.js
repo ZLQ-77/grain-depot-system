@@ -1,3 +1,4 @@
+import {observeExternal} from '../src/modules/risks/collector.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import mysql from 'mysql2/promise';
@@ -22,6 +23,12 @@ test('整组修整：重复迁移、仓房告警事务、报价多序列与历�
   await upgradeMarket(db,{log:()=>{}});assert.equal((await upgradeMarket(db,{log:()=>{}})).applied,false);await migrateDatabase(db,{backup:false,log:()=>{}});
   await db.query("INSERT INTO t_user(user_id,username,password,real_name,role,status,create_time) VALUES(1,'qa_admin','test-only','验收管理员','系统管理员','正常',NOW())");
   config.db.database=name;repo=createRepository('mysql');
+  const weatherTarget={depot_id:'1'};const weather={available:true,observed_at:new Date().toISOString(),source:'验收气象夹具',raw:{weather_code:95},rainfall:20,wind_speed:10};
+  await observeExternal(repo,'weather',weatherTarget,weather);await observeExternal(repo,'weather',weatherTarget,weather);
+  const [[riskCount]]=await db.query("SELECT COUNT(*) total FROM t_risk_event WHERE active_key='weather:depot:1'");assert.equal(Number(riskCount.total),1);
+  await observeExternal(repo,'weather',weatherTarget,{...weather,available:false});
+  await observeExternal(repo,'weather',weatherTarget,{...weather,raw:{weather_code:0},rainfall:0,wind_speed:0});
+  const [[riskRecovered]]=await db.query("SELECT status FROM t_risk_event WHERE kind='weather' ORDER BY risk_id DESC LIMIT 1");assert.equal(riskRecovered.status,'recovered');
   const [[warehouse]]=await db.query("SELECT * FROM t_warehouse WHERE status='正常' ORDER BY warehouse_id LIMIT 1");const id=String(warehouse.warehouse_id);
   await saveWarehouseThreshold(repo,id,{temperature_min:0,temperature_max:30,humidity_min:0,humidity_max:70},{user_id:'1'});
   await saveWarehouseSample(repo,id,{device_code:'QA-1',temperature:40,humidity:50});
@@ -39,5 +46,6 @@ test('整组修整：重复迁移、仓房告警事务、报价多序列与历�
   await assert.rejects(()=>auditQuote(repo,earlier.price_id,{action:'reject'},{user_id:'1'}),error=>error.status===409);
   await createQuote(repo,{...quote,grade:'二级'});await assert.rejects(()=>createQuote(repo,quote),error=>error.status===409);
   const snapshot=await repo.getSnapshot();assert.ok(snapshot.warehouseThresholds.length);assert.ok(snapshot.prices.length>=3);
+  await db.query('ALTER TABLE t_market_price DROP COLUMN grade');await assert.rejects(()=>upgradeMarket(db,{log:()=>{}}),/004结构冲突/);await assert.rejects(()=>createQuote(repo,quote),error=>error.status===503);
  }finally{if(repo)await repo.close();config.db.database=database;await db.query('DROP DATABASE IF EXISTS '+mysql.escapeId(name));await db.end();}
 });

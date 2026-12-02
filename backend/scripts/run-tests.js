@@ -10,6 +10,7 @@ if (!directory) {
   console.error('用法: node backend/scripts/run-tests.js <相对项目根的测试目录>');
   process.exit(2);
 }
+if(directory.replaceAll('\\','/').endsWith('integration'))await import('./load-admin-env.js');
 const base = new URL('../../' + directory.replace(/^[./\\]+/, '') + '/', import.meta.url);
 let files;
 try {

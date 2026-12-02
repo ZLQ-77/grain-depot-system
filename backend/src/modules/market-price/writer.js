@@ -1,3 +1,4 @@
+import {verifyMarketSchema} from '../../../scripts/market-upgrade.js';
 import {createHash} from 'node:crypto';
 import {withTransaction,normalizeRows,toDbDateTime} from '../../data/writer.js';
 import {HttpError} from '../../shared/http.js';
@@ -6,6 +7,7 @@ async function transact(repository,handler) {
  return withTransaction(repository,async connection=>{
   const [tables]=await connection.execute("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='t_foundation_migration'");if(!tables.length)throw new HttpError(503,'请先升级数据库',{reason:'UPGRADE_REQUIRED'});
   const [ledger]=await connection.execute('SELECT version FROM t_foundation_migration WHERE version=?',['004_market_price_audit']);if(!ledger.length)throw new HttpError(503,'请先升级数据库以启用报价审核',{reason:'UPGRADE_REQUIRED'});
+  try{await verifyMarketSchema(connection);}catch{throw new HttpError(503,'报价数据库结构不完整，请先运行 db:migrate 核对升级',{reason:'UPGRADE_REQUIRED'});}
   await connection.execute('SELECT enterprise_id FROM t_enterprise ORDER BY enterprise_id LIMIT 1 FOR UPDATE');return handler(connection);
  });
 }

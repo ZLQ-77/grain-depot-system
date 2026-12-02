@@ -24,8 +24,8 @@ export function createAuth(repository) {
     const body=req.body;
     if(body.password!==body.confirm_password) throw new HttpError(400,'两次输入的密码不一致',{fields:{confirm_password:'请与密码保持一致'}});
     const user=await createUser(repository,{username:body.username,real_name:body.real_name.trim(),phone:(body.phone || '').trim(),
-      password:body.password,role:'调度员',status:'正常'});
-    ok(res,{username:user.username,role:user.role},'注册成功，请登录');
+      password:body.password,role:'调度员',status:'待审核'});
+    ok(res,{username:user.username,role:user.role,status:user.status},'注册成功，请等待管理员审核');
   }));
 
   router.post('/login', asyncRoute(async (req, res) => {
@@ -45,7 +45,7 @@ export function createAuth(repository) {
     attempts.delete(key);
     for (const [k,v] of sessions) if (v.expires <= time) sessions.delete(k);
     const token = randomBytes(32).toString('hex');
-    sessions.set(digest(token), { user_id: user.user_id, expires: time + 8 * 3600000 });
+    sessions.set(digest(token), { user_id: user.user_id, credential:digest(user.password), expires: time + 8 * 3600000 });
     ok(res, { token, expires_in:28800, user:publicUser(user), data_mode:repository.mode });
   }));
   const requireAuth = asyncRoute(async (req, _res, next) => {
@@ -57,6 +57,7 @@ export function createAuth(repository) {
     }
     const user = await repository.findUserById(session.user_id);
     if (!user || !Object.hasOwn(ROLE_PERMISSIONS,user.role) || user.status !== '正常') throw new HttpError(401, '账号已失效');
+    if(session.credential!==digest(user.password)){sessions.delete(digest(token));throw new HttpError(401,'密码已变更，请重新登录');}
     req.user = publicUser(user);
     req.tokenDigest = digest(token);
     next();
@@ -64,5 +65,5 @@ export function createAuth(repository) {
   router.get('/me', requireAuth, (req, res) => ok(res, req.user));
   router.post('/logout', requireAuth, (req, res) => { sessions.delete(req.tokenDigest); ok(res, null); });
   const allowRoles = (...roles) => (req, _res, next) => !req.user ? next(new HttpError(401,'请先登录')) : roles.includes(req.user.role) ? next() : next(new HttpError(403, '当前角色无权执行此操作'));
-  return { router, requireAuth, allowRoles, allowPermissions, clearSessions:()=>sessions.clear() };
+  return { router, requireAuth, allowRoles, allowPermissions, revokeUser:id=>{for(const [key,value]of sessions)if(String(value.user_id)===String(id))sessions.delete(key);}, clearSessions:()=>sessions.clear() };
 }

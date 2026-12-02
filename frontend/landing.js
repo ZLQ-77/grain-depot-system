@@ -74,7 +74,7 @@ register.onsubmit=event=>{
   document.querySelectorAll('#register .password-control input').forEach(input=>input.type='password');
   document.querySelectorAll('#register .password-toggle').forEach(button=>{button.textContent='显示';button.setAttribute('aria-pressed','false');});
   switchTab('login');$('login').elements.username.value=body.username;$('login').elements.password.value='';
-  message('注册成功，请登录。');$('login').elements.password.focus();
+  message('注册申请已提交，请等待管理员审核通过后登录。');$('login').elements.password.focus();
  });
 };
 if(location.protocol==='file:'){

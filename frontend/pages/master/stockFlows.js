@@ -1,3 +1,4 @@
+import {allRows,warehouseRows} from './common.js';
 // 出入库登记与流水查询：老师 PPT 的必做核心。
 // 后端规则：数量必须>0且两位小数；出库不得超过可用量；经办人取登录用户；
 // request_id 相同且内容相同则回放原流水，不重复扣库；失败重试沿用同一个 request_id。
@@ -68,8 +69,8 @@ export async function render(root, ctx) {
     [depots, materials, inventories, whRows] = await Promise.all([
       options('/depots', 'depot_id', 'depot_name'),
       options('/materials', 'material_id', 'material_name'),
-      api('/inventories?page_size=100').then(d => d.items),
-      api('/warehouses?page_size=100').then(d => d.items).catch(() => [])
+      allRows('/inventories'),
+      warehouseRows()
     ]);
   } catch (error) { fail(ctx, error); }
   const dn = Object.fromEntries(depots), mn = Object.fromEntries(materials);

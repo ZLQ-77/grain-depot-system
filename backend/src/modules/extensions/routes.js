@@ -1,3 +1,4 @@
+import {observeExternal,refreshRiskSources} from '../risks/collector.js';
 import {createQuote,auditQuote} from '../market-price/writer.js';
 import {saveWarehouseSample,saveWarehouseThreshold} from '../warehouse-monitoring/writer.js';
 import { Router } from 'express';
@@ -92,7 +93,7 @@ export function extensionRoutes(repository) {
       if (!depots.length) throw new HttpError(404, '粮库不存在');
       const items = [];
       for (const depot of depots) {
-        try { items.push(await fetchWeather(depot)); }
+        try { const observation=await fetchWeather(depot);await observeExternal(repository,'weather',depot,observation);items.push(observation); }
         catch (error) { items.push(fallback('weather', { depot_id: asId(depot.depot_id) }, error, snapshot)); }
       }
       const result = req.query.depot_id ? items[0] : { items };
@@ -110,7 +111,7 @@ export function extensionRoutes(repository) {
         // 内部路线编号 → 起终点粮库 → 经纬度 → 高德规划（适配层内部完成）。
         const startDepot = findDepot(snapshot, route.start_depot_id);
         const endDepot = findDepot(snapshot, route.end_depot_id);
-        try { items.push(await fetchTraffic(route, { startDepot, endDepot, refresh })); }
+        try { const observation=await fetchTraffic(route,{startDepot,endDepot,refresh});await observeExternal(repository,'traffic',route,observation);items.push(observation); }
         catch (error) { items.push(fallback('traffic', { route_id: asId(route.route_id) }, error, snapshot)); }
       }
       const result = req.query.route_id ? items[0] : { items };
@@ -140,7 +141,8 @@ export function extensionRoutes(repository) {
     // ---- 3号新接口：统一风险 ----
     'get /risks': asyncRoute(async (req, res) => {
       const snapshot = await repository.getSnapshot();
-      ok(res, { ...listRisks(snapshot, req.query), data_mode: repository.mode });
+      await refreshRiskSources(repository,snapshot,{external:req.query.refresh==='1'});
+      ok(res, { ...listRisks(await repository.getSnapshot(), req.query), data_mode: repository.mode });
     }),
 
     // ---- 3号新接口：仓房级粮情监测 ----

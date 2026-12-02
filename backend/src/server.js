@@ -1,3 +1,4 @@
+import {startRiskPolling} from './modules/risks/collector.js';
 import { createApp } from './app.js';
 import { createRepository } from './data/repository.js';
 import { config } from './config.js';
@@ -8,6 +9,8 @@ try {
     console.log('Grain Shield: http://' + config.host + ':' + config.port);
     console.log('DATA_MODE=' + config.mode + (config.mode === 'demo' ? '（只读示例，不代表MySQL已连接）' : '（MySQL）'));
   });
+  const stopPolling=startRiskPolling(repository,{onError:()=>console.error('外部风险采集暂不可用，将在后续周期重试')});
+  server.on('close',stopPolling);
   server.on('error', async error => { console.error('启动失败:',error.code); await repository.close(); process.exitCode=1; });
   for (const signal of ['SIGINT','SIGTERM']) process.on(signal,() => server.close(async () => { await repository.close(); process.exit(0); }));
 } catch (error) {

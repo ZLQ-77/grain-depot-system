@@ -53,7 +53,7 @@ export async function createUser(repository,body) {
 export async function updateUser(repository,id,body,actor) {
   writable(repository);
   const upgraded=await repository.hasFoundation?.();
-  if(String(actor.user_id)===id && (body.status==='停用' || (body.role && body.role!=='系统管理员')))
+  if(String(actor.user_id)===id && ((body.status&&body.status!=='正常') || (body.role && body.role!=='系统管理员')))
     throw new HttpError(409,'不能停用自己的账号或取消自己的系统管理员角色');
   const connection=await repository.pool.getConnection();
   try {

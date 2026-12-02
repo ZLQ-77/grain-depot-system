@@ -1,3 +1,4 @@
+import {allRows,warehouseRows} from './common.js';
 // 库存管理：查询当前库存 + 管理员创建零余额库存组合。
 // 口径：企业→粮库→仓房→分品种库存，库存按"仓房+品种"唯一确定，数量统一为吨。
 // 重点：/inventories 没有 PUT/DELETE，绝对不做"直接改库存数量"的输入框，库存只能由出入库流水改变。
@@ -49,7 +50,7 @@ export async function render(root, ctx) {
     [depots, materials, warehouses] = await Promise.all([
       options('/depots', 'depot_id', 'depot_name'),
       options('/materials', 'material_id', 'material_name'),
-      options('/warehouses', 'warehouse_id', 'warehouse_name').catch(() => [])
+      warehouseRows().then(rows=>rows.map(row=>[String(row.warehouse_id),row.warehouse_name]))
     ]);
   } catch (error) { fail(ctx, error); }
   const fill = (select, list, allLabel) => {
@@ -65,7 +66,7 @@ export async function render(root, ctx) {
   const depotNames = Object.fromEntries(depots);
   // 仓房带粮库前缀，避免各库同名"1号仓"混淆。
   let whRows = [];
-  try { whRows = (await api('/warehouses?page_size=100')).items; } catch (_) {}
+  try { whRows = await warehouseRows(); } catch (error) {fail(ctx,error);return;}
   const whByDepot = new Map();
   for (const w of whRows) {
     const k = String(w.depot_id);
@@ -77,6 +78,7 @@ export async function render(root, ctx) {
   if (!hasWarehouse) {
     filter.elements.warehouse_id.closest('label').hidden = true;
     form.elements.warehouse_id.closest('label').hidden = true;
+    form.elements.warehouse_id.required=false;form.elements.warehouse_id.disabled=true;
   }
   const whName = id => {
     const w = whRows.find(x => String(x.warehouse_id) === String(id));

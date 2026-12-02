@@ -1,3 +1,4 @@
+import {allRows,warehouseRows} from './common.js';
 // 最低库存阈值与预警：低于阈值标红，等于或高于阈值解除。
 // 2号约束：未配置时 threshold_id/min_quantity/updated_by/update_time 全是 null、configured=false，
 // 必须显示"未配置"，不能显示 0 或当成正常；is_low=true 时该行标红。
@@ -41,10 +42,10 @@ export async function render(root, ctx) {
   let depots = [], materials = [], inventories = [], whRows = [];
   try {
     [depots, materials, inventories, whRows] = await Promise.all([
-      api('/depots?page_size=100').then(d => d.items),
-      api('/materials?page_size=100').then(d => d.items),
-      api('/inventories?page_size=100').then(d => d.items),
-      api('/warehouses?page_size=100').then(d => d.items).catch(() => [])
+      allRows('/depots'),
+      allRows('/materials'),
+      allRows('/inventories'),
+      warehouseRows()
     ]);
   } catch (error) { fail(ctx, error); }
   filter.elements.depot_id.replaceChildren(h('option',{value:'',text:'全部粮库'}),...depots.map(d=>h('option',{value:d.depot_id,text:d.depot_name})));

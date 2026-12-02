@@ -180,7 +180,12 @@ export function fail(ctx, error) {
 }
 
 // 拉取下拉选项：返回 [[value, label], ...]
+export async function allRows(path){
+ const rows=[];
+ for(let page=1;;page++){const url=new URL(path,location.origin);url.searchParams.set('page',page);url.searchParams.set('page_size',100);const data=await api(url.pathname+url.search);if(!Array.isArray(data.items))throw new Error('列表接口格式不正确');rows.push(...data.items);if(!data.items.length||rows.length>=data.total)return rows;}
+}
+export async function warehouseRows(){try{return await allRows('/warehouses');}catch(error){if(error.status===503&&/升级|演示|只读/.test(error.message))return [];throw error;}}
 export async function options(path, valueKey, labelKey) {
-  const data = await api(path + (path.includes('?') ? '&' : '?') + 'page_size=100');
-  return data.items.map(r => [String(r[valueKey]), String(r[labelKey] ?? r[valueKey])]);
+  const rows = await allRows(path);
+  return rows.map(r => [String(r[valueKey]), String(r[labelKey] ?? r[valueKey])]);
 }

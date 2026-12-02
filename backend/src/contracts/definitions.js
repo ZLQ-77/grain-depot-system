@@ -3374,3 +3374,12 @@ for(const e of apiDefinitions){
  if(e.path==='/collections/iot'&&e.method==='get')e.query.warehouse_id=schemas.Id;
 }
 schemas.Alarm.properties.warehouse_id={...schemas.Id,nullable:true};
+
+// 注册审批和风险范围的统一契约。
+for(const name of ['UserCreate','UserUpdate'])schemas[name].properties.status.enum=['正常','停用','待审核'];
+if(schemas.User.properties?.status)schemas.User.properties.status.enum=['正常','停用','待审核'];
+for(const e of apiDefinitions){if(e.path==='/users'&&e.method==='get')e.query.status.enum=['正常','停用','待审核'];if(e.path==='/risks'&&e.method==='get')e.query.refresh={type:'string',enum:['0','1']};}
+schemas.UnifiedRisk.properties.scope={type:'string',enum:['national','depot','route']};
+schemas.UnifiedRisk.properties.route_id={...schemas.Id,nullable:true};
+
+function includePending(node){if(!node||typeof node!=='object')return;if(node.properties?.status?.enum&&!node.properties.status.enum.includes('待审核'))node.properties.status.enum.push('待审核');for(const item of node.allOf||[])includePending(item);}includePending(schemas.User);

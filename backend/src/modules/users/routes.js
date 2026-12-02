@@ -7,6 +7,6 @@ export function userRoutes(repository,auth) {
   router.get('/',asyncRoute(async(req,res)=>ok(res,await listUsers(repository,req.query))));
   router.get('/:id',asyncRoute(async(req,res)=>ok(res,await getUser(repository,req.params.id))));
   router.post('/',asyncRoute(async(req,res)=>ok(res,await createUser(repository,req.body))));
-  router.put('/:id',asyncRoute(async(req,res)=>ok(res,await updateUser(repository,req.params.id,req.body,req.user))));
+  router.put('/:id',asyncRoute(async(req,res)=>{const result=await updateUser(repository,req.params.id,req.body,req.user);if(req.body.password||req.body.status==='停用')auth.revokeUser(req.params.id);ok(res,result);}));
   return router;
 }

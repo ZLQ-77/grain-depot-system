@@ -1,3 +1,4 @@
+import {isLegacyDepotTemperatureAlarm} from '../alarms/service.js';
 // 3号：统一风险视图。
 // 收拢四类风险：仓房温湿度（alarms）、天气、路况、粮价；统一字段给5号页面、6号大屏/报表用。
 // 1号约定：risk_id、kind、depot_id、warehouse_id可空、severity、status、triggered_at、updated_at、source、message、advice、依据。
@@ -26,7 +27,7 @@ function normalizeAlarm(alarm) {
     severity: alarm.severity || 'medium',
     status: alarm.status === 'active' ? 'active' : 'recovered',
     triggered_at: alarm.triggered_at,
-    updated_at: alarm.updated_at || alarm.triggered_at,
+    updated_at: alarm.last_seen_at || alarm.last_sample_time || alarm.updated_at || alarm.triggered_at,
     recovered_at: alarm.recovered_at || null,
     source: alarm.source || 'warehouse_iot',
     message: alarm.message || defaultMessage(alarm.kind),
@@ -58,7 +59,9 @@ function riskFromSnapshot(record, depotId) {
   return {
     risk_id: String(record.risk_id),
     kind: record.kind,
-    depot_id: String(record.depot_id || depotId || ''),
+    depot_id:record.depot_id==null?(depotId==null?null:String(depotId)):String(record.depot_id),
+    scope:record.kind==='traffic'?'route':record.depot_id==null?'national':'depot',
+    route_id:record.kind==='traffic'?String(record.active_key||'').match(/traffic:route:(\d+)/)?.[1]||null:null,
     warehouse_id: record.warehouse_id === undefined || record.warehouse_id === null ? null : String(record.warehouse_id),
     severity: record.severity || 'medium',
     status: record.status || 'active',
@@ -68,7 +71,7 @@ function riskFromSnapshot(record, depotId) {
     source: record.source || 'external_api',
     message: record.message || '',
     advice: record.advice || '',
-    evidence: record.evidence || {}
+    evidence:typeof record.evidence==='string'?safeEvidence(record.evidence):record.evidence||{}
   };
 }
 
@@ -118,7 +121,8 @@ export function evaluatePriceRisk({
   const up = rate > 0;
   return {
     kind: 'price',
-    depot_id: String(depotId),
+    depot_id: depotId==null?null:String(depotId),
+    scope:depotId==null?'national':'depot',
     severity: Math.abs(rate) >= threshold * 2 ? 'high' : 'medium',
     status: 'active',
     source: '公开市场参考价',
@@ -133,9 +137,10 @@ export function evaluatePriceRisk({
   };
 }
 
+function safeEvidence(value){try{return JSON.parse(value);}catch{return {};}}
 export function listRisks(snapshot, query = {}) {
   const risks = [];
-  for (const alarm of snapshot.alarms || []) risks.push(normalizeAlarm(alarm));
+  for (const alarm of snapshot.alarms || []) {if(isLegacyDepotTemperatureAlarm(alarm)&&(snapshot.warehouses||[]).some(w=>String(w.depot_id)===String(alarm.depot_id)))continue;risks.push(normalizeAlarm(alarm));}
   for (const risk of snapshot.risks || []) {
     const normalized = riskFromSnapshot(risk);
     if (normalized) risks.push(normalized);
@@ -144,7 +149,9 @@ export function listRisks(snapshot, query = {}) {
   // 门禁收紧（组长2026-12-02）：未经审核的数据绝不因风险视图动态计算而触发正式预警；
   // 展示与预警都只认 audit_status === 'approved'，缺字段/待审核/驳回一律不进入。
   const materials = snapshot.materials || [];
-  for (const price of snapshot.prices || []) {
+  const latestPrices=new Map();
+  for(const price of snapshot.prices||[]){if(price.audit_status!=='approved')continue;const key=price.comparable_key||[price.material_id,price.grade,price.unit,price.source,price.price_type,price.region].join('|');const previous=latestPrices.get(key);if(!previous||String(price.quote_date||price.collect_time)>String(previous.quote_date||previous.collect_time)||(String(price.quote_date||price.collect_time)===String(previous.quote_date||previous.collect_time)&&BigInt(price.price_id||0)>BigInt(previous.price_id||0)))latestPrices.set(key,price);}
+  for (const price of latestPrices.values()) {
     if (String(price.audit_status) !== 'approved') continue;
     const material = materials.find(item => String(item.material_id) === String(price.material_id));
     const comparable = priceComparability(price);
@@ -157,7 +164,7 @@ export function listRisks(snapshot, query = {}) {
       price: price.price,
       baseline: price.baseline_price,
       baselineTime,
-      collectTime: price.collect_time,
+      collectTime: price.quote_date?price.quote_date+'T00:00:00+08:00':price.collect_time,
       grade: comparable.grade,
       unit: comparable.unit,
       source: comparable.source,
@@ -175,7 +182,7 @@ export function listRisks(snapshot, query = {}) {
     });
   }
   let rows = risks;
-  if (query.depot_id) rows = rows.filter(row => String(row.depot_id) === String(query.depot_id));
+  if (query.depot_id) rows = rows.filter(row => row.depot_id==null || String(row.depot_id) === String(query.depot_id) || row.evidence?.affected_depot_ids?.map(String).includes(String(query.depot_id)));
   if (query.kind) rows = rows.filter(row => row.kind === query.kind);
   if (query.status) rows = rows.filter(row => row.status === query.status);
   rows = rows.slice().sort((a, b) => Date.parse(b.triggered_at) - Date.parse(a.triggered_at));

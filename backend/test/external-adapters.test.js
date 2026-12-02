@@ -68,7 +68,7 @@ test('缓存：同一路线5分钟内复用，refresh强制重取', async () => 
   globalThis.fetch = async () => {
     calls++;
     return { ok: true, json: async () => ({ status: '1', infocode: '10000',
-      route: { distance: '65000', cost: { duration: '3600' }, tmcs: [{ status: '畅通', distance: '65000' }] } }) };
+      route: {paths:[{distance:'65000',cost:{duration:'3600'},steps:[{tmcs:[{tmc_status:'畅通',tmc_distance:'65000'}]}]}]} }) };
   };
   try {
     const t0 = Date.now();
@@ -108,9 +108,7 @@ test('请求高德前坐标转GCJ02、返回坐标标WGS84且分段折线转回W
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     requestedUrl = String(url);
-    return { ok: true, json: async () => ({ status: '1', infocode: '10000', route: {
-      distance: '65000', cost: { duration: '3600' },
-      tmcs: [{ status: '畅通', distance: '65000', polyline: '114.305393,30.593099;114.310000,30.595000' }] } }) };
+    return { ok: true, json: async () => ({ status: '1', infocode: '10000', route: {paths:[{distance:'65000',cost:{duration:'3600'},steps:[{tmcs:[{tmc_status:'畅通',tmc_distance:'65000',polyline:'114.305393,30.593099;114.310000,30.595000'}]}]}]} }) };
   };
   try {
     await fetchTraffic(route, { startDepot, endDepot });
@@ -152,7 +150,7 @@ test('强制刷新限频：30秒内二次强刷返回缓存并标 refresh_thrott
   let calls = 0;
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => { calls++; return { ok: true, json: async () => ({ status: '1', infocode: '10000',
-    route: { distance: '65000', cost: { duration: '3600' }, tmcs: [{ status: '畅通' }] } }) }; };
+    route: {paths:[{distance:'65000',cost:{duration:'3600'},steps:[{tmcs:[{tmc_status:'畅通'}]}]}]} }) }; };
   try {
     const t0 = Date.now();
     await fetchTraffic(route, { startDepot, endDepot, nowMs: t0, refresh: true });

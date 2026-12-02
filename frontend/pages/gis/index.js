@@ -301,9 +301,9 @@ export async function render(root,ctx) {
         const depot=depots.find(d=>String(d.depot_id)===String(alarm.depot_id));
         const fresh=riskFreshness(alarm);
         const severity=alarm.severity||'medium';
-        const button=h('button',{type:'button',class:'gis-alarm-item'+(fresh.stale?' is-stale':''),disabled:!depot,onclick:()=>showDepot(depot,true)},
+        const button=h('button',{type:'button',class:'gis-alarm-item'+(fresh.stale?' is-stale':''),disabled:!depot&&alarm.scope!=='national',onclick:()=>{if(depot)showDepot(depot,true);else ctx.notice(alarm.message||'全国市场参考风险');}},
           h('strong',{},kindLabel[alarm.kind]||alarm.message||'业务风险'),
-          h('span',{},(depot?.depot_name||'粮库 '+alarm.depot_id+'（不在筛选范围）')+(severity==='high'?' · 高风险':'')),
+          h('span',{},(depot?.depot_name||(alarm.scope==='national'?'全国市场参考':'粮库 '+alarm.depot_id+'（不在筛选范围）'))+(severity==='high'?' · 高风险':'')),
           h('small',{},alarm.message||''),
           h('small',{},'来源 '+(sourceLabel[alarm.source]||alarm.source||'未知')+' · '+time(alarm.updated_at||alarm.triggered_at)+' · '+fresh.text),
           alarm.advice?h('small',{},'建议：'+alarm.advice):null);
@@ -321,7 +321,7 @@ export async function render(root,ctx) {
       // 三接口并行：GIS 聚合、告警、调拨单（业务单据，不塞进 /gis/overview）。
       const results=await Promise.allSettled([
         ctx.api('/gis/overview?'+query,{signal:controller.signal}),
-        ctx.api('/risks?page_size=100',{signal:controller.signal}),
+        ctx.api('/risks?page_size=100&status=active&refresh=1',{signal:controller.signal}),
         ctx.api('/transfers?page_size=100',{signal:controller.signal})
       ]);
       if(disposed||current!==request)return;

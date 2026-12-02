@@ -1,3 +1,4 @@
+import './load-admin-env.js';
 import {upgradeMarket} from './market-upgrade.js';
 import {upgradeFoundation} from './foundation-lib.js';
 import {upgradeOperations} from './operations-lib.js';

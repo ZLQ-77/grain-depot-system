@@ -4,7 +4,8 @@ export const scopeContext=new AsyncLocalStorage();
 export function scopedSnapshot(snapshot){
  const depotId=scopeContext.getStore()?.depotId;if(!depotId)return snapshot;
  const scoped={...snapshot};
- for(const key of ['depots','inventories','iot','envThresholds','alarms','warehouses','prices','risks','externalSnapshots'])if(Array.isArray(snapshot[key]))scoped[key]=snapshot[key].filter(row=>String(key==='depots'?row.depot_id:row.depot_id)===depotId || (['prices','risks'].includes(key)&&row.depot_id==null));
+ const affected=row=>{if(row.kind!=='traffic')return false;try{const evidence=typeof row.evidence==='string'?JSON.parse(row.evidence):row.evidence;return evidence?.affected_depot_ids?.map(String).includes(depotId);}catch{return false;}};
+ for(const key of ['depots','inventories','iot','envThresholds','alarms','warehouses','prices','risks','externalSnapshots'])if(Array.isArray(snapshot[key]))scoped[key]=snapshot[key].filter(row=>String(key==='depots'?row.depot_id:row.depot_id)===depotId || (['prices','risks'].includes(key)&&row.depot_id==null)||(key==='risks'&&affected(row)));
  const warehouseIds=new Set((scoped.warehouses||[]).map(w=>String(w.warehouse_id)));
  if(snapshot.warehouseThresholds)scoped.warehouseThresholds=snapshot.warehouseThresholds.filter(t=>warehouseIds.has(String(t.warehouse_id)));
  return scoped;
