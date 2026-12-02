@@ -4,8 +4,10 @@ import { readFile } from 'node:fs/promises';
 import { pages as collection } from '../../frontend/pages/collection/index.js';
 import { pages as logistics } from '../../frontend/pages/logistics/index.js';
 import { backupCapabilities } from '../../frontend/pages/collection/backups.js';
-import { canWrite, timeFilters, values } from '../../frontend/pages/collection/ui.js';
-import { hasRoomDirectory, serverContract, supplemental, supports } from '../../frontend/pages/collection/capabilities.js';
+import { canWrite, initialSelection, timeFilters, values, warehouseOptions } from '../../frontend/pages/collection/ui.js';
+import { hasWarehouseDirectory, responseFields, serverContract, supplemental, supports } from '../../frontend/pages/collection/capabilities.js';
+import { environmentalAlarmPage } from '../../frontend/pages/collection/alarms.js';
+import { freshness, judgmentText, sameSample, sampleAssessment, statusText, validityText } from '../../frontend/pages/collection/sample-status.js';
 import { api } from '../../frontend/shared/api.js';
 import { permissionsFor } from '../src/shared/permissions.js';
 import { createOpenApi } from '../src/contracts/index.js';
@@ -48,13 +50,82 @@ test('时间筛选按北京时间发给接口，拒绝倒置范围', context => 
 
 test('现有接口不启用补充功能，新增功能必须明确声明相应字段和权限', () => {
   const spec = createOpenApi();
-  assert.equal(hasRoomDirectory(spec), false);
-  for (const path of [supplemental.prices, supplemental.priceAlarms, supplemental.weather, supplemental.traffic]) {
+  assert.equal(hasWarehouseDirectory(spec), true);
+  for (const path of [supplemental.prices, supplemental.risks, supplemental.weather, supplemental.traffic, supplemental.monitoring, supplemental.thresholds]) {
+    assert.ok(spec.paths[`/api${path}`]);
     assert.equal(supports(spec, 'get', path), false);
   }
+  assert.ok(spec.paths[`/api${supplemental.samples}`].post);
+  assert.equal(supports(spec, 'post', supplemental.samples), false);
   assert.equal(supports(spec, 'get', '/monitoring/latest', { query: ['depot_id'] }), true);
-  assert.equal(supports(spec, 'get', '/monitoring/latest', { query: ['room_id'] }), false);
-  assert.equal(supports(spec, 'post', '/collections/iot', { body: ['room_id'], permission: 'collection:create' }), false);
+  assert.equal(supports(spec, 'get', '/monitoring/latest', { query: ['warehouse_id'] }), false);
+  assert.equal(responseFields(spec, supplemental.weather, ['source', 'observed_at', 'status']), false);
+  assert.equal(responseFields(spec, '/warehouses', ['warehouse_id', 'warehouse_name'], { list: true }), true);
+});
+
+test('仓房选项只返回所选粮库的名称，忽略不匹配的导航筛选', () => {
+  const depots = [['1', '武汉'], ['2', '宜昌']];
+  const warehouses = new Map([['11', { depotId: '1', name: '武汉一号仓' }], ['22', { depotId: '2', name: '宜昌一号仓' }]]);
+  assert.deepEqual(warehouseOptions(warehouses, '1'), [['11', '武汉一号仓']]);
+  assert.deepEqual(warehouseOptions(warehouses, ''), []);
+  assert.deepEqual(initialSelection({ filters: { depot_id: '1', warehouse_id: '22' } }, depots, warehouses), { depot_id: '1' });
+  assert.deepEqual(initialSelection({ filters: { depot_id: '2', warehouse_id: '22' } }, depots, warehouses), { depot_id: '2', warehouse_id: '22' });
+});
+
+test('环境告警同时读取温湿度且不混入库存，分类与恢复过滤使用实际接口', async () => {
+  const requests = [];
+  const ctx = { api: async path => {
+    const query = new URL(path, 'http://localhost').searchParams;
+    requests.push(Object.fromEntries(query));
+    const items = query.get('kind') === 'humidity' ? [{ alarm_id: '1', triggered_at: '2026-12-01T01:00:00Z' }] : [];
+    return { items, total: items.length, page: Number(query.get('page')), page_size: Number(query.get('page_size')) };
+  } };
+  const active = await environmentalAlarmPage(ctx, { depot_id: '1', warehouse_id: '11', status: 'active' }, 1, 20, false);
+  assert.equal(active.items[0].alarm_id, '1');
+  assert.deepEqual(active.countByKind, { temperature: 0, humidity: 1 });
+  assert.deepEqual(requests.map(query => query.kind), ['temperature', 'humidity']);
+  assert.ok(requests.every(query => query.status === 'active' && !query.warehouse_id));
+  await environmentalAlarmPage(ctx, { kind: 'humidity', warehouse_id: '11', status: 'recovered' }, 1, 20, true);
+  assert.deepEqual(requests.at(-1), { warehouse_id: '11', status: 'recovered', kind: 'humidity', page: '1', page_size: '20' });
+});
+
+test('采集有效性、后端判定和时效分别展示，不挪用其他样本的判定', () => {
+  assert.equal(validityText('正常'), '记录有效');
+  assert.equal(statusText('unconfigured'), '阈值未配置');
+  assert.equal(statusText('no_data'), '暂无采样');
+  assert.equal(freshness({ latest_iot: {}, is_stale: true }), '已过期');
+  assert.equal(freshness({ latest_iot: {} }), '未返回时效');
+  assert.equal(judgmentText({ latest_iot: {}, is_stale: true, humidity_status: 'normal' }, 'humidity'), '数据已过期');
+  assert.equal(sameSample({ iot_id: '21' }, { latest_iot: { iot_id: '22' } }), false);
+  assert.equal(sameSample({ iot_id: '21' }, { latest_iot: { iot_id: 21 } }), true);
+});
+
+test('采样反馈使用同一条样本的后端正常、超限和恢复结果，不跨仓回退', async () => {
+  const collect_time = '2026-12-01T01:00:00.000Z';
+  let monitor = { latest_iot: { iot_id: '21', collect_time }, is_stale: false, humidity_status: 'high', temperature_status: 'normal' };
+  let recovered = false;
+  const calls = [];
+  const ctx = { can: () => true, api: async path => {
+    calls.push(path);
+    if (path.startsWith('/warehouses/11/monitoring')) return monitor;
+    const filters = new URL(path, 'http://localhost').searchParams;
+    assert.equal(filters.get('warehouse_id'), '11');
+    const items = recovered && filters.get('kind') === 'humidity' ? [{ recovered_at: collect_time, last_sample_time: collect_time }] : [];
+    return { items, page_size: 100, total: items.length };
+  } };
+  const options = { warehouseMonitoring: true, warehouseAlarms: true };
+  const scope = { depot_id: '1', warehouse_id: '11' };
+  assert.equal(await sampleAssessment(ctx, { iot_id: '21' }, scope, { warehouseMonitoring: false }), null);
+  assert.equal(calls.length, 0);
+  assert.equal(await sampleAssessment(ctx, { iot_id: '22' }, scope, options), null);
+  const high = await sampleAssessment(ctx, { iot_id: '21' }, scope, options);
+  assert.equal(judgmentText(high.monitoring, 'humidity'), '高于上限');
+  monitor = { ...monitor, humidity_status: 'normal' };
+  const normal = await sampleAssessment(ctx, { iot_id: '21' }, scope, options);
+  assert.equal(judgmentText(normal.monitoring, 'humidity'), '未超限');
+  assert.deepEqual(normal.recovered, []);
+  recovered = true;
+  assert.deepEqual((await sampleAssessment(ctx, { iot_id: '21' }, scope, options)).recovered, ['湿度']);
 });
 
 test('备份管理匹配平台接口和独立权限，并在演示模式禁用操作', () => {

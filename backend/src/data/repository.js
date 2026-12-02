@@ -2,6 +2,7 @@ import {scopedSnapshot} from '../modules/platform/scope.js';
 import mysql from 'mysql2/promise';
 import { config } from '../config.js';
 import { demoSnapshot, demoUsers } from './demo.js';
+import { toDbDateTime } from './writer.js';
 export const tables = Object.freeze({
   depots:'t_grain_depot', materials:'t_grain_material', inventories:'t_grain_inventory',
   weather:'t_weather_data', iot:'t_iot_data', vehicles:'t_vehicle',
@@ -9,6 +10,11 @@ export const tables = Object.freeze({
   envThresholds:'t_environment_threshold', alarms:'t_alarm_event'
 });
 export const foundationTables={enterprises:'t_enterprise',warehouses:'t_warehouse',warehouseThresholds:'t_warehouse_environment_threshold'};
+const dateColumns = new Set(['collect_time', 'update_time', 'triggered_at', 'last_seen_at', 'last_sample_time', 'recovered_at']);
+function dbValue(column, value) {
+  return dateColumns.has(column) && typeof value === 'string' && /T.*(?:Z|[+-]\d{2}:\d{2})$/.test(value)
+    ? toDbDateTime(value) : value ?? null;
+}
 function normalize(row) {
   return Object.fromEntries(Object.entries(row).map(([key, value]) =>
     [key, key.endsWith('_id') && value !== null ? String(value) : (typeof value==='string' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value) ? new Date(value.replace(' ','T')+'+08:00').toISOString() : value)]));
@@ -45,7 +51,7 @@ export function createRepository(mode = config.mode) {
     }
     const columns = Object.keys(row);
     await pool.execute(`INSERT INTO ${tables[key]} (${columns.join(',')}) VALUES (${columns.map(()=>'?').join(',')})`,
-      columns.map(column => row[column] === undefined ? null : row[column]));
+      columns.map(column => dbValue(column, row[column])));
     return row;
   }
   async function updateRow(key, idKey, id, patch) {
@@ -58,7 +64,7 @@ export function createRepository(mode = config.mode) {
     const columns = Object.keys(patch);
     if (!columns.length) return selectRow(key, idKey, id);
     await pool.execute(`UPDATE ${tables[key]} SET ${columns.map(column=>column+'=?').join(',')} WHERE ${idKey}=?`,
-      [...columns.map(column => patch[column] === undefined ? null : patch[column]), id]);
+      [...columns.map(column => dbValue(column, patch[column])), id]);
     return selectRow(key, idKey, id);
   }
   async function deleteRow(key, idKey, id) {
