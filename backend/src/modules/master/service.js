@@ -289,11 +289,13 @@ function flowFilter(filters) {
 
 // 不带分页的全量查询，供6号统计与CSV导出复用，避免重复实现筛选口径。
 // 用 flowReportSelect 带出 t_business_flow_ref 的真实业务类别，request_id 不再作为财务统计依据。
+// 002之前的老库没有 t_business_flow_ref，此时退回 flowSelect，保证旧库流水导出不因缺表500。
 export async function queryStockFlows(repository, filters = {}) {
   if (repository.mode !== 'mysql') return [];
   const { clause, params } = flowFilter(filters);
+  const select = await repository.hasFoundation?.() ? flowReportSelect : flowSelect;
   const [rows] = await repository.pool.execute(
-    flowReportSelect + clause + ' ORDER BY f.operation_time DESC,f.flow_id DESC', params);
+    select + clause + ' ORDER BY f.operation_time DESC,f.flow_id DESC', params);
   return normalizeRows(rows);
 }
 
@@ -368,16 +370,31 @@ const inventoryReportSelect = `SELECT i.inventory_id,i.depot_id,d.depot_code,d.d
   LEFT JOIN t_warehouse w ON w.warehouse_id=i.warehouse_id
   LEFT JOIN t_inventory_threshold t ON t.inventory_id=i.inventory_id`;
 
+// 002之前的老库没有 t_warehouse 和 inventory.warehouse_id，报表退回不带仓房维度的版本。
+const inventoryLegacySelect = `SELECT i.inventory_id,i.depot_id,d.depot_code,d.depot_name,
+  i.material_id,m.material_code,m.material_name,
+  i.stock_quantity,i.available_quantity,i.storage_capacity,i.update_time,t.min_quantity
+  FROM t_grain_inventory i
+  JOIN t_grain_depot d ON d.depot_id=i.depot_id
+  JOIN t_grain_material m ON m.material_id=i.material_id
+  LEFT JOIN t_inventory_threshold t ON t.inventory_id=i.inventory_id`;
+
 export async function queryInventoryRows(repository, filters = {}) {
   if (repository.mode !== 'mysql') return [];
+  const hasWarehouse = await repository.hasFoundation?.() ? true : false;
   const where = [];
   const params = [];
   if (filters.depot_id) { where.push('i.depot_id=?'); params.push(filters.depot_id); }
   if (filters.material_id) { where.push('i.material_id=?'); params.push(filters.material_id); }
-  if (filters.warehouse_id) { where.push('i.warehouse_id=?'); params.push(filters.warehouse_id); }
+  // 老库没有任何仓房，按仓房筛选必然为空，用恒假条件表达，避免报未知列。
+  if (filters.warehouse_id) {
+    if (hasWarehouse) { where.push('i.warehouse_id=?'); params.push(filters.warehouse_id); }
+    else where.push('1=0');
+  }
   const clause = where.length ? ' WHERE ' + where.join(' AND ') : '';
-  const [rows] = await repository.pool.execute(
-    inventoryReportSelect + clause + ' ORDER BY i.depot_id,i.warehouse_id,i.material_id', params);
+  const select = hasWarehouse ? inventoryReportSelect : inventoryLegacySelect;
+  const orderBy = hasWarehouse ? ' ORDER BY i.depot_id,i.warehouse_id,i.material_id' : ' ORDER BY i.depot_id,i.material_id';
+  const [rows] = await repository.pool.execute(select + clause + orderBy, params);
   return rows.map(row => {
     const view = normalizeRow(row);
     view.configured = row.min_quantity !== null && row.min_quantity !== undefined;

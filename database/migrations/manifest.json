@@ -395,5 +395,81 @@
         ]
       }
     ]
+  },
+  {
+    "version": "003_external_risks",
+    "file": "003_external_risks.sql",
+    "tables": [
+      {
+        "name": "t_market_price",
+        "columns": [
+          { "name": "price_id", "type": "bigint", "nullable": false },
+          { "name": "depot_id", "type": "bigint", "nullable": false },
+          { "name": "material_id", "type": "bigint", "nullable": false },
+          { "name": "price", "type": "decimal(12,2)", "nullable": false },
+          { "name": "unit", "type": "varchar(20)", "nullable": false },
+          { "name": "change_rate", "type": "decimal(8,4)", "nullable": false },
+          { "name": "baseline_price", "type": "decimal(12,2)", "nullable": false },
+          { "name": "source", "type": "varchar(80)", "nullable": false },
+          { "name": "collect_time", "type": "datetime", "nullable": false },
+          { "name": "remark", "type": "varchar(200)", "nullable": true }
+        ],
+        "indexes": [
+          { "name": "PRIMARY", "unique": true, "columns": ["price_id"] },
+          { "name": "uk_price_depot_material_time", "unique": true, "columns": ["depot_id", "material_id", "collect_time"] }
+        ],
+        "fks": [
+          { "name": "fk_price_depot", "column": "depot_id", "table": "t_grain_depot", "referenced": "depot_id" },
+          { "name": "fk_price_material", "column": "material_id", "table": "t_grain_material", "referenced": "material_id" }
+        ]
+      },
+      {
+        "name": "t_external_snapshot",
+        "columns": [
+          { "name": "snapshot_id", "type": "bigint", "nullable": false },
+          { "name": "kind", "type": "varchar(20)", "nullable": false },
+          { "name": "depot_id", "type": "bigint", "nullable": true },
+          { "name": "route_id", "type": "bigint", "nullable": true },
+          { "name": "payload", "type": "longtext", "nullable": false },
+          { "name": "data_source", "type": "varchar(80)", "nullable": false },
+          { "name": "available", "type": "tinyint", "nullable": false },
+          { "name": "error_message", "type": "varchar(200)", "nullable": true },
+          { "name": "update_time", "type": "datetime", "nullable": false }
+        ],
+        "indexes": [
+          { "name": "PRIMARY", "unique": true, "columns": ["snapshot_id"] },
+          { "name": "idx_ext_kind_depot", "unique": false, "columns": ["kind", "depot_id"] },
+          { "name": "idx_ext_kind_route", "unique": false, "columns": ["kind", "route_id"] }
+        ],
+        "fks": []
+      },
+      {
+        "name": "t_risk_event",
+        "columns": [
+          { "name": "risk_id", "type": "bigint", "nullable": false },
+          { "name": "kind", "type": "varchar(30)", "nullable": false },
+          { "name": "depot_id", "type": "bigint", "nullable": false },
+          { "name": "warehouse_id", "type": "bigint", "nullable": true },
+          { "name": "severity", "type": "varchar(20)", "nullable": false },
+          { "name": "status", "type": "varchar(20)", "nullable": false },
+          { "name": "message", "type": "varchar(300)", "nullable": false },
+          { "name": "advice", "type": "varchar(300)", "nullable": true },
+          { "name": "evidence", "type": "longtext", "nullable": true },
+          { "name": "source", "type": "varchar(80)", "nullable": false },
+          { "name": "trigger_value", "type": "decimal(12,2)", "nullable": true },
+          { "name": "active_key", "type": "varchar(120)", "nullable": false },
+          { "name": "triggered_at", "type": "datetime", "nullable": false },
+          { "name": "updated_at", "type": "datetime", "nullable": false },
+          { "name": "recovered_at", "type": "datetime", "nullable": true }
+        ],
+        "indexes": [
+          { "name": "PRIMARY", "unique": true, "columns": ["risk_id"] },
+          { "name": "uk_risk_active_key", "unique": true, "columns": ["active_key"] },
+          { "name": "idx_risk_depot_status", "unique": false, "columns": ["depot_id", "status", "triggered_at"] },
+          { "name": "idx_risk_kind", "unique": false, "columns": ["kind", "status"] }
+        ],
+        "fks": []
+      }
+    ]
   }
 ]
