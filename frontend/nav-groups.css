@@ -176,6 +176,8 @@ body .status-badge.status-alarm {
 /* 数字/时间列用等宽数字，上下行对齐 */
 body .page-content td,
 body .page-content .date-placeholder { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+/* 温度/湿度等核心测值提亮加粗，突出数据张力 */
+body .page-content td.num-measure { color: #e2f5f2; font-weight: 600; font-size: 13.5px; }
 
 /* 弱化偏技术的接口说明文案，释放纵向空间 */
 body .page-content > .hint,

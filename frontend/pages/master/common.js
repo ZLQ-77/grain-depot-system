@@ -95,7 +95,10 @@ export function table(columns, rows) {
       const text = value ?? '—';
       // 组长意见："数据状态"等状态列改成带圆点的胶囊徽章，正常/在途/异常分色。
       const isStatus = /(状态|有效性)$/.test(String(label)) && typeof text === 'string' && text !== '—';
-      line.append(h('td', {}, isStatus ? h('span', { class: 'status-badge ' + statusClass(text), text }) : text));
+      // 组长意见：温度/湿度等核心测值适当提亮加粗，配合等宽数字更醒目。
+      const isMeasure = /^(温度|湿度)/.test(String(label));
+      line.append(h('td', { class: isMeasure ? 'num-measure' : '' },
+        isStatus ? h('span', { class: 'status-badge ' + statusClass(text), text }) : text));
     }
     tbody.append(line);
   }

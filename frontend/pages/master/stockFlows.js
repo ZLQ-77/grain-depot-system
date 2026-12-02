@@ -63,15 +63,21 @@ export async function render(root, ctx) {
   if (!ctx.can('stock-flow:create')) form.hidden = true;
   form.elements.operation_time.value = nowLocal();
 
-  let depots = [], materials = [], inventories = [];
+  let depots = [], materials = [], inventories = [], whRows = [];
   try {
-    [depots, materials, inventories] = await Promise.all([
+    [depots, materials, inventories, whRows] = await Promise.all([
       options('/depots', 'depot_id', 'depot_name'),
       options('/materials', 'material_id', 'material_name'),
-      api('/inventories?page_size=100').then(d => d.items)
+      api('/inventories?page_size=100').then(d => d.items),
+      api('/warehouses?page_size=100').then(d => d.items).catch(() => [])
     ]);
   } catch (error) { fail(ctx, error); }
   const dn = Object.fromEntries(depots), mn = Object.fromEntries(materials);
+  const wn = Object.fromEntries(whRows.map(w => [String(w.warehouse_id), w.warehouse_name]));
+  // 库存组合按"仓房+品种"唯一确定：登记时看清是哪个仓房，避免只显示粮库分不清仓间业务。
+  const whOf = inv => inv.warehouse_id != null ? (wn[String(inv.warehouse_id)] || inv.warehouse_id) : '未分仓房';
+  const invWh = Object.fromEntries(inventories.map(i => [String(i.inventory_id), whOf(i)]));
+  const hasWarehouse = whRows.length > 0;
   const fill = (select, list, label) => {
     select.replaceChildren(h('option', { value: '', text: label }),
       ...list.map(([v, t]) => h('option', { value: v, text: t })));
@@ -79,7 +85,8 @@ export async function render(root, ctx) {
   fill(filter.elements.depot_id, depots, '全部粮库');
   fill(filter.elements.material_id, materials, '全部品种');
   fill(form.elements.inventory_id,
-    inventories.map(i => [String(i.inventory_id), `${dn[String(i.depot_id)] || i.depot_id} / ${mn[String(i.material_id)] || i.material_id}（库存 ${i.stock_quantity} 吨）`]),
+    inventories.map(i => [String(i.inventory_id),
+      `${dn[String(i.depot_id)] || i.depot_id} / ${whOf(i)} / ${mn[String(i.material_id)] || i.material_id}（库存 ${i.stock_quantity} 吨）`]),
     '请选择库存组合');
 
   async function load() {
@@ -95,15 +102,20 @@ export async function render(root, ctx) {
       const rows = data.items.map(r => ({
         ...r,
         depot_name: dn[String(r.depot_id)] || r.depot_id,
+        warehouse_name: invWh[String(r.inventory_id)] || '未分仓房',
         material_name: mn[String(r.material_id)] || r.material_id,
         operation_time_text: fmtTime(r.operation_time),
         flow_type_text: r.flow_type === 'in' ? '入库' : '出库'
       }));
-      listBox.replaceChildren(table([
-        ['request_id', '请求号'], ['depot_name', '粮库'], ['material_name', '品种'],
-        ['flow_type_text', '类型'], ['quantity', '数量/吨'], ['before_stock', '变更前'],
-        ['after_stock', '变更后'], ['operator_name', '经办人'], ['operation_time_text', '业务时间'], ['remark', '备注']
-      ], rows));
+      // 后端 flowSelect 不返回仓库字段，用库存组合映射补出仓房列；老库无仓房则自动隐藏。
+      const columns = [
+        ['request_id', '请求号'], ['depot_name', '粮库'],
+        ...(hasWarehouse ? [['warehouse_name', '仓房']] : []),
+        ['material_name', '品种'], ['flow_type_text', '类型'], ['quantity', '数量/吨'],
+        ['before_stock', '变更前'], ['after_stock', '变更后'],
+        ['operator_name', '经办人'], ['operation_time_text', '业务时间'], ['remark', '备注']
+      ];
+      listBox.replaceChildren(table(columns, rows));
       pagerBox.replaceChildren(pager(data, p => { state.page = p; load(); }));
     } catch (error) { fail(ctx, error); }
   }
