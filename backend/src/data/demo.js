@@ -24,8 +24,8 @@ export const demoSnapshot = {
     { weather_id:'1', area_code:'420100', weather_type:'多云', temperature:18.2, rainfall:0, wind_level:'2级', collect_time:recent, data_source:'模拟数据' }
   ],
   iot: [
-    { iot_id:'1', depot_id:'1', device_code:'S-WH-01', temperature:21.6, humidity:56.3, collect_time:recent, data_status:'正常' },
-    { iot_id:'2', depot_id:'2', device_code:'S-XG-01', temperature:22.1, humidity:58.2, collect_time:recent, data_status:'正常' }
+    { iot_id:'1', depot_id:'1', warehouse_id:'1', device_code:'S-WH-01', temperature:21.6, humidity:56.3, collect_time:recent, data_status:'正常' },
+    { iot_id:'2', depot_id:'2', warehouse_id:'3', device_code:'S-XG-01', temperature:22.1, humidity:58.2, collect_time:recent, data_status:'正常' }
   ],
   vehicles: [
     { vehicle_id:'1', plate_no:'鄂A·示例01', vehicle_type:'粮食运输车', capacity:30, driver_name:'示例司机甲', driver_phone:'', status:'运输中' },
@@ -44,9 +44,11 @@ export const demoSnapshot = {
     { threshold_id:'2', depot_id:'2', temperature_min:15, temperature_max:28, humidity_min:45, humidity_max:65, updated_by:'1', update_time:recent }
   ],
   alarms: [
-    { alarm_id:'1', kind:'temperature', depot_id:'1', inventory_id:null, source_iot_id:'1', trigger_value:21.6,
+    // 关联迁移示例：原粮库级告警，source_iot_id 对应的采集已确认属于仓房1，迁移为仓房口径并保留来源。
+    { alarm_id:'1', kind:'temperature', depot_id:'1', warehouse_id:'1', inventory_id:null, source_iot_id:'1', trigger_value:21.6,
       latest_value:21.6, lower_limit_snapshot:10, upper_limit_snapshot:20, status:'active',
-      triggered_at:recent, last_seen_at:recent, last_sample_time:recent, recovered_at:null, active_key:'temperature:1' }
+      triggered_at:recent, last_seen_at:recent, last_sample_time:recent, recovered_at:null,
+      active_key:'temperature:warehouse:1', migrated_from:'temperature:1', source:'warehouse_iot' }
   ]
 };
 export const demoUsers = [

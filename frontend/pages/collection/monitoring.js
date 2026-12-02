@@ -1,95 +1,135 @@
 import { h, fail } from '../master/common.js';
-import { canWrite, choice, depotLookup, displayTime, humidity, listView, roomLookup, temperature, writeForm } from './ui.js';
-import { hasRoomDirectory, serverContract, supports } from './capabilities.js';
+import { canWrite, choice, dataSections, depotLookup, displayTime, humidity, initialSelection, linkWarehouse,
+  listView, pendingPanel, temperature, warehouseDirectory, writeForm } from './ui.js';
+import { serverContract, supplemental, supports, warehousePath } from './capabilities.js';
+import { environmentalKinds, freshness, judgmentText, validityText } from './sample-status.js';
 
-const statusLabels = {
-  normal: '正常', low: '低于下限', high: '高于上限', unconfigured: '未配置', no_data: '暂无数据', stale: '数据过期'
-};
-const labelStatus = value => statusLabels[value] ?? '未知';
-const range = (threshold, key) => threshold && threshold.configured !== false
-  ? `${threshold[`${key}_min`]} ～ ${threshold[`${key}_max`]}` : '未配置';
+const bounds = [temperature('temperature_min', '温度下限（℃）'), temperature('temperature_max', '温度上限（℃）'),
+  humidity('humidity_min', '湿度下限（%）'), humidity('humidity_max', '湿度上限（%）')];
+const range = (threshold, kind) => threshold?.configured !== false && threshold?.[`${kind}_min`] != null && threshold?.[`${kind}_max`] != null
+  ? `${threshold[`${kind}_min`]} ～ ${threshold[`${kind}_max`]}` : '未配置';
+
+function monitoringRow(record) {
+  const sample = record.latest_iot;
+  return {
+    validity: sample ? validityText(sample.data_status) : '暂无采样', freshness: freshness(record),
+    collected: displayTime(sample?.collect_time), temperature: sample?.temperature, humidity: sample?.humidity,
+    temperatureRange: range(record.threshold, 'temperature'), humidityRange: range(record.threshold, 'humidity'),
+    temperatureStatus: judgmentText(record, 'temperature'), humidityStatus: judgmentText(record, 'humidity'),
+    alarmCount: Array.isArray(record.active_alarms) ? record.active_alarms.filter(alarm => environmentalKinds.some(([key]) => key === alarm.kind)).length : null,
+    is_low: !!sample && record.is_stale === false && [record.temperature_status, record.humidity_status].some(value => value === 'low' || value === 'high')
+  };
+}
+
+const columns = [['temperature', '温度（℃）'], ['temperatureRange', '温度上下限'], ['temperatureStatus', '温度判定'],
+  ['humidity', '湿度（%）'], ['humidityRange', '湿度上下限'], ['humidityStatus', '湿度判定'], ['validity', '采集有效性'],
+  ['freshness', '数据时效'], ['collected', '采集时间'], ['alarmCount', '活跃告警']];
+
+function thresholdEditor(ctx, depots, warehouses, initial, read, save, afterSave) {
+  let request = 0;
+  let loadedTarget = '';
+  const targetField = warehouses ? 'warehouse_id' : 'depot_id';
+  const feedback = h('p', { role: 'status' });
+  const editor = writeForm(ctx, {
+    title: '保存温湿度阈值', fields: [choice('depot_id', '粮库', depots, true),
+      ...(warehouses ? [choice('warehouse_id', '仓房', [], true)] : []), ...bounds],
+    validate: body => {
+      if (body[targetField] !== loadedTarget) throw new Error('请先读取所选位置的现有阈值。');
+      if (body.temperature_min > body.temperature_max || body.humidity_min > body.humidity_max) throw new Error('温度和湿度的下限不能高于上限。');
+    },
+    submit: ({ depot_id, warehouse_id, ...body }) => save(warehouse_id ?? depot_id, body),
+    onSuccess: async () => {
+      feedback.textContent = '阈值已保存。';
+      ctx.notice('温湿度阈值已保存。', 'success');
+      await afterSave();
+    }
+  });
+  const form = editor.form;
+  const inputs = bounds.map(({ name }) => form.elements.namedItem(name));
+  const submit = form.querySelector('[type=submit]');
+  async function load() {
+    const ticket = ++request;
+    const id = form.elements.namedItem(targetField).value;
+    loadedTarget = '';
+    submit.disabled = true;
+    for (const input of inputs) { input.value = ''; input.disabled = true; }
+    feedback.textContent = id ? '正在读取当前阈值…' : '请先选择要配置的位置。';
+    if (!id) return;
+    try {
+      const threshold = await read(id);
+      if (ticket !== request) return;
+      const configured = threshold && threshold.configured !== false;
+      for (const input of inputs) {
+        input.value = configured ? threshold[input.name] ?? '' : '';
+        input.disabled = false;
+      }
+      loadedTarget = id;
+      submit.disabled = false;
+      feedback.textContent = configured ? '已读取当前阈值，可修改。' : '尚未配置阈值。';
+    } catch (error) {
+      if (ticket !== request) return;
+      feedback.textContent = '阈值读取失败，未启用保存。可点击「重读当前阈值」。';
+      fail(ctx, error);
+    }
+  }
+  if (warehouses) linkWarehouse(form, warehouses, { initial, onChange: load });
+  else {
+    const depot = form.elements.namedItem('depot_id');
+    depot.value = initial.depot_id;
+    depot.addEventListener('change', load);
+  }
+  void load();
+  return h('section', {}, editor.node, feedback, h('button', { type: 'button', text: '重读当前阈值', onclick: () => { if (!editor.pending()) void load(); } }));
+}
 
 export async function render(root, ctx) {
-  const path = '/monitoring/latest';
-  const thresholds = '/monitoring/thresholds';
   const contract = await serverContract(ctx);
-  const roomsReady = hasRoomDirectory(contract) && supports(contract, 'get', path, { query: ['room_id'] });
   const depots = await depotLookup(ctx);
+  const warehouses = await warehouseDirectory(ctx, contract, depots);
+  const initial = initialSelection(ctx, depots, warehouses);
   const names = new Map(depots);
-  const rooms = new Map((roomsReady ? await roomLookup(ctx, names) : []).map(room => [room.id, room.name]));
-  const scope = roomsReady ? { key: 'room_id', label: '仓房', options: [...rooms] } : { key: 'depot_id', label: '粮库', options: depots };
-  const thresholdWritePath = roomsReady ? '/monitoring/room-thresholds' : thresholds;
-  const list = listView(root, ctx, {
-    path,
-    description: `${roomsReady ? '按仓房查看监测数据。' : '当前接口按粮库返回监测数据，具体仓房待后端接入。'}数据过期或阈值未配置时，不视为正常。`,
-    filters: [choice('depot_id', '粮库', depots), ...(roomsReady ? [choice(scope.key, scope.label, scope.options)] : [])],
-    columns: [['depot', '粮库'], ...(roomsReady ? [['room', '仓房']] : []), ['temperature', '当前温度（℃）'], ['temperatureRange', '温度上下限'], ['temperatureStatus', '温度状态'], ['humidity', '当前湿度（%）'], ['humidityRange', '湿度上下限'], ['humidityStatus', '湿度状态'], ['collected', '采集时间'], ['alarmCount', '活跃告警']],
-    row: record => ({
-      depot: names.get(String(record.depot_id)) ?? record.depot_id,
-      room: rooms.get(String(record.room_id)) ?? record.room_id,
-      temperature: record.latest_iot?.temperature, temperatureRange: range(record.threshold, 'temperature'),
-      temperatureStatus: labelStatus(record.temperature_status),
-      humidity: record.latest_iot?.humidity, humidityRange: range(record.threshold, 'humidity'),
-      humidityStatus: labelStatus(record.humidity_status),
-      collected: displayTime(record.latest_iot?.collect_time), alarmCount: record.active_alarms?.filter(alarm => ['temperature', 'humidity'].includes(alarm.kind)).length ?? 0,
-      is_low: [record.temperature_status, record.humidity_status].some(status => status === 'low' || status === 'high')
-    })
-  });
-
-  const writeReady = !roomsReady || (supports(contract, 'get', thresholds, { query: ['room_id'] }) &&
-    supports(contract, 'put', `${thresholdWritePath}/{room_id}`, { permission: 'threshold:write', body: ['temperature_min', 'temperature_max', 'humidity_min', 'humidity_max'] }));
-  if (canWrite(ctx, 'threshold:write') && writeReady) {
-    const bounds = [temperature('temperature_min', '温度下限（℃）'), temperature('temperature_max', '温度上限（℃）'),
-      humidity('humidity_min', '湿度下限（%）'), humidity('humidity_max', '湿度上限（%）')];
-    let lookupId = 0;
-    let reading = false;
-    const feedback = h('p', { class: 'hint', role: 'status' });
-    const editor = writeForm(ctx, {
-      title: '保存温湿度阈值', fields: [choice(scope.key, scope.label, scope.options, true), ...bounds],
-      validate: body => {
-        if (reading) throw new Error('正在读取当前阈值，请稍后保存');
-        if (body.temperature_min > body.temperature_max || body.humidity_min > body.humidity_max) {
-          throw new Error('温度和湿度的下限都不能高于上限');
-        }
-      },
-      submit: ({ [scope.key]: target, ...body }) => ctx.api(`${thresholdWritePath}/${encodeURIComponent(target)}`, { method: 'PUT', body }),
-      onSuccess: async () => {
-        feedback.textContent = '当前表单显示已保存的阈值。';
-        ctx.notice('温湿度阈值已保存。', 'success');
-        await list.load();
-      }
+  async function legacy(panel) {
+    const path = '/monitoring/latest', thresholds = '/monitoring/thresholds';
+    const list = listView(panel, ctx, {
+      path, defaultFilters: { depot_id: initial.depot_id }, description: '这是旧粮库级监测，不代表任一具体仓房的状态。没有阈值、没有采样或数据过期时，不能认定为安全。',
+      filters: [choice('depot_id', '粮库', depots)], columns: [['depot', '粮库'], ...columns],
+      row: record => ({ depot: names.get(String(record.depot_id)) ?? record.depot_id, ...monitoringRow(record) })
     });
-    const owner = editor.form.elements.namedItem(scope.key);
-    owner.addEventListener('change', async () => {
-      const request = ++lookupId;
-      const value = owner.value;
-      const inputs = bounds.map(({ name }) => editor.form.elements.namedItem(name));
-      for (const input of inputs) { input.value = ''; input.disabled = Boolean(value); }
-      feedback.textContent = value ? '正在读取当前阈值…' : '';
-      reading = Boolean(value);
-      if (!value) return;
-      try {
-        const { items } = await ctx.api(`${thresholds}?${scope.key}=${encodeURIComponent(value)}&page=1&page_size=1`);
-        if (request !== lookupId) return;
-        const threshold = items[0];
-        if (threshold && threshold.configured !== false) {
-          for (const input of inputs) input.value = threshold[input.name] ?? '';
-          feedback.textContent = `当前${scope.label}已有阈值，可直接修改。`;
-        } else feedback.textContent = `当前${scope.label}尚未配置阈值。`;
-      } catch (error) {
-        if (request !== lookupId) return;
-        feedback.textContent = `读取失败，请重新选择${scope.label}后再保存。`;
-        fail(ctx, error);
-        return;
-      } finally {
-        if (request === lookupId) reading = false;
-      }
-      for (const input of inputs) input.disabled = false;
-    });
-    list.editor.append(editor.node, feedback);
-  } else if (canWrite(ctx, 'threshold:write') && !writeReady) {
-    list.editor.append(h('p', { role: 'status', text: '仓房阈值写入接口待联调。当前只能查看。' }));
+    if (!warehouses && canWrite(ctx, 'threshold:write') && supports(contract, 'put', `${thresholds}/{depot_id}`, { permission: 'threshold:write' })) {
+      list.editor.append(thresholdEditor(ctx, depots, null, initial,
+        async id => (await ctx.api(`${thresholds}?depot_id=${encodeURIComponent(id)}&page=1&page_size=1`)).items[0],
+        (id, body) => ctx.api(`${thresholds}/${encodeURIComponent(id)}`, { method: 'PUT', body }), list.load));
+    }
+    await list.load();
   }
+  if (!warehouses) return legacy(root);
 
-  await list.load();
+  async function byWarehouse(panel) {
+    const readable = supports(contract, 'get', supplemental.monitoring, { permission: 'monitoring:read' });
+    const list = listView(panel, ctx, {
+      warehouses, defaultFilters: initial, description: '先选粮库，再选仓房。仓房结果只从仓房接口读取，不使用粮库数据代替。',
+      filters: [choice('depot_id', '粮库', depots), choice('warehouse_id', '仓房', [])],
+      columns: [['warehouse', '仓房'], ...columns],
+      describeResult: result => result.message,
+      fetchPage: async ({ warehouse_id }, page, page_size) => {
+        const items = readable && warehouse_id ? [await ctx.api(warehousePath(supplemental.monitoring, warehouse_id))] : [];
+        return { items: items.filter(Boolean).map(record => ({ ...record, warehouse_id })), page, page_size, total: items.filter(Boolean).length,
+          message: !readable ? '待联调：仓房监测接口尚未实现。' : !warehouse_id ? '请选择具体仓房后查询。' : '' };
+      },
+      row: record => ({ warehouse: warehouses.get(record.warehouse_id)?.name ?? record.warehouse_id, ...monitoringRow(record) })
+    });
+    const thresholdRead = supports(contract, 'get', supplemental.thresholds, { permission: 'monitoring:read' });
+    const thresholdWrite = supports(contract, 'put', supplemental.thresholds, { body: bounds.map(({ name }) => name), permission: 'threshold:write' });
+    if (canWrite(ctx, 'threshold:write') && thresholdRead && thresholdWrite) {
+      list.editor.append(thresholdEditor(ctx, depots, warehouses, initial,
+        id => ctx.api(warehousePath(supplemental.thresholds, id)),
+        (id, body) => ctx.api(warehousePath(supplemental.thresholds, id), { method: 'PUT', body }), list.load));
+    } else if (ctx.can('threshold:write')) {
+      const note = h('section');
+      pendingPanel(note, '仓房阈值', '待联调：仓房阈值接口尚未开放读写。', '不会写入旧粮库阈值作为替代。');
+      list.editor.append(note);
+    }
+    await list.load();
+  }
+  await dataSections(root, ctx, [{ label: '按仓房监测', render: byWarehouse }, { label: '旧粮库级监测', render: legacy }]);
 }

@@ -139,7 +139,8 @@ const collapsedGroups = new Set();
 function renderMenu() {
   const nav = $('nav');
   nav.replaceChildren();
-  const all = [...MENU, ...extraPages].filter(p => ctx().can(p.view));
+  // 采用同事新增的 canOpenPage（支持 view 写成数组）；菜单结构仍是4号的四组折叠。
+  const all = [...MENU, ...extraPages].filter(canOpenPage);
   state.current = all[0]?.id ?? null;
   for (const group of NAV_GROUPS) {
     const items = all.filter(p => (GROUP_OF[p.id] || 'system') === group.id);
@@ -170,10 +171,15 @@ function renderMenu() {
   return all;
 }
 
-async function loadPage(id) {
+function canOpenPage(page) {
+  const { can } = ctx();
+  return (Array.isArray(page.view) ? page.view : [page.view]).some(can);
+}
+
+async function loadPage(id, filters = {}) {
   const all = [...MENU, ...extraPages];
   const page = all.find(p => p.id === id);
-  if (!page) return;
+  if (!page || !canOpenPage(page)) return;
   state.current = id;
   document.querySelectorAll('#nav button').forEach(b => {const active=b.dataset.id===id;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   $('page-title').textContent = page.label;
@@ -190,6 +196,8 @@ async function loadPage(id) {
     const mod = await import(file);
     if(generation !== pageGeneration) return;
     const pageCtx = ctx();
+    pageCtx.filters = filters;
+    pageCtx.openPage = (next, scope) => { if (generation === pageGeneration) return loadPage(next, scope); };
     pageCtx.notice = (message,kind) => { if(generation === pageGeneration) notice(message,kind); };
     if(typeof mod.render !== 'function') throw new Error('页面模块没有提供入口');
     await mod.render(container, pageCtx);

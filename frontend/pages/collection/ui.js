@@ -1,5 +1,5 @@
 import { h, field, table, pager, params, fail } from '../master/common.js';
-import { supplemental } from './capabilities.js';
+import { hasWarehouseDirectory, supplemental } from './capabilities.js';
 
 const timeFormat = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'medium', hourCycle: 'h23'
@@ -20,15 +20,15 @@ export const choices = values => values.map(value => [value, value]);
 // 组长意见：标签精简为单行，"（北京时间）"统一放占位提示，避免"结束时间（不含）（北京时间）"折行错位。
 export const time = (name, label) => ({ name, label, attrs: { type: 'datetime-local' } });
 export const timeFilters = [time('start_time', '开始时间'), time('end_time', '结束时间（不含）')];
-export const area = (required = false) => ({ name: 'area_code', label: '地区编码', attrs: { required, pattern: '[0-9]{6}', maxlength: 6, inputmode: 'numeric', placeholder: '6 位数字' } });
+export const cities = [['420100', '武汉'], ['420500', '宜昌'], ['420600', '襄阳']];
 export const temperature = (name = 'temperature', label = '温度（℃）') => number(name, label, -60, 100);
 export const humidity = (name = 'humidity', label = '湿度（%）') => number(name, label, 0, 100);
 export const canWrite = (ctx, permission) => ctx.mode === 'mysql' && ctx.can(permission);
 
-async function lookupRows(ctx, path) {
+export async function lookupRows(ctx, path) {
   const rows = [];
   for (let page = 1; ; page++) {
-    const data = await ctx.api(`${path}?page=${page}&page_size=100`);
+    const data = await ctx.api(`${path}${path.includes('?') ? '&' : '?'}page=${page}&page_size=100`);
     rows.push(...data.items);
     if (!data.items.length || page * data.page_size >= data.total) return rows;
   }
@@ -40,11 +40,44 @@ export async function lookup(ctx, path, key, label) {
 
 export const depotLookup = ctx => lookup(ctx, '/depots', 'depot_id', 'depot_name');
 export const vehicleLookup = ctx => lookup(ctx, '/vehicles', 'vehicle_id', 'plate_no');
-export async function roomLookup(ctx, depotNames) {
-  return (await lookupRows(ctx, supplemental.rooms))
-    .filter(row => row.room_id != null && row.depot_id != null && depotNames.has(String(row.depot_id)))
-    .map(row => ({ id: String(row.room_id), depotId: String(row.depot_id),
-      name: `${depotNames.get(String(row.depot_id))} / ${row.room_name ?? row.room_id}` }));
+export async function warehouseDirectory(ctx, contract, depots) {
+  if (ctx.mode !== 'mysql' || !hasWarehouseDirectory(contract)) return null;
+  const allowed = new Set(depots.map(([id]) => id));
+  try {
+    const rows = await lookupRows(ctx, supplemental.warehouses);
+    return new Map(rows.filter(row => row.warehouse_id != null && allowed.has(String(row.depot_id)))
+      .map(row => [String(row.warehouse_id), { depotId: String(row.depot_id), name: row.warehouse_name ?? String(row.warehouse_id) }]));
+  } catch (error) {
+    if (error.details?.reason === 'UPGRADE_REQUIRED') return null;
+    throw error;
+  }
+}
+
+export const warehouseOptions = (directory, depotId) => [...directory]
+  .filter(([, item]) => item.depotId === depotId).map(([id, item]) => [id, item.name]);
+
+export function initialSelection(ctx, depots, directory) {
+  const requested = String(ctx.filters?.depot_id ?? ctx.user?.depot_id ?? '');
+  const depot_id = depots.some(([id]) => id === requested) ? requested : depots.length === 1 ? depots[0][0] : '';
+  const warehouse_id = String(ctx.filters?.warehouse_id ?? '');
+  return { depot_id, ...(depot_id && directory?.get(warehouse_id)?.depotId === depot_id ? { warehouse_id } : {}) };
+}
+
+export function linkWarehouse(form, directory, { required = true, initial = {}, onChange = () => {} } = {}) {
+  const depot = form.elements.namedItem('depot_id');
+  const warehouse = form.elements.namedItem('warehouse_id');
+  const sync = (selected = '') => {
+    const options = warehouseOptions(directory, depot.value);
+    warehouse.replaceChildren(h('option', { value: '', text: !depot.value ? '请先选择粮库' : !options.length ? '该粮库没有可选仓房' : required ? '请选择仓房' : '该库全部仓房' }),
+      ...options.map(([value, label]) => h('option', { value, text: label })));
+    warehouse.disabled = !options.length && !required;
+    if (options.some(([id]) => id === selected)) warehouse.value = selected;
+  };
+  depot.value = initial.depot_id ?? '';
+  sync(initial.warehouse_id);
+  depot.addEventListener('change', () => { sync(); onChange(); });
+  warehouse.addEventListener('change', onChange);
+  return sync;
 }
 
 export function values(form, fields, keepEmpty = false) {
@@ -75,7 +108,7 @@ function control(definition) {
   } : { attrs });
 }
 
-export function writeForm(ctx, { title, fields, submit, onSuccess, validate, defaults = {}, cancel, keepEmpty }) {
+export function writeForm(ctx, { title, fields, submit, onSuccess, validate, defaults = {}, cancel, keepEmpty, onError }) {
   let pending = false;
   const heading = h('h2', { text: title });
   const save = h('button', { type: 'submit', text: title });
@@ -103,8 +136,8 @@ export function writeForm(ctx, { title, fields, submit, onSuccess, validate, def
       pending = true;
       fieldset.disabled = true;
       const result = await submit(body);
-      await onSuccess(result);
-    } catch (error) { fail(ctx, error); }
+      await onSuccess(result, body);
+    } catch (error) { (onError ?? fail)(ctx, error); }
     finally { pending = false; fieldset.disabled = false; }
   });
   return { node: h('section', {}, heading, form), pending: () => pending, form, fill };
@@ -127,13 +160,15 @@ export function listView(root, ctx, config) {
   function applyDefaults() {
     applied = { ...config.defaultFilters };
     for (const [name, value] of Object.entries(applied)) filters.elements.namedItem(name).value = value;
+    syncWarehouse?.(applied.warehouse_id);
   }
+  const syncWarehouse = config.warehouses ? linkWarehouse(filters, config.warehouses, { required: false, initial: applied }) : null;
   applyDefaults();
   const editor = h('div');
-  // 注意：DOM 的 replaceChildren 不像 h() 会跳过 null，条件节点必须用展开数组，否则会渲染出 "null" 文字。
-  root.replaceChildren(h('p', { class: 'hint', text: config.description }),
-    ...(ctx.mode === 'demo' ? [h('p', { class: 'hint', text: '当前为只读演示模式。写入操作需在 MySQL 测试环境中使用有权限的账号。' })] : []),
-    filters, editor, feedback, container, navigation);
+  // 注意：DOM 的 replaceChildren 不像 h() 会跳过 null，条件节点必须过滤掉，否则会渲染出 "null" 文字。
+  root.replaceChildren(...[h('p', { class: 'hint', text: config.description }),
+    ctx.mode === 'demo' ? h('p', { class: 'hint', text: '当前为只读演示模式。写入操作需在 MySQL 测试环境中使用有权限的账号。' }) : null,
+    filters, editor, feedback, container, navigation].filter(Boolean));
 
   async function load(page = currentPage, { fallback = false } = {}) {
     const request = ++generation;
@@ -141,13 +176,13 @@ export function listView(root, ctx, config) {
     container.replaceChildren();
     navigation.replaceChildren();
     try {
-      const result = await ctx.api(`${config.path}?${params({ ...applied, page, page_size: 20 })}`);
+      const result = await (config.fetchPage ? config.fetchPage(applied, page, 20) : ctx.api(`${config.path}?${params({ ...applied, page, page_size: 20 })}`));
       if (request !== generation) return;
       if (fallback && !result.items.length && page > 1) return load(page - 1);
       currentPage = result.page;
       container.replaceChildren(table(config.columns, result.items.map(config.row ?? (row => row))));
       navigation.replaceChildren(pager(result, next => void load(next)));
-      feedback.textContent = '';
+      feedback.textContent = config.describeResult?.(result) ?? '';
     } catch (error) {
       if (request !== generation) return;
       feedback.textContent = '记录加载失败，可点击「查询」重试。';

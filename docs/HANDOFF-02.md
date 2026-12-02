@@ -220,6 +220,7 @@ npm.cmd run test:mysql    # 真实库：出入库同事务、幂等、库存不�
 - 新建盘存单只需选库存记录 + 填实盘数 + 原因；账面数和差额由后端返回，不要自己算。
 - 调拨单要同时显示调出仓房和调入仓房（`source_warehouse_name` / `target_warehouse_name`），不能只显示粮库。
 - `request_id` 规则同出入库：前端生成、重试复用、重放返回 `Idempotency-Replayed: true`。
+- **数据库未升级时，盘存/调拨接口统一返回 503**，`message` 为"数据库未升级，请先执行 npm run db:migrate（缺少盘存/调拨作废审计字段）"。前端请原样把这句话显示给用户（不要显示成"网络错误"），其它接口不受影响。升级执行后无需重启即可恢复。
 
 ### 9.5 给 6号
 
@@ -242,6 +243,23 @@ npm.cmd run test:mysql    # 真实库：出入库同事务、幂等、库存不�
 - 流水写入失败（request_id 冲突）时整笔回滚：库存不变、单据状态不变。
 - 盘存作废与调拨取消记录操作人、时间、原因；已确认/已发运单据不可作废/取消。
 
-### 9.7 升级说明（003）
+### 9.7 升级说明（两个 003，必须都执行）
 
-盘存作废与调拨取消的审计字段由 `backend/scripts/operations-lib.js` 单独升级，记录到 `t_foundation_migration` 的 `003_stocktake_transfer_ops`。**拉取本轮代码后必须执行一次 `npm.cmd run db:migrate`**，否则 `t_stocktake`/`t_transfer` 缺少 `cancelled_by`、`cancelled_at`、`cancel_reason`，盘存与调拨查询会报列不存在。001/002 的 SQL 文件未改动。
+**拉取本轮代码后，所有人必须执行一次 `npm.cmd run db:migrate`。** 本轮有两个编号都是 003 的迁移，它们分属两套登记表，互不覆盖，必须都生效：
+
+| 迁移名称 | 内容 | 登记表 | 负责 |
+|---|---|---|---|
+| `003_external_risks` | `t_market_price`、`t_external_snapshot`、`t_risk_event` 三张外部数据/风险表 | `t_schema_migration` | 3号 |
+| `003_stocktake_transfer_ops` | `t_stocktake`、`t_transfer` 增加 `cancelled_by`、`cancelled_at`、`cancel_reason` 及取消人外键 | `t_foundation_migration` | 2号 |
+
+`npm.cmd run db:migrate` 会依次跑 001 → 002 → 两个 003，正常情况下输出四行"已完成/已是最新版本"。核对办法：
+
+```sql
+SELECT version FROM t_schema_migration;      -- 应有 001_inventory_monitoring、003_external_risks
+SELECT version FROM t_foundation_migration;  -- 应有 002_multi_depot_warehouse、003_stocktake_transfer_ops
+SHOW TABLES;                                 -- 002 之后为 27 张
+```
+
+**漏执行的后果**：`t_external_snapshot` 等三张表不存在时，mysql 模式的库存快照与报表会报 `ER_NO_SUCH_TABLE`；审计字段不存在时，盘存/调拨接口返回 **503 并提示"数据库未升级，请先执行 npm run db:migrate"**（已做就绪检查，不会再抛缺列 500）。执行迁移后无需重启即可恢复。
+
+001/002 的 SQL 文件均未改动；迁移器只新增 `003_external_risks` 的清单登记，未跳过任何结构校验。

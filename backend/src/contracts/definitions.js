@@ -3262,6 +3262,24 @@ apiDefinitions.push(...[
     "extension": true
   },
   {
+    "method": "post",
+    "path": "/market/prices",
+    "permission": "master:write",
+    "summary": "管理员录入公开市场参考价（待审核，保存原文出处）",
+    "owner": "3号",
+    "state": "implemented",
+    "extension": true
+  },
+  {
+    "method": "put",
+    "path": "/market/prices/{id}/audit",
+    "permission": "master:write",
+    "summary": "管理员审核公开报价，通过后按同序列上一有效报价计算涨跌幅",
+    "owner": "3号",
+    "state": "implemented",
+    "extension": true
+  },
+  {
     "method": "get",
     "path": "/risks",
     "permission": "alarm:read",

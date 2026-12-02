@@ -2,6 +2,7 @@ import {scopedSnapshot} from '../modules/platform/scope.js';
 import mysql from 'mysql2/promise';
 import { config } from '../config.js';
 import { demoSnapshot, demoUsers } from './demo.js';
+import { toDbDateTime } from './writer.js';
 export const tables = Object.freeze({
   depots:'t_grain_depot', materials:'t_grain_material', inventories:'t_grain_inventory',
   weather:'t_weather_data', iot:'t_iot_data', vehicles:'t_vehicle',
@@ -11,6 +12,11 @@ export const tables = Object.freeze({
 export const foundationTables={enterprises:'t_enterprise',warehouses:'t_warehouse',warehouseThresholds:'t_warehouse_environment_threshold'};
 // 3号：003迁移新增的外部数据与统一风险表；demo模式用state内存副本，mysql模式走真实表。
 export const riskTables={prices:'t_market_price',externalSnapshots:'t_external_snapshot',risks:'t_risk_event'};
+const dateColumns = new Set(['collect_time', 'update_time', 'triggered_at', 'last_seen_at', 'last_sample_time', 'recovered_at']);
+function dbValue(column, value) {
+  return dateColumns.has(column) && typeof value === 'string' && /T.*(?:Z|[+-]\d{2}:\d{2})$/.test(value)
+    ? toDbDateTime(value) : value ?? null;
+}
 function normalize(row) {
   return Object.fromEntries(Object.entries(row).map(([key, value]) =>
     [key, key.endsWith('_id') && value !== null ? String(value) : (typeof value==='string' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value) ? new Date(value.replace(' ','T')+'+08:00').toISOString() : value)]));
@@ -35,14 +41,39 @@ export function createRepository(mode = config.mode) {
       { threshold_id: '1', warehouse_id: '1', temperature_min: 10, temperature_max: 25, humidity_min: 40, humidity_max: 70, updated_by: '1', update_time: state.depots[0]?.update_time },
       { threshold_id: '2', warehouse_id: '3', temperature_min: 10, temperature_max: 28, humidity_min: 40, humidity_max: 68, updated_by: '1', update_time: state.depots[1]?.update_time }
     ];
+    // 价格基准时间=采集时间前一天，明确标注为演示样本（来源不是真实行情，不可冒充实时数据）。
+    // 组长口径：公开市场参考价，必须带原文出处/地区/等级/价格类型，涨跌幅基于同序列上一有效报价。
+    const dayBefore = iso => new Date(Date.parse(iso) - 24 * 3600 * 1000).toISOString();
+    const quoteDate = iso => String(iso || '').slice(0, 10);
+    const demoPrice = (id, depotId, materialId, price, base, rate, material, region, iso) => ({
+      price_id: id, depot_id: depotId, material_id: materialId, price, baseline_price: base, change_rate: rate,
+      grain_type: material.grain_type, grade: material.grade, price_type: '现货', unit: '元/吨', region,
+      source: '演示样本（非真实行情）', source_url: 'https://example.invalid/public-quote/' + id,
+      quote_date: quoteDate(iso), collect_time: iso, baseline_time: dayBefore(iso), audit_status: 'approved',
+      change_status: 'computed', comparable_key: [material.grain_type, material.grade, '元/吨',
+        '演示样本（非真实行情）', '现货', region].join('|')
+    });
     state.prices = [
-      { price_id: '1', depot_id: '1', material_id: '1', price: 2680, baseline_price: 2500, change_rate: 0.072, unit: '元/吨', source: '模拟数据', collect_time: state.depots[0]?.update_time },
-      { price_id: '2', depot_id: '2', material_id: '2', price: 3120, baseline_price: 3300, change_rate: -0.0545, unit: '元/吨', source: '模拟数据', collect_time: state.depots[1]?.update_time }
+      demoPrice('1', '1', '1', 2680, 2500, 0.072, { grain_type: '小麦', grade: '一级' }, '武汉', state.depots[0]?.update_time),
+      demoPrice('2', '2', '2', 3120, 3300, -0.0545, { grain_type: '稻谷', grade: '一级' }, '宜昌', state.depots[1]?.update_time)
     ];
   }
   let sequence = 0;
   let ready=false;
   async function hasFoundation(){if(!pool)return false;if(ready)return true;const [tables]=await pool.execute('SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?',['t_foundation_migration']);if(!tables.length)return false;const [rows]=await pool.execute('SELECT version FROM t_foundation_migration WHERE version=?',['002_multi_depot_warehouse']);ready=!!rows.length;return ready;}
+  // 003盘存/调拨审计字段是否就绪：按实际列判断，而不是只看版本号，
+  // 这样手工改过表结构或只跑了一半迁移也能被发现。缺列时接口给出明确指引，避免直接抛缺列500。
+  let operationsReady=false;
+  async function hasOperations(){
+    if(!pool)return false;
+    if(operationsReady)return true;
+    const [rows]=await pool.execute(
+      `SELECT COUNT(*) AS total FROM information_schema.columns
+        WHERE table_schema=DATABASE() AND column_name IN ('cancelled_by','cancelled_at','cancel_reason')
+          AND table_name IN ('t_stocktake','t_transfer')`);
+    operationsReady=Number(rows[0]?.total)===6;
+    return operationsReady;
+  }
   async function withDepot(user){if(!user||!await hasFoundation())return user;const [rows]=await pool.execute('SELECT depot_id FROM t_user_depot_access WHERE user_id=?',[user.user_id]);const [dispatch]=await pool.execute('SELECT enabled FROM t_user_dispatch_access WHERE user_id=?',[user.user_id]);return {...user,depot_id:rows.length?String(rows[0].depot_id):null,dispatch_enabled:!!dispatch[0]?.enabled};}
 
   function nextId(key, idKey) {
@@ -68,7 +99,7 @@ export function createRepository(mode = config.mode) {
     }
     const columns = Object.keys(row);
     await pool.execute(`INSERT INTO ${tables[key]} (${columns.join(',')}) VALUES (${columns.map(()=>'?').join(',')})`,
-      columns.map(column => row[column] === undefined ? null : row[column]));
+      columns.map(column => dbValue(column, row[column])));
     return row;
   }
   async function updateRow(key, idKey, id, patch) {
@@ -81,7 +112,7 @@ export function createRepository(mode = config.mode) {
     const columns = Object.keys(patch);
     if (!columns.length) return selectRow(key, idKey, id);
     await pool.execute(`UPDATE ${tables[key]} SET ${columns.map(column=>column+'=?').join(',')} WHERE ${idKey}=?`,
-      [...columns.map(column => patch[column] === undefined ? null : patch[column]), id]);
+      [...columns.map(column => dbValue(column, patch[column])), id]);
     return selectRow(key, idKey, id);
   }
   async function deleteRow(key, idKey, id) {
@@ -95,7 +126,7 @@ export function createRepository(mode = config.mode) {
     return result.affectedRows > 0;
   }
   return {
-    mode, pool, tables, nextId, hasFoundation,
+    mode, pool, tables, nextId, hasFoundation, hasOperations,
     async ping() { if (pool) await pool.query('SELECT 1'); return true; },
     async getSnapshot() {
       if (!pool) return structuredClone(state);

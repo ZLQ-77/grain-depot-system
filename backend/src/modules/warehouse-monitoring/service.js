@@ -3,7 +3,7 @@
 // 不复用旧depot级告警；阈值严格超出才告警，等于阈值算正常。
 import { HttpError } from '../../shared/http.js';
 import { parseTime } from '../gis/service.js';
-import { decideAlarmTransition, isFutureSample } from '../alarms/service.js';
+import { decideAlarmTransition, isFutureSample, isStaleSample } from '../alarms/service.js';
 
 const KIND_FIELDS = {
   temperature: { value: 'temperature', min: 'temperature_min', max: 'temperature_max', label: '温度' },
@@ -104,6 +104,22 @@ export function evaluateWarehouseSample({ alarms, threshold, sample, warehouseId
   return { created, updated };
 }
 
+// 仓房阈值保存后用最新有效样本重算告警，保持监测状态与活跃告警一致。
+// 返回 created/updated 供调用方在事务内持久化；保留原告警的触发阈值快照（由 evaluateWarehouseSample 保证）。
+export function reevaluateWarehouseLatest({ alarms, threshold, snapshot, warehouseId, depotId, now = Date.now(), nextId }) {
+  const rows = (snapshot.iot || [])
+    .filter(row => String(row.warehouse_id || '') === String(warehouseId))
+    .map(row => ({ row, ms: parseTime(row.collect_time) }))
+    .filter(item => Number.isFinite(item.ms) && !isFutureSample(item.ms, now) && !isStaleSample(item.ms, now))
+    .sort((a, b) => b.ms - a.ms || (Number(b.row.iot_id) - Number(a.row.iot_id)));
+  const latest = rows[0]?.row;
+  if (!latest) return { created: [], updated: [], reevaluated: false };
+  const result = evaluateWarehouseSample({
+    alarms, threshold, sample: latest, warehouseId, depotId, now, nextId
+  });
+  return { ...result, reevaluated: true, sample_time: latest.collect_time };
+}
+
 export function toWarehouseThresholdView(row) {
   if (!row) return null;
   return {
@@ -129,12 +145,16 @@ export function buildWarehouseMonitoring({ warehouse, threshold, snapshot, now =
   const alarms = (snapshot.alarms || []).filter(row =>
     String(row.warehouse_id || '') === warehouseId && row.status === 'active');
   const configured = !!threshold;
+  const latestMs = latest ? parseTime(latest.collect_time) : NaN;
+  const hasValidSample = !!latest && Number.isFinite(latestMs) && !isStaleSample(latestMs, now);
   return {
     warehouse_id: warehouseId,
     depot_id: String(warehouse.depot_id),
     warehouse_name: warehouse.warehouse_name,
     configured,
     threshold: configured ? toWarehouseThresholdView(threshold) : null,
+    // 无合格样本明确标记待有效采样，前端据此提示，不能当作正常。
+    sample_status: hasValidSample ? 'valid' : 'pending_sample',
     latest: latest ? {
       temperature: Number(latest.temperature),
       humidity: Number(latest.humidity),

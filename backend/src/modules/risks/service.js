@@ -31,6 +31,10 @@ function normalizeAlarm(alarm) {
     source: alarm.source || 'warehouse_iot',
     message: alarm.message || defaultMessage(alarm.kind),
     advice: alarm.advice || defaultAdvice(alarm.kind),
+    // 仓房口径优先：标注告警口径与迁移来源；历史归档事件明确标记，不伪装成正常。
+    measurement_scope: alarm.warehouse_id != null ? 'warehouse' : 'legacy_depot',
+    migrated_from: alarm.migrated_from || null,
+    archive_status: alarm.archive_status || null,
     evidence: {
       trigger_value: alarm.trigger_value ?? null,
       latest_value: alarm.latest_value ?? null,
@@ -68,21 +72,64 @@ function riskFromSnapshot(record, depotId) {
   };
 }
 
-// 粮价预警规则：涨跌超过阈值（默认5%）触发，给出买入/卖出建议。
-export function evaluatePriceRisk({ depotId, materialName, changeRate, price, baseline, now = isoNow() }) {
-  const threshold = Number(process.env.PRICE_ALERT_RATE || 0.05);
+// 粮价预警规则（组长口径）：
+// - 阈值为项目默认业务参数（默认5%），可由环境变量 PRICE_ALERT_RATE 覆盖，不宣称是老师规定或行业标准。
+// - 只比较"同品种、同等级、同单位、同来源"的可比价格；以上一有效报价为基准并显示基准时间。
+// - 无可比基准、基准为零、数据过期时不计算涨跌幅，不产生价格风险。
+// - 建议措辞中性：提示关注采购成本、结合库存评估，不下买卖指令、不自动交易。
+const PRICE_FRESH_MS = 7 * 24 * 3600 * 1000; // 报价有效期：7天，超过视为过期数据。
+
+function priceComparability(price) {
+  const material = price.material || {};
+  return {
+    grain_type: price.grain_type ?? material.grain_type ?? null,
+    grade: price.grade ?? material.grade ?? null,
+    unit: price.unit ?? material.unit ?? null,
+    source: price.source ?? price.data_source ?? null
+  };
+}
+
+// 返回 null 表示不可比/无基准/过期/未达阈值，不产生风险。
+export function evaluatePriceRisk({
+  depotId, materialName, changeRate, price, baseline, baselineTime, collectTime,
+  grade, unit, source, now = isoNow()
+}) {
+  const configured = Number(process.env.PRICE_ALERT_RATE);
+  const threshold = Number.isFinite(configured) && configured > 0 ? configured : 0.05;
   const rate = Number(changeRate);
-  if (!Number.isFinite(rate) || Math.abs(rate) < threshold) return null;
+  const current = Number(price);
+  const base = Number(baseline);
+
+  // 无可比基准、基准为零或缺失、无效价格：不计算涨跌幅。
+  if (!Number.isFinite(current) || current <= 0) return null;
+  if (!Number.isFinite(base) || base <= 0) return null;
+  if (!Number.isFinite(rate)) return null;
+
+  // 数据过期判断：报价采集时间或基准时间超过有效期则不计入风险。
+  const collectMs = collectTime ? Date.parse(collectTime) : NaN;
+  const baselineMs = baselineTime ? Date.parse(baselineTime) : NaN;
+  const nowMs = Date.parse(now);
+  if (Number.isFinite(collectMs) && Number.isFinite(nowMs) && nowMs - collectMs > PRICE_FRESH_MS) return null;
+  if (Number.isFinite(baselineMs) && Number.isFinite(nowMs) && nowMs - baselineMs > PRICE_FRESH_MS * 2) return null;
+  // 基准晚于当前报价说明基准口径不对，不计算。
+  if (Number.isFinite(collectMs) && Number.isFinite(baselineMs) && baselineMs >= collectMs) return null;
+
+  if (Math.abs(rate) < threshold) return null;
   const up = rate > 0;
   return {
     kind: 'price',
     depot_id: String(depotId),
     severity: Math.abs(rate) >= threshold * 2 ? 'high' : 'medium',
     status: 'active',
-    source: 'market_price_api',
-    message: materialName + '价格' + (up ? '大涨' : '大跌') + (rate * 100).toFixed(2) + '%',
-    advice: up ? '价格明显上涨，建议择机卖出锁定价差' : '价格明显下跌，建议逢低买入补库',
-    evidence: { price, baseline, change_rate: rate, threshold }
+    source: '公开市场参考价',
+    message: materialName + '公开市场参考价较上一有效报价' + (up ? '上涨' : '下跌') + (Math.abs(rate) * 100).toFixed(2) + '%',
+    // 中性提示：不下买卖指令，也不自动交易。
+    advice: '关注采购成本，结合库存评估采购／销售计划',
+    evidence: {
+      price: current, baseline: base, baseline_time: baselineTime || null,
+      change_rate: rate, threshold, grade: grade ?? null, unit: unit ?? null,
+      source: source ?? null, collect_time: collectTime || null
+    }
   };
 }
 
@@ -94,16 +141,27 @@ export function listRisks(snapshot, query = {}) {
     if (normalized) risks.push(normalized);
   }
   // 价格风险：对每条粮价记录按涨跌阈值动态评估，不落库也能反映最新行情。
+  // 只把"同品种、同等级、同单位、同来源"的可比价格纳入评估；基准取上一有效报价。
   const materials = snapshot.materials || [];
   for (const price of snapshot.prices || []) {
+    // 仅已审核的公开市场参考价进入预警，待审核/驳回记录不触发风险。
+    if (String(price.audit_status || 'approved') !== 'approved') continue;
     const material = materials.find(item => String(item.material_id) === String(price.material_id));
+    const comparable = priceComparability(price);
+    // 基准时间：优先用记录自带字段，否则用该来源上一有效报价的时间。
+    const baselineTime = price.baseline_time || price.baseline_collect_time || null;
     const evaluated = evaluatePriceRisk({
       depotId: price.depot_id,
       materialName: material?.material_name || '粮油品种',
       changeRate: price.change_rate,
       price: price.price,
       baseline: price.baseline_price,
-      now: price.collect_time
+      baselineTime,
+      collectTime: price.collect_time,
+      grade: comparable.grade,
+      unit: comparable.unit,
+      source: comparable.source,
+      now: isoNow()
     });
     if (!evaluated) continue;
     risks.push({
@@ -113,7 +171,7 @@ export function listRisks(snapshot, query = {}) {
       triggered_at: price.collect_time,
       updated_at: price.collect_time,
       recovered_at: null,
-      evidence: { ...evaluated.evidence, data_source: price.source, collect_time: price.collect_time }
+      evidence: { ...evaluated.evidence, data_source: comparable.source, collect_time: price.collect_time }
     });
   }
   let rows = risks;

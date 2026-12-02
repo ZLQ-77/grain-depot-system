@@ -1,6 +1,6 @@
 import { HttpError } from '../../shared/http.js';
 import { parseTime } from '../gis/service.js';
-import { decideAlarmTransition, latestEffectiveTime, isFutureSample } from '../alarms/service.js';
+import { decideAlarmTransition, latestEffectiveTime, isFutureSample, isStaleSample, isLegacyDepotTemperatureAlarm } from '../alarms/service.js';
 const STALE_MS = 24 * 3600 * 1000;
 const KINDS = ['temperature','humidity'];
 
@@ -113,27 +113,91 @@ function latestIotFor(snapshot, depotId, now = Date.now()) {
   return latest;
 }
 
+// 仓房口径优先（组长第6条）：粮库状态由所属仓房汇总，不再用旧粮库级温湿度采样/告警判定当前异常。
+// 汇总规则：任一仓房 high>low>stale>no_data，取最严重者；无仓房时退回旧粮库级视图（兼容历史数据）。
+function summarizeWarehouses(snapshot, depotId, now) {
+  const warehouses = (snapshot.warehouses || []).filter(w => String(w.depot_id) === String(depotId));
+  if (!warehouses.length) return null;
+  const rank = { normal:0, no_data:1, stale:2, low:3, high:4, unconfigured:0 };
+  const summary = { temperature:'normal', humidity:'normal' };
+  let anyValid = false;
+  let anyStale = false;
+  const activeAlarms = [];
+  for (const warehouse of warehouses) {
+    const wid = String(warehouse.warehouse_id);
+    const threshold = (snapshot.warehouseThresholds || []).find(row => String(row.warehouse_id) === wid) || null;
+    const rows = (snapshot.iot || [])
+      .filter(row => String(row.warehouse_id || '') === wid && row.data_status !== '关联异常')
+      .map(row => ({ row, ms: parseTime(row.collect_time) }))
+      .filter(item => Number.isFinite(item.ms) && !isFutureSample(item.ms, now))
+      .sort((a, b) => b.ms - a.ms || (Number(b.row.iot_id) - Number(a.row.iot_id)));
+    const latest = rows[0]?.row || null;
+    const stale = !!latest && isStaleSample(rows[0].ms, now);
+    if (latest && !stale) anyValid = true;
+    if (stale) anyStale = true;
+    for (const kind of ['temperature', 'humidity']) {
+      const status = latest && !stale
+        ? classify(latest[kind], threshold, kind, false)
+        : (threshold ? (stale ? 'stale' : 'no_data') : 'unconfigured');
+      if ((rank[status] ?? 0) > (rank[summary[kind]] ?? 0)) summary[kind] = status;
+    }
+    for (const alarm of (snapshot.alarms || [])) {
+      if (String(alarm.warehouse_id || '') === wid && alarm.status === 'active') activeAlarms.push(toAlarmView(alarm, snapshot));
+    }
+  }
+  summary.anyValid = anyValid;
+  summary.anyStale = anyStale;
+  summary.active_alarms = activeAlarms;
+  return summary;
+}
+
 export function buildMonitoringLatest(snapshot, query = {}, now = Date.now()) {
   const page = Number(query.page || 1);
   const pageSize = Number(query.page_size || 20);
   let depots = snapshot.depots || [];
   if (query.depot_id) depots = depots.filter(row => String(row.depot_id) === String(query.depot_id));
   const items = depots.map(depot => {
-    const threshold = (snapshot.envThresholds || []).find(row => String(row.depot_id) === String(depot.depot_id)) || null;
-    const latest = latestIotFor(snapshot, depot.depot_id, now);
+    const depotId = String(depot.depot_id);
+    const rollup = summarizeWarehouses(snapshot, depotId, now);
+    if (rollup) {
+      // 仓房口径：状态由仓房汇总；当前告警只取仓房级，旧粮库级温湿度告警归档不重复计入。
+      return {
+        depot_id: depotId,
+        measurement_scope: 'warehouse',
+        sample_status: rollup.anyValid ? 'valid' : 'pending_sample',
+        temperature_status: rollup.temperature,
+        humidity_status: rollup.humidity,
+        is_stale: rollup.anyStale,
+        active_alarms: rollup.active_alarms,
+        warehouse_summary: { total: (snapshot.warehouses || []).filter(w => String(w.depot_id) === depotId).length }
+      };
+    }
+    // 兼容：该粮库尚无仓房档案时，退回旧粮库级视图。
+    const threshold = (snapshot.envThresholds || []).find(row => String(row.depot_id) === depotId) || null;
+    const latest = latestIotFor(snapshot, depotId, now);
     const isStale = !!latest && now - parseTime(latest.collect_time) > STALE_MS;
-    const row = {
-      depot_id:String(depot.depot_id),
-      latest_iot:latest,
-      threshold:threshold ? toThresholdView(threshold) : null,
-      temperature_status:classify(latest?.temperature, threshold, 'temperature', isStale),
-      humidity_status:classify(latest?.humidity, threshold, 'humidity', isStale),
+    const hasValidSample = !!latest && !isStale;
+    return {
+      depot_id: depotId,
+      measurement_scope: 'legacy_depot',
+      latest_iot: latest,
+      threshold: threshold ? toThresholdView(threshold) : null,
+      sample_status: hasValidSample ? 'valid' : 'pending_sample',
+      temperature_status: hasValidSample ? classify(latest.temperature, threshold, 'temperature', false)
+        : (threshold ? 'no_data' : 'unconfigured'),
+      humidity_status: hasValidSample ? classify(latest.humidity, threshold, 'humidity', false)
+        : (threshold ? 'no_data' : 'unconfigured'),
       is_stale:isStale,
       active_alarms:(snapshot.alarms || [])
-        .filter(alarm => String(alarm.depot_id) === String(depot.depot_id) && alarm.status === 'active')
-        .map(alarm => toAlarmView(alarm, snapshot))
+        .filter(alarm => String(alarm.depot_id) === depotId && alarm.status === 'active'
+          && !isLegacyDepotTemperatureAlarm(alarm))
+        .map(alarm => toAlarmView(alarm, snapshot)),
+      // 旧粮库级温湿度告警保留历史、标注口径，供历史查询；不计入当前活跃。
+      legacy_alarms:(snapshot.alarms || [])
+        .filter(alarm => String(alarm.depot_id) === depotId && isLegacyDepotTemperatureAlarm(alarm))
+        .map(alarm => ({ ...toAlarmView(alarm, snapshot), archive_status: 'legacy_archived',
+          archive_reason: '仓房口径切换：旧粮库级温湿度告警归档，不等于环境恢复正常' }))
     };
-    return row;
   });
   return { items:items.slice((page-1)*pageSize, page*pageSize), total:items.length, page, page_size:pageSize };
 }

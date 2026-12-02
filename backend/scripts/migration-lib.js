@@ -5,7 +5,15 @@ import mysql from 'mysql2/promise';
 const migrationDir = new URL('../../database/migrations/',import.meta.url);
 export const originalTables = ['t_grain_depot','t_grain_material','t_grain_inventory','t_weather_data','t_iot_data','t_vehicle','t_vehicle_location','t_route','t_user'];
 const identifier = value => mysql.escapeId(value);
-const normalizedType = value => String(value ?? '').toLowerCase().replace(/bigint\(\d+\)/g,'bigint').replace(/\s+/g,'');
+// MySQL 5.5/5.7/MariaDB 的整数类型带显示宽度（tinyint(4)/smallint(6)/int(11)/bigint(20)），
+// MySQL 8.0.19 起已取消显示宽度，同一列在两版会返回不同字符串。
+// 显示宽度不影响取值范围，比对前必须归一化；但 unsigned/zerofill 的有无，
+// 以及 decimal/varchar/enum 的精度与取值定义属于真实结构差异，必须原样保留。
+// 因此这里只剥掉整数类型后面的“显示宽度”，不做通配删除。
+export const normalizedType = value => String(value ?? '')
+  .toLowerCase()
+  .replace(/\s+/g, '')
+  .replace(/\b(tinyint|smallint|mediumint|bigint|int)\(\d+\)/g, '$1');
 // MySQL/驱动可能以不同大小写返回元数据字段名；只对元数据读取做兼容。
 // 保留此修复，不能改回pick(row,'column_name')等直接读取。
 function pick(row,name) {
