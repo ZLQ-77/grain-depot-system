@@ -843,7 +843,16 @@ export const schemas = {
           },
           "total_quantity": {
             "$ref": "#/components/schemas/Quantity",
-            "description": "企业总库存 = 在库量 + 在途量"
+            "description": "在库量 + 在途量"
+          },
+          "total_label": {
+            "type": "string",
+            "enum": ["企业总库存", "当前范围库存"],
+            "description": "全企业范围为「企业总库存」，按粮库/仓房/品种筛选后为「当前范围库存」"
+          },
+          "in_transit_scope": {
+            "type": "string",
+            "description": "在途量口径说明：单库为调出或调入相关，品种为所选品种，全量为全部在途调拨"
           },
           "available_quantity": {
             "$ref": "#/components/schemas/Quantity"
@@ -2453,6 +2462,9 @@ export const apiDefinitions = [
       "depot_id": {
         "$ref": "#/components/schemas/Id"
       },
+      "warehouse_id": {
+        "$ref": "#/components/schemas/Id"
+      },
       "material_id": {
         "$ref": "#/components/schemas/Id"
       }
@@ -2464,7 +2476,28 @@ export const apiDefinitions = [
     "path": "/reports/inventory/export",
     "permission": "report:export",
     "owner": "6号",
-    "summary": "导出UTF-8 BOM CSV",
+    "summary": "导出在库明细UTF-8 BOM CSV",
+    "state": "implemented",
+    "extension": true,
+    "query": {
+      "depot_id": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "warehouse_id": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "material_id": {
+        "$ref": "#/components/schemas/Id"
+      }
+    },
+    "csv": true
+  },
+  {
+    "method": "get",
+    "path": "/reports/in-transit/export",
+    "permission": "report:export",
+    "owner": "6号",
+    "summary": "导出在途调拨明细CSV",
     "state": "implemented",
     "extension": true,
     "query": {

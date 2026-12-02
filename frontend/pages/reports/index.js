@@ -11,13 +11,14 @@ const REPORTS = {
   inventory: {
     label: '库存报表',
     endpoint: '/reports/inventory',
-    filters: [['depot_id', '粮库'], ['material_id', '品种']],
+    filters: [['depot_id', '粮库'], ['warehouse_id', '仓房'], ['material_id', '品种']],
     columns: [
-      ['depot_name', '粮库'], ['material_name', '品种'], ['stock_quantity', '在库/吨'],
+      ['depot_name', '粮库'], ['warehouse_name', '仓房'], ['material_name', '品种'], ['stock_quantity', '在库/吨'],
       ['available_quantity', '可用/吨'], ['min_quantity', '最低库存'], ['is_low_text', '低库存']
     ],
+    // total_quantity 的标签由后端 total_label 决定（企业总库存 / 当前范围库存）。
     summary: [
-      ['stock_quantity', '在库合计/吨'], ['in_transit_quantity', '在途合计/吨'], ['total_quantity', '企业总库存/吨'],
+      ['stock_quantity', '在库合计/吨'], ['in_transit_quantity', '在途合计/吨'], ['total_quantity', '企业总库存/吨', 'total_label'],
       ['available_quantity', '可用合计/吨'], ['inventory_count', '库存组合数'], ['low_inventory_count', '低库存数']
     ]
   },
@@ -52,6 +53,7 @@ const REPORTS = {
 };
 const FILTER_LABELS = {
   depot_id: label => field(label, 'depot_id', { tag: 'select', options: [['', '全部']] }),
+  warehouse_id: label => field(label, 'warehouse_id', { tag: 'select', options: [['', '全部']] }),
   material_id: label => field(label, 'material_id', { tag: 'select', options: [['', '全部']] }),
   flow_type: label => field(label, 'flow_type', { tag: 'select', options: [['', '全部'], ['in', '入库'], ['out', '出库']] }),
   kind: label => field(label, 'kind', { tag: 'select', options: [['', '全部'], ['stock', '库存'], ['temperature', '温度'], ['humidity', '湿度']] }),
@@ -93,6 +95,8 @@ export async function render(root, ctx) {
   root.classList.add('reports-page');
   root.replaceChildren();
   const state = { current: 'inventory', page: 1 };
+  // 请求序号：快速切换页签/筛选/分页时，只允许最新一次请求渲染，防止旧响应覆盖新页面。
+  let requestSeq = 0;
 
   const tabs = h('div', { class: 'tabs' });
   const filterBox = h('div');
@@ -101,15 +105,17 @@ export async function render(root, ctx) {
   const pagerBox = h('div');
   const exportBox = h('div', { class: 'report-footer' });
 
-  // 预拉粮库、品种下拉（与流水页同一个来源）
-  let depots = [], materials = [];
+  // 预拉粮库、仓房、品种下拉（与流水页同一个来源）
+  let depots = [], materials = [], warehouses = [];
   try {
-    [depots, materials] = await Promise.all([
+    [depots, materials, warehouses] = await Promise.all([
       options('/depots', 'depot_id', 'depot_name'),
-      options('/materials', 'material_id', 'material_name')
+      options('/materials', 'material_id', 'material_name'),
+      options('/warehouses', 'warehouse_id', 'warehouse_name').catch(() => [])
     ]);
   } catch (error) { fail(ctx, error); }
   const dn = Object.fromEntries(depots), mn = Object.fromEntries(materials);
+  const wn = Object.fromEntries(warehouses);
 
   function buildTabs() {
     tabs.replaceChildren(...Object.entries(REPORTS).map(([id, r]) =>
@@ -128,6 +134,7 @@ export async function render(root, ctx) {
       const node = FILTER_LABELS[key](label);
       const control = node.querySelector('input,select');
       if (key === 'depot_id') control.replaceChildren(h('option', { value: '', text: '全部粮库' }), ...depots.map(([v, t]) => h('option', { value: v, text: t })));
+      if (key === 'warehouse_id') control.replaceChildren(h('option', { value: '', text: '全部仓房' }), ...warehouses.map(([v, t]) => h('option', { value: v, text: t })));
       if (key === 'material_id') control.replaceChildren(h('option', { value: '', text: '全部品种' }), ...materials.map(([v, t]) => h('option', { value: v, text: t })));
       form.append(node);
     }
@@ -151,16 +158,23 @@ export async function render(root, ctx) {
   }
 
   async function load() {
-    const cfg = REPORTS[state.current];
+    // 每次请求拿一个序号 + 当前页签快照；响应回来时若不匹配就丢弃，防止旧请求覆盖新页面。
+    const seq = ++requestSeq;
+    const reportId = state.current;
+    const cfg = REPORTS[reportId];
     const query = currentQuery();
     try {
       const data = await api(cfg.endpoint + '?' + params(query));
-      summaryBox.replaceChildren(...cfg.summary.map(([key, label]) =>
-        h('article', { class: 'metric' }, h('small', { text: label }), h('strong', { text: String(data.summary?.[key] ?? 0) }))
-      ));
+      if (seq !== requestSeq || state.current !== reportId) return;
+      summaryBox.replaceChildren(...cfg.summary.map(([key, label, labelFrom]) => {
+        const text = labelFrom && data.summary?.[labelFrom] ? data.summary[labelFrom] + '/吨' : label;
+        return h('article', { class: 'metric' }, h('small', { text }),
+          h('strong', { text: String(data.summary?.[key] ?? 0) }));
+      }));
       const rows = (data.items || []).map(r => ({
         ...r,
         depot_name: r.depot_name || dn[String(r.depot_id)] || r.depot_id || '—',
+        warehouse_name: r.warehouse_name || (r.warehouse_id ? wn[String(r.warehouse_id)] || r.warehouse_id : '—'),
         material_name: r.material_name || (r.material_id ? mn[String(r.material_id)] || r.material_id : '—'),
         flow_type_text: r.flow_type === 'in' ? '入库' : r.flow_type === 'out' ? '出库' : '—',
         business_category: r.business_category || '—',
@@ -173,14 +187,29 @@ export async function render(root, ctx) {
       listBox.replaceChildren(table(cfg.columns, rows));
       pagerBox.replaceChildren(pager(data, p => { state.page = p; load(); }));
       if (data.pending) ctx.notice('告警数据待接口接入；当前显示为 0 属正常，不代表没有告警。');
-      exportBox.replaceChildren(
-        h('div', {class:'report-export-copy'}, h('strong', {text:'导出筛选结果'}), h('span', {text:`共 ${data.total ?? 0} 条，单次最多导出 10000 条`})),
+      const exportControls = [
         h('button', {
-          type: 'button', text: '导出 CSV',
+          type: 'button', text: reportId === 'inventory' ? '导出在库明细 CSV' : '导出 CSV',
           onclick: () => downloadCsv(ctx, cfg.endpoint, query)
         })
+      ];
+      // 库存页的「在库+在途」总量不能用单个CSV核对，另给在途明细导出。
+      if (reportId === 'inventory') exportControls.push(
+        h('button', {
+          type: 'button', class: 'gis-secondary', text: '导出在途明细 CSV',
+          onclick: () => downloadCsv(ctx, '/reports/in-transit/export', query)
+        })
       );
-    } catch (error) { fail(ctx, error); }
+      exportBox.replaceChildren(
+        h('div', { class: 'report-export-copy' },
+          h('strong', { text: reportId === 'inventory' ? '导出在库明细（在途量另见在途明细）' : '导出筛选结果' }),
+          h('span', { text: `共 ${data.total ?? 0} 条，单次最多导出 10000 条` }),
+          reportId === 'inventory' && data.summary?.in_transit_scope
+            ? h('span', { text: '在途口径：' + data.summary.in_transit_scope }) : null
+        ),
+        ...exportControls
+      );
+    } catch (error) { if (seq === requestSeq) fail(ctx, error); }
   }
 
   root.append(

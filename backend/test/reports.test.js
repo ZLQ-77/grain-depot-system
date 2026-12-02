@@ -36,9 +36,10 @@ test('导出超过10000条抛 422，禁止静默截断', () => {
   assert.throws(() => buildCsv([{ key: 'a', label: 'A' }], rows), e => e.status === 422);
 });
 test('三类固定CSV列顺序符合契约', () => {
-  assert.deepEqual(COLUMNS.inventory.map(c => c.label), ['粮库编码', '粮库名称', '物资编码', '物资名称', '库存吨数', '可用吨数', '最低库存吨数', '是否低库存', '库存更新时间']);
+  assert.deepEqual(COLUMNS.inventory.map(c => c.label), ['粮库编码', '粮库名称', '仓房编码', '仓房名称', '物资编码', '物资名称', '库存吨数', '可用吨数', '最低库存吨数', '是否低库存', '库存更新时间']);
   assert.deepEqual(COLUMNS.stockFlows.map(c => c.label), ['流水编号', '粮库名称', '物资名称', '类型', '业务类别', '数量吨数', '变更前库存', '变更后库存', '业务时间', '经办人', '备注']);
   assert.deepEqual(COLUMNS.alarms.map(c => c.label), ['事件编号', '粮库名称', '物资名称（环境告警留空）', '类别', '触发值', '最新值', '下限快照', '上限快照', '状态', '触发时间', '最近检测时间', '恢复时间']);
+  assert.deepEqual(COLUMNS.transit.map(c => c.label), ['调拨单号', '业务编号', '调出粮库', '调出仓房', '调入粮库', '调入仓房', '品种', '在途吨数', '状态', '发运时间']);
 });
 test('sendCsv 设置CSV响应头与附件名', () => {
   const headers = {}; let body;
@@ -102,42 +103,45 @@ test('attachNames 按快照补齐粮库/物资名称，保留已有名称', asyn
 });
 
 /* ---------------- 9.5 口径调整 ---------------- */
-test('flowCategory 按 request_id 区分内部单据与对外出入库', () => {
-  assert.equal(flowCategory({ flow_type: 'in', request_id: 'purchase-001' }), 'external_in');
-  assert.equal(flowCategory({ flow_type: 'out', request_id: 'sale-001' }), 'external_out');
-  assert.equal(flowCategory({ flow_type: 'out', request_id: 'TRF-7-OUT' }), 'transfer_out');
-  assert.equal(flowCategory({ flow_type: 'in', request_id: 'TRF-7-IN' }), 'transfer_in');
-  assert.equal(flowCategory({ flow_type: 'in', request_id: 'STK-3-ADJ' }), 'adjust_in');
-  assert.equal(flowCategory({ flow_type: 'out', request_id: 'STK-4-ADJ' }), 'adjust_out');
-  assert.equal(flowCategoryLabel({ flow_type: 'out', request_id: 'TRF-7-OUT' }), '内部调拨出库');
-  // 普通单据即使带连字符也不能被误判成内部单据
-  assert.equal(flowCategory({ flow_type: 'in', request_id: 'TRF-manual' }), 'external_in');
+test('flowCategory 以 t_business_flow_ref 真实关联为准，编号不能伪造内部单据', () => {
+  assert.equal(flowCategory({ flow_type: 'in' }), 'external_in');
+  assert.equal(flowCategory({ flow_type: 'out' }), 'external_out');
+  assert.equal(flowCategory({ flow_type: 'out', business_type: 'transfer', business_phase: 'dispatch' }), 'transfer_out');
+  assert.equal(flowCategory({ flow_type: 'in', business_type: 'transfer', business_phase: 'receipt' }), 'transfer_in');
+  assert.equal(flowCategory({ flow_type: 'in', business_type: 'stocktake', business_phase: 'adjustment' }), 'adjust_in');
+  assert.equal(flowCategory({ flow_type: 'out', business_type: 'stocktake', business_phase: 'adjustment' }), 'adjust_out');
+  // 组长复现问题：普通入库即便编号为 TRF-123-IN，没有真实关联也必须算对外入库。
+  assert.equal(flowCategory({ flow_type: 'in', request_id: 'TRF-123-IN' }), 'external_in');
+  assert.equal(flowCategory({ flow_type: 'out', request_id: 'TRF-7-OUT' }), 'external_out');
+  assert.equal(flowCategoryLabel({ flow_type: 'out', business_type: 'transfer', business_phase: 'dispatch' }), '内部调拨出库');
 });
 
 test('内部调拨与盘存调整不计入企业进出量，单独列示', () => {
   const s = summarizeFlows([
     { flow_type: 'in', quantity: 100, request_id: 'purchase-001' },
     { flow_type: 'out', quantity: 40, request_id: 'sale-001' },
-    { flow_type: 'out', quantity: 30, request_id: 'TRF-7-OUT' },
-    { flow_type: 'in', quantity: 30, request_id: 'TRF-7-IN' },
-    { flow_type: 'in', quantity: 5, request_id: 'STK-3-ADJ' },
-    { flow_type: 'out', quantity: 2, request_id: 'STK-4-ADJ' }
+    { flow_type: 'out', quantity: 30, business_type: 'transfer', business_phase: 'dispatch' },
+    { flow_type: 'in', quantity: 30, business_type: 'transfer', business_phase: 'receipt' },
+    { flow_type: 'in', quantity: 5, business_type: 'stocktake', business_phase: 'adjustment' },
+    { flow_type: 'out', quantity: 2, business_type: 'stocktake', business_phase: 'adjustment' },
+    // 编号像内部单据但无真实关联，必须计入对外入库
+    { flow_type: 'in', quantity: 9, request_id: 'TRF-999-IN' }
   ]);
-  assert.equal(s.in_quantity, 100);
+  assert.equal(s.in_quantity, 109);
   assert.equal(s.out_quantity, 40);
-  assert.equal(s.net_quantity, 60);
+  assert.equal(s.net_quantity, 69);
   assert.equal(s.transfer_out_quantity, 30);
   assert.equal(s.transfer_in_quantity, 30);
   assert.equal(s.adjust_in_quantity, 5);
   assert.equal(s.adjust_out_quantity, 2);
   assert.equal(s.internal_in_quantity, 35);
   assert.equal(s.internal_out_quantity, 32);
-  assert.equal(s.flow_count, 6);
+  assert.equal(s.flow_count, 7);
 });
 
 test('withFlowCategory 给明细行补业务类别，供CSV与页面使用', () => {
   const rows = withFlowCategory([
-    { flow_type: 'out', request_id: 'TRF-2-OUT' },
+    { flow_type: 'out', business_type: 'transfer', business_phase: 'dispatch' },
     { flow_type: 'in', request_id: 'po-1' }
   ]);
   assert.equal(rows[0].business_category, '内部调拨出库');
@@ -157,6 +161,37 @@ const mysqlRepo = ({ inventoryRows = [], inTransit = 0 } = {}) => ({
       throw new Error('未预期的SQL: ' + sql.slice(0, 120));
     }
   }
+});
+
+test('在途量随品种筛选：查小麦不计入稻谷在途量', async () => {
+  const seen = [];
+  const repo = {
+    mode: 'mysql',
+    getSnapshot: async () => demoSnapshot,
+    pool: { execute: async (sql, params) => {
+      seen.push({ sql, params });
+      if (sql.includes('COALESCE(SUM(t.quantity)')) return [[{ total: '7' }]];
+      if (sql.includes('FROM t_grain_inventory i')) return [[]];
+      throw new Error('未预期的SQL: ' + sql.slice(0, 120));
+    } }
+  };
+  const r = await inventoryReport(repo, { depot_id: '1', material_id: '9' });
+  assert.equal(r.summary.in_transit_quantity, 7);
+  const transitCall = seen.find(c => c.sql.includes('COALESCE(SUM(t.quantity)'));
+  // 在途汇总必须收到与在库明细相同的 depot_id + material_id，且带 in_transit 状态条件。
+  // depot_id 出现两次是「调出或调入该库」的两端条件，material_id 必须也在其中。
+  assert.deepEqual(transitCall.params, ['1', '1', '9']);
+  assert.match(transitCall.sql, /status='in_transit'/);
+  assert.equal(r.summary.total_label, '当前范围库存');
+});
+
+test('无筛选时企业总库存命名，筛选时为当前范围库存', async () => {
+  const all = await inventoryReport(mysqlRepo(), {});
+  assert.equal(all.summary.total_label, '企业总库存');
+  assert.equal(all.summary.in_transit_scope, '全部在途调拨单汇总');
+  const scoped = await inventoryReport(mysqlRepo(), { depot_id: '1' });
+  assert.equal(scoped.summary.total_label, '当前范围库存');
+  assert.match(scoped.summary.in_transit_scope, /调出或调入/);
 });
 
 test('企业总库存 = 在库量 + 在途量，在途量复用2号 transfers 汇总', async () => {

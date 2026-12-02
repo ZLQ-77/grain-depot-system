@@ -191,3 +191,20 @@ body .gis-command .gis-directory{display:flex;flex-direction:column;overflow-y:a
 body .gis-command .gis-directory> *{flex-shrink:0}
 body .gis-command .gis-directory>.gis-depot-list{flex:0 0 auto;min-height:min-content;max-height:none;overflow:visible;align-content:start}
 body .gis-command .gis-directory>.gis-directory-routes{flex:0 0 auto}
+/* 6号：调拨运输展示 + 全屏大屏入口 */
+.gis-chip.transit{background:#4a3524;color:#f3b26a}
+body .gis-command .gis-map-actions button:last-child{white-space:nowrap}
+.gis-directory-transfers{margin-top:12px;border-top:1px solid #1e4a5e;padding-top:12px}
+.gis-directory-transfers>summary{font-size:13px;font-weight:600;color:#a9d8d0;cursor:pointer;padding-bottom:8px}
+.gis-transfer-list{max-height:210px;overflow:auto}
+.gis-transit-summary{display:flex;flex-direction:column;gap:3px;padding:9px 10px;margin-bottom:8px;border:1px solid #7a5426;border-radius:6px;background:#1d2b36}
+.gis-transit-summary strong{color:#f3b26a;font-size:13px}
+.gis-transit-summary small{color:#9db3bd;font-size:11px;line-height:1.5}
+.gis-transfer-list .gis-logistics-item{border-bottom-color:#20495c;color:#cfe4e4;padding:9px 0}
+.gis-transfer-list .gis-logistics-item strong{color:#f0f8f7;font-size:12px}
+.gis-transfer-list .gis-logistics-item p{font-size:11px;color:#bcd3d8}
+.gis-transfer-list .gis-logistics-item small{color:#87a6b2;font-size:10px}
+.gis-transfer-list button.gis-secondary{margin-top:6px}
+.gis-transfer-line{pointer-events:stroke}
+.gis-alarm-item.is-stale{opacity:.7}
+.gis-alarm-item.is-stale strong::after{content:' · 数据过期';color:#e8a35c;font-weight:400;font-size:10px}

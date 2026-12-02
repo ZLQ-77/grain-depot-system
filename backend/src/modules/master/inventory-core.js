@@ -10,6 +10,17 @@ export const flowSelect = `SELECT f.flow_id,f.inventory_id,i.depot_id,i.material
   JOIN t_grain_inventory i ON i.inventory_id=f.inventory_id
   LEFT JOIN t_user u ON u.user_id=f.operator_user_id`;
 
+// 6号报表专用：带 t_business_flow_ref 真实关联，用于区分对外出入库与内部调拨/盘存调整。
+// 不改动 flowSelect 本体的001旧库兼容性；只有报表查询才要求002的关联表。
+export const flowReportSelect = `SELECT f.flow_id,f.inventory_id,i.depot_id,i.material_id,i.warehouse_id,
+  f.flow_type,f.quantity,f.before_stock,f.after_stock,f.before_available,f.after_available,f.operation_time,
+  f.operator_user_id,u.real_name AS operator_name,f.request_id,f.remark,f.created_at,
+  r.business_type,r.phase AS business_phase
+  FROM t_stock_flow f
+  JOIN t_grain_inventory i ON i.inventory_id=f.inventory_id
+  LEFT JOIN t_user u ON u.user_id=f.operator_user_id
+  LEFT JOIN t_business_flow_ref r ON r.flow_id=f.flow_id`;
+
 export const round2 = value => Math.round(Number(value) * 100) / 100;
 
 // 先读一次拿所属关系，再按粮库→仓房→库存的固定顺序加锁。

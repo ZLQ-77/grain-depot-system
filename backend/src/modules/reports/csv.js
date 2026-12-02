@@ -31,6 +31,8 @@ export const COLUMNS = {
   inventory: [
     { key: 'depot_code', label: '粮库编码' },
     { key: 'depot_name', label: '粮库名称' },
+    { key: 'warehouse_code', label: '仓房编码' },
+    { key: 'warehouse_name', label: '仓房名称' },
     { key: 'material_code', label: '物资编码' },
     { key: 'material_name', label: '物资名称' },
     { key: 'stock_quantity', label: '库存吨数' },
@@ -52,6 +54,18 @@ export const COLUMNS = {
     { key: 'operation_time', label: '业务时间' },
     { key: 'operator_name', label: '经办人' },
     { key: 'remark', label: '备注' },
+  ],
+  transit: [
+    { key: 'transfer_id', label: '调拨单号' },
+    { key: 'request_id', label: '业务编号' },
+    { key: 'source_depot_name', label: '调出粮库' },
+    { key: 'source_warehouse_name', label: '调出仓房' },
+    { key: 'target_depot_name', label: '调入粮库' },
+    { key: 'target_warehouse_name', label: '调入仓房' },
+    { key: 'material_name', label: '品种' },
+    { key: 'quantity', label: '在途吨数' },
+    { key: 'status', label: '状态' },
+    { key: 'dispatched_at', label: '发运时间' },
   ],
   alarms: [
     { key: 'alarm_id', label: '事件编号' },
