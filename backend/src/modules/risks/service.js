@@ -141,11 +141,11 @@ export function listRisks(snapshot, query = {}) {
     if (normalized) risks.push(normalized);
   }
   // 价格风险：对每条粮价记录按涨跌阈值动态评估，不落库也能反映最新行情。
-  // 只把"同品种、同等级、同单位、同来源"的可比价格纳入评估；基准取上一有效报价。
+  // 门禁收紧（组长2026-12-02）：未经审核的数据绝不因风险视图动态计算而触发正式预警；
+  // 展示与预警都只认 audit_status === 'approved'，缺字段/待审核/驳回一律不进入。
   const materials = snapshot.materials || [];
   for (const price of snapshot.prices || []) {
-    // 仅已审核的公开市场参考价进入预警，待审核/驳回记录不触发风险。
-    if (String(price.audit_status || 'approved') !== 'approved') continue;
+    if (String(price.audit_status) !== 'approved') continue;
     const material = materials.find(item => String(item.material_id) === String(price.material_id));
     const comparable = priceComparability(price);
     // 基准时间：优先用记录自带字段，否则用该来源上一有效报价的时间。

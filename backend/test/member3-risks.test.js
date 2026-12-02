@@ -113,7 +113,7 @@ test('统一风险收拢温湿度、库存与价格，字段齐全', () => {
   const snapshot = {
     alarms: [{ alarm_id: '1', kind: 'temperature', depot_id: '1', status: 'active', triggered_at: '2026-12-02T08:00:00.000Z', message: '仓温超标' }],
     prices: [{ price_id: 'p1', depot_id: '1', material_id: '1', price: 2680, baseline_price: 2500,
-      change_rate: 0.072, source: '测试', grade: '一级', unit: '元/吨',
+      change_rate: 0.072, source: '测试', grade: '一级', unit: '元/吨', audit_status: 'approved',
       collect_time: '2026-12-02T08:00:00.000Z', baseline_time: '2026-12-01T08:00:00.000Z' }],
     materials: [{ material_id: '1', material_name: '一级小麦', grade: '一级', unit: '吨' }]
   };
