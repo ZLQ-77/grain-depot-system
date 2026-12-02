@@ -1,0 +1,153 @@
+// 调拨单：列表 / 新建 / 发运 / 收货 / 取消。
+// 2号规则：草稿→在途→收货；发运扣来源库存，收货增目标库存，两端同一事务。
+//   列表必须同时显示调出仓房(source_warehouse_name)和调入仓房(target_warehouse_name)，不能只显示粮库。
+// 权限：创建/取消=transfer:create（已授权调度员），发运=transfer:dispatch（已授权调度员），
+//   收货=transfer:receive（目标粮库仓管/粮库管理员），系统管理员只有 transfer:read 只读。
+// request_id：前端生成，失败重试沿用，成功后换新；重放读 Idempotency-Replayed 响应头。
+import { api } from '../../shared/api.js';
+import { h, field, table, pager, params, readForm, fail, options, newRequestId, fmtTime } from './common.js';
+
+const STATUS = {
+  draft: '草稿', in_transit: '在途', received: '已收货', cancelled: '已取消'
+};
+const badge = status => h('span', { class: 'status-badge status-' + status, text: STATUS[status] || status || '—' });
+
+export async function render(root, ctx) {
+  root.classList.add('transfer-page');
+  root.replaceChildren();
+  const state = { page: 1 };
+
+  const filter = h('form', { class: 'filters', onsubmit: async e => {
+    e.preventDefault(); state.page = 1; await load();
+  } }, [
+    field('状态', 'status', { tag: 'select', options: [
+      ['', '全部'], ['draft', '草稿'], ['in_transit', '在途'], ['received', '已收货'], ['cancelled', '已取消']
+    ] }),
+    field('调入仓房', 'target_warehouse_id', { tag: 'select', options: [['', '全部']] }),
+    field('关键词', 'keyword', { attrs: { placeholder: '单号 / 备注' } }),
+    h('button', { type: 'submit', class: 'btn-primary', text: '查询' })
+  ]);
+
+  const listBox = h('div', { class: 'table-wrap' });
+  const pagerBox = h('div');
+  const transitBox = h('p', { class: 'hint' });
+
+  const requestField = h('input', { type: 'hidden', name: 'request_id', value: newRequestId() });
+  let submitting = false;
+  const form = h('form', { class: 'edit-form', onsubmit: async e => {
+    e.preventDefault();
+    if (submitting) return;
+    const v = readForm(form);
+    if (String(v.source_inventory_id) === String(v.target_warehouse_id)) {
+      ctx.notice('调出与调入不能是同一项，请选择不同的来源库存与目标仓房', 'error'); return;
+    }
+    const body = {
+      source_inventory_id: v.source_inventory_id,
+      target_warehouse_id: v.target_warehouse_id,
+      quantity: v.quantity,
+      remark: v.remark,
+      request_id: v.request_id
+    };
+    const button = form.querySelector('button[type=submit]');
+    submitting = true; button.disabled = true;
+    try {
+      const response = await api('/transfers', { method: 'POST', body, withResponse: true });
+      const saved = response.data;
+      const replayed = response.headers.get('Idempotency-Replayed') === 'true';
+      ctx.notice(`${replayed ? '该调拨单已保存，本次未重复创建' : '调拨单已创建'}：${saved.quantity} 吨，状态为草稿，需调度员发运后形成在途库存`);
+      form.reset();
+      requestField.value = newRequestId();
+      await load();
+    } catch (error) { fail(ctx, error); } finally { submitting = false; button.disabled = false; }
+  } }, [
+    h('legend', { text: '新建调拨单（跨粮库或库内仓间，创建后需发运、收货）' }), requestField,
+    field('来源库存 *', 'source_inventory_id', { tag: 'select', options: [['', '请选择']], attrs: { required: true } }),
+    field('调入仓房 *', 'target_warehouse_id', { tag: 'select', options: [['', '请选择']], attrs: { required: true } }),
+    field('调拨数量/吨 *', 'quantity', { attrs: { required: true, pattern: '[0-9]+([.][0-9]{1,2})?', title: '正数，最多两位小数' } }),
+    field('备注', 'remark', { attrs: { maxlength: 200 } }),
+    h('button', { type: 'submit', class: 'btn-primary', text: '创建调拨单' })
+  ]);
+  if (!ctx.can('transfer:create')) form.hidden = true;
+
+  // 下拉数据：来源库存带粮库+仓房+品种，目标仓房带所属粮库，避免调错库。
+  let depots = [], materials = [], warehouses = [], inventories = [];
+  try {
+    [depots, materials] = await Promise.all([
+      options('/depots', 'depot_id', 'depot_name'),
+      options('/materials', 'material_id', 'material_name')
+    ]);
+    const results = await Promise.allSettled([
+      options('/warehouses', 'warehouse_id', 'warehouse_name'),
+      api('/inventories?page_size=100').then(d => d.items)
+    ]);
+    if (results[0].status === 'fulfilled') warehouses = results[0].value;
+    if (results[1].status === 'fulfilled') inventories = results[1].value;
+  } catch (error) { fail(ctx, error); }
+  const dn = Object.fromEntries(depots), mn = Object.fromEntries(materials), wn = Object.fromEntries(warehouses);
+  const fill = (select, list, label) => select.replaceChildren(
+    h('option', { value: '', text: label }), ...list.map(([v, t]) => h('option', { value: v, text: t })));
+  fill(filter.elements.target_warehouse_id, warehouses, '全部仓房');
+  fill(form.elements.source_inventory_id, inventories.map(i => [
+    String(i.inventory_id),
+    `${dn[String(i.depot_id)] || i.depot_id} / ${wn[String(i.warehouse_id)] || '未分仓房'} / ${mn[String(i.material_id)] || i.material_id}（可用 ${i.available_quantity ?? 0} 吨）`
+  ]), '请选择来源库存');
+  fill(form.elements.target_warehouse_id, warehouses, '请选择调入仓房');
+
+  async function load() {
+    try {
+      const v = readForm(filter);
+      const q = params({
+        status: v.status, target_warehouse_id: v.target_warehouse_id, keyword: v.keyword,
+        page: state.page, page_size: 20
+      });
+      const data = await api('/transfers?' + q);
+      transitBox.textContent = `当前筛选范围内在途调拨合计：${data.summary?.in_transit_quantity ?? 0} 吨`;
+      const rows = data.items.map(r => ({
+        ...r,
+        status_text: badge(r.status),
+        created_at_text: fmtTime(r.created_at),
+        // 同时显示调出仓房与调入仓房，带粮库名，防止只看粮库分不清仓间调拨。
+        source_text: `${r.source_depot_name || ''} / ${r.source_warehouse_name || '未分仓房'}`,
+        target_text: `${r.target_depot_name || ''} / ${r.target_warehouse_name || r.target_warehouse_id}`,
+        __op: h('span', { class: 'row-actions' },
+          r.status === 'draft' && ctx.can('transfer:dispatch')
+            ? h('button', { type: 'button', class: 'btn-primary', text: '发运', onclick: async () => {
+                if (!confirm(`确认发运调拨单 ${r.transfer_id}？发运后扣减来源库存并形成在途。`)) return;
+                try {
+                  await api('/transfers/' + r.transfer_id + '/dispatch', { method: 'POST' });
+                  ctx.notice('已发运，调拨单进入在途状态'); await load();
+                } catch (error) { fail(ctx, error); }
+              } }) : h('span'),
+          r.status === 'in_transit' && ctx.can('transfer:receive')
+            ? h('button', { type: 'button', class: 'btn-primary', text: '收货', onclick: async () => {
+                if (!confirm(`确认收货调拨单 ${r.transfer_id}？收货后目标仓房库存增加。`)) return;
+                try {
+                  const res = await api('/transfers/' + r.transfer_id + '/receive', { method: 'POST' });
+                  ctx.notice(`已收货：目标库存 ${res.target_inventory_id}，${res.quantity} 吨已入库`);
+                  await load();
+                } catch (error) { fail(ctx, error); }
+              } }) : h('span'),
+          r.status === 'draft' && ctx.can('transfer:create')
+            ? h('button', { type: 'button', text: '取消', onclick: async () => {
+                const reason = prompt('取消原因（可留空）：') ?? '';
+                if (reason === null) return;
+                try {
+                  await api('/transfers/' + r.transfer_id + '/cancel', { method: 'POST', body: { reason } });
+                  ctx.notice('已取消草稿调拨单'); await load();
+                } catch (error) { fail(ctx, error); }
+              } }) : h('span')
+        )
+      }));
+      listBox.replaceChildren(table([
+        ['transfer_id', '单号'], ['source_text', '调出粮库/仓房'], ['target_text', '调入粮库/仓房'],
+        ['material_name', '品种'], ['quantity', '数量/吨'], ['status_text', '状态'],
+        ['created_by_name', '创建人'], ['created_at_text', '创建时间'],
+        ['dispatched_by_name', '发运人'], ['received_by_name', '收货人'], ['remark', '备注'], ['__op', '操作']
+      ], rows));
+      pagerBox.replaceChildren(pager(data, p => { state.page = p; load(); }));
+    } catch (error) { fail(ctx, error); }
+  }
+
+  root.append(filter, form, transitBox, listBox, pagerBox);
+  await load();
+}

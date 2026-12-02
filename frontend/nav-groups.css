@@ -1,0 +1,193 @@
+/* 侧边栏分组折叠 + 组长《前端修改意见》视觉规范。
+ * 加载顺序放在 layout-tune.css 之后，作为最上层覆盖；不改动 5/6 号页面脚本。
+ * 只作用于深色控制台（theme-dark），展示首页与登录页不受影响。
+ */
+
+/* ---------- 1. 侧边栏：4 个业务分组折叠 ---------- */
+body.theme-dark:not(.gis-command-mode) > aside > nav {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 2px 3px 26px 0;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(90, 200, 180, .38) transparent;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
+}
+body.theme-dark > aside > nav::-webkit-scrollbar { width: 4px; }
+body.theme-dark > aside > nav::-webkit-scrollbar-track { background: transparent; }
+body.theme-dark > aside > nav::-webkit-scrollbar-thumb {
+  background: rgba(90, 200, 180, .35);
+  border-radius: 4px;
+}
+body.theme-dark > aside > nav::-webkit-scrollbar-thumb:hover { background: rgba(90, 200, 180, .6); }
+
+/* 分组标题：全大写小字 + 底部分割线，与业务菜单明确区分 */
+body.theme-dark:not(.gis-command-mode) > aside .nav-group-head {
+  width: 100%;
+  min-height: 24px;
+  padding: 3px 8px 5px;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid rgba(110, 150, 170, .18);
+  border-radius: 0;
+  background: transparent !important;
+  color: #6f97a6 !important;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  line-height: 1.6;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: none !important;
+  transform: none !important;
+  text-transform: uppercase;
+}
+body.theme-dark:not(.gis-command-mode) > aside .nav-group-head:hover {
+  color: #a8e6d6 !important;
+  background: transparent !important;
+  transform: none !important;
+}
+body.theme-dark > aside .nav-group-head:focus-visible { outline: 2px solid #35d0c0; outline-offset: 2px; }
+.nav-group-arrow { font-size: 11px; line-height: 1; opacity: .75; transition: transform .2s ease; }
+.nav-group.collapsed .nav-group-arrow { transform: rotate(-90deg); }
+.nav-group.collapsed .nav-group-items { display: none; }
+
+.nav-group-items { display: flex; flex-direction: column; gap: 5px; margin-top: 7px; }
+
+/* 业务菜单项：图标 16px、描边 1.5px、文字垂直居中 */
+body.theme-dark:not(.gis-command-mode) > aside .nav-group-items button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 10px 9px 14px;
+  font-size: 13px;
+  min-height: 40px;
+}
+body.theme-dark > aside .nav-icon svg { width: 16px; height: 16px; }
+body.theme-dark > aside .nav-group-items button.active .nav-icon { color: #eafff9; }
+body.theme-dark > aside .nav-group-items button.active {
+  color: #eafff9 !important;
+  background: linear-gradient(100deg, rgba(45, 212, 191, .22), rgba(45, 212, 191, .06)) !important;
+  border-color: rgba(45, 212, 191, .35) !important;
+  box-shadow: inset 3px 0 #35d0c0, 0 3px 12px rgba(0, 0, 0, .18) !important;
+}
+
+/* 返回展示首页：全局操作，胶囊底框与业务导航区隔 */
+body.theme-dark:not(.gis-command-mode) > aside .home-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 6px 13px;
+  margin: -6px 0 20px;
+  border: 1px solid rgba(90, 200, 180, .2);
+  border-radius: 100px;
+  background: rgba(6, 25, 32, .55);
+  transition: border-color .18s, background .18s, color .18s;
+}
+body.theme-dark:not(.gis-command-mode) > aside .home-link:hover {
+  border-color: rgba(90, 200, 180, .5);
+  background: rgba(45, 212, 191, .1);
+}
+
+/* ---------- 2. 组长色板：状态胶囊徽章 ---------- */
+body .status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 100px;
+  font-size: 12px;
+  line-height: 1.5;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+body .status-badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+body .status-badge.status-draft,
+body .status-badge.status-cancelled {
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, .3);
+  background: rgba(148, 163, 184, .1);
+}
+body .status-badge.status-confirmed,
+body .status-badge.status-received {
+  color: #5eead4;
+  border-color: rgba(20, 184, 166, .35);
+  background: rgba(20, 184, 166, .12);
+}
+body .status-badge.status-in_transit {
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, .35);
+  background: rgba(245, 158, 11, .12);
+}
+
+/* 主按钮与幽灵按钮的权重区分 */
+body .page-content .btn-primary {
+  background: linear-gradient(180deg, #2dd4bf, #14b8a6);
+  border-color: #2dd4bf;
+  color: #052e29;
+  font-weight: 600;
+}
+body .page-content th { color: #94becb; }
+
+/* ---------- 3. 窄屏：分组内部改网格，避免被外层 grid 拆散 ---------- */
+@media (max-width: 950px) {
+  body.theme-dark:not(.gis-command-mode) > aside > nav { display: flex; flex-direction: column; }
+  .nav-group-items { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .nav-group-items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.theme-dark:not(.gis-command-mode) > aside .home-link { margin: 0 0 12px; }
+}
+
+/* ---------- 4. 粮情采集等 5 号列表页：组长《前端修改意见》整改 ---------- */
+/* 标签强制单行，避免"结束时间（不含）"折行导致输入框错位 */
+body .page-content .filters label { white-space: nowrap; }
+body .page-content .filters label .date-placeholder { white-space: nowrap; }
+
+/* 表头柔和灰青（原来是高饱和亮青，深底刺眼） */
+body[data-collection] .page-content th,
+body .collection-page th { color: #94a3b8; }
+
+/* 数据状态列改胶囊徽章：按文字内容着色，覆盖"正常/已更新/已过期/暂不可用" */
+body .page-content td span.status-badge,
+body .page-content td .badge-ok { color: #5eead4; border-color: rgba(20,184,166,.35); background: rgba(20,184,166,.12); }
+
+/* 数字/时间列用等宽数字，上下行对齐 */
+body .page-content td,
+body .page-content .date-placeholder { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+
+/* 查询=主按钮，重置=幽灵按钮，收窄宽度 */
+body .page-content .filters > button[type="submit"] {
+  background: linear-gradient(180deg, #2dd4bf, #14b8a6);
+  border-color: #2dd4bf;
+  color: #052e29;
+  font-weight: 600;
+  min-width: 96px;
+}
+body .page-content .filters > button[type="button"] {
+  background: transparent;
+  border-color: rgba(45, 212, 191, .35);
+  color: #7fd8c8;
+  min-width: 80px;
+}
+body .page-content .filters > button[type="button"]:hover {
+  background: rgba(45, 212, 191, .09);
+  border-color: rgba(45, 212, 191, .55);
+}
+
+/* 输入框补占位提示的视觉引导（设备编号/关键词由各页面 attrs.placeholder 提供） */
+body .page-content input::placeholder { color: #5f7a86; }
+
+/* 分页控件：即使只有一页也保留禁用态箭头，保持功能完整 */
+body .pager button:disabled { opacity: .35; cursor: not-allowed; }

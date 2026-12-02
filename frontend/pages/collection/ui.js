@@ -17,7 +17,8 @@ export const number = (name, label, min, max, required = true, step = 'any') => 
 });
 export const choice = (name, label, options, required = false, empty = '全部') => ({ name, label, options, required, empty });
 export const choices = values => values.map(value => [value, value]);
-export const time = (name, label) => ({ name, label: `${label}（北京时间）`, attrs: { type: 'datetime-local' } });
+// 组长意见：标签精简为单行，"（北京时间）"统一放占位提示，避免"结束时间（不含）（北京时间）"折行错位。
+export const time = (name, label) => ({ name, label, attrs: { type: 'datetime-local' } });
 export const timeFilters = [time('start_time', '开始时间'), time('end_time', '结束时间（不含）')];
 export const cities = [['420100', '武汉'], ['420500', '宜昌'], ['420600', '襄阳']];
 export const temperature = (name = 'temperature', label = '温度（℃）') => number(name, label, -60, 100);
@@ -164,6 +165,7 @@ export function listView(root, ctx, config) {
   const syncWarehouse = config.warehouses ? linkWarehouse(filters, config.warehouses, { required: false, initial: applied }) : null;
   applyDefaults();
   const editor = h('div');
+  // 注意：DOM 的 replaceChildren 不像 h() 会跳过 null，条件节点必须过滤掉，否则会渲染出 "null" 文字。
   root.replaceChildren(...[h('p', { class: 'hint', text: config.description }),
     ctx.mode === 'demo' ? h('p', { class: 'hint', text: '当前为只读演示模式。写入操作需在 MySQL 测试环境中使用有权限的账号。' }) : null,
     filters, editor, feedback, container, navigation].filter(Boolean));

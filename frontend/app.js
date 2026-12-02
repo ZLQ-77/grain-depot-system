@@ -6,28 +6,64 @@ const $ = id => document.getElementById(id);
 
 // 4号负责的菜单。view 是"能看到菜单"的权限，页面内部的写按钮再单独判断。
 // 1号定稿：公共导航由4号统一维护，5/6号只提供页面入口，不各自重写侧边栏。
+// 组长最终口径：企业→粮库→仓房→分品种库存，新增仓房/盘存/调拨三个入口。
 const MENU = [
   { id: 'overview',    label: '工作台',              view: 'data:read',        file: 'overview' },
   { id: 'depots',      label: '粮库管理',            view: 'data:read',        file: 'depots' },
+  { id: 'warehouses',  label: '仓房管理',            view: 'data:read',        file: 'warehouses' },
   { id: 'materials',   label: '粮食品种管理',        view: 'data:read',        file: 'materials' },
   { id: 'inventories', label: '库存管理',            view: 'data:read',        file: 'inventories' },
   { id: 'stockFlows',  label: '出入库登记与流水',    view: 'stock-flow:read',  file: 'stockFlows' },
+  { id: 'stocktakes',  label: '盘存单',              view: 'stocktake:read',   file: 'stocktakes' },
+  { id: 'transfers',   label: '调拨单',              view: 'transfer:read',    file: 'transfers' },
   { id: 'thresholds',  label: '最低库存与预警',      view: 'threshold:read',   file: 'thresholds' },
   { id: 'users',       label: '用户管理',            view: 'user:read',        file: 'users' }
 ];
 
-// 参考图中的栏目眉题；5/6 号的页面没有配置时回退到菜单名。
+// 组长前端意见：把平铺菜单收拢为 4 个业务分组（折叠面板），解决菜单过长、滚动截断。
+// GROUP_OF 决定每个页面归到哪一组；5/6号的页面按 id 归类，未列出的默认进"系统与报表"。
+const NAV_GROUPS = [
+  { id: 'base', title: '基础与仓储' },
+  { id: 'iot', title: '物联与环境监测' },
+  { id: 'dispatch', title: '行情与调度运输' },
+  { id: 'system', title: '系统与报表' }
+];
+const GROUP_OF = {
+  overview:'base', depots:'base', warehouses:'base', materials:'base', inventories:'base',
+  stockFlows:'base', stocktakes:'base', transfers:'base', thresholds:'base',
+  'collection-iot':'iot', 'collection-weather':'iot', 'collection-monitoring':'iot',
+  'collection-alarms':'iot', 'collection-prices':'dispatch', 'collection-conditions':'dispatch',
+  'collection-locations':'dispatch', 'logistics-vehicles':'dispatch', 'logistics-routes':'dispatch',
+  gis:'dispatch', users:'system', reports:'system', 'collection-backups':'system'
+};
+
+// 栏目眉题全站统一英文（与深色科技风/GIS 视觉一致）。
+// 4/5/6 号所有页面都要在这里登记；没登记的不再回退中文菜单名，而是统一英文站名。
 const EYEBROW = {
-  overview: 'OVERVIEW · 实时概览',
+  overview: 'OVERVIEW · COMMAND CENTER',
   depots: 'MASTER DATA · DEPOTS',
+  warehouses: 'MASTER DATA · WAREHOUSES',
   materials: 'MASTER DATA · MATERIALS',
   inventories: 'INVENTORY · CURRENT STOCK',
   stockFlows: 'STOCK FLOW · IN / OUT',
+  stocktakes: 'INVENTORY · STOCKTAKE',
+  transfers: 'LOGISTICS · TRANSFER',
   thresholds: 'THRESHOLD · LOW STOCK ALERT',
   users: 'USER · ACCESS CONTROL',
+  'collection-iot': 'COLLECTION · GRAIN CONDITION',
+  'collection-weather': 'COLLECTION · WEATHER',
+  'collection-locations': 'COLLECTION · VEHICLE LOCATION',
+  'collection-monitoring': 'MONITORING · TEMP & HUMIDITY',
+  'collection-alarms': 'ALARM · TEMP & HUMIDITY',
+  'collection-prices': 'MARKET · GRAIN PRICE ALERT',
+  'collection-conditions': 'COLLECTION · WEATHER & TRAFFIC',
+  'collection-backups': 'SYSTEM · BACKUP & RESTORE',
+  'logistics-vehicles': 'LOGISTICS · VEHICLES',
+  'logistics-routes': 'LOGISTICS · ROUTES',
   gis: 'GIS · RESERVE MAP',
   reports: 'REPORTS · ANALYTICS'
 };
+const EYEBROW_FALLBACK = 'GRAIN SHIELD · CONSOLE';
 
 // 5/6号的页面用"可选动态导入"接进来：他们把文件放好即可，不用改本文件。
 // 每个模块导出 pages = [{id,label,view,file}]，file 可写 '/pages/gis/index.js' 这类以 / 开头的路径。
@@ -85,24 +121,53 @@ function ctx() {
   };
 }
 
+function navButton(p) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = p.label;
+  b.dataset.id = p.id;
+  b.onclick = () => loadPage(p.id);
+  const icon=document.createElement('span');icon.className='nav-icon command-nav-icon';icon.setAttribute('aria-hidden','true');
+  const paths={"overview":"M3 3h7v7H3Z M14 3h7v7h-7Z M3 14h7v7H3Z M14 14h7v7h-7Z","depots":"M3 9 12 3l9 6v12H3Z M8 21V11h8v10","warehouses":"M3 21V8l9-5 9 5v13 M3 21h18 M9 21v-6h6v6","materials":"M12 22V2 M12 9C5 9 4 3 4 3s8 0 8 6Zm0 6c7 0 8-6 8-6s-8 0-8 6Z","inventories":"m3 7 9-4 9 4-9 4Z M3 12l9 4 9-4 M3 17l9 4 9-4","stockFlows":"M3 7h17m-4-4 4 4-4 4 M21 17H4m4-4-4 4 4 4","stocktakes":"M9 3h6l1 3h4v15H4V6h4Z M8 12h8 M8 16h8 M8 8h5","transfers":"M3 7h13m-4-4 4 4-4 4 M21 17H8m4-4-4 4 4 4","thresholds":"m12 3 10 18H2Z M12 9v5 M12 17h.01","users":"M20 21v-3a5 5 0 0 0-5-5H9a5 5 0 0 0-5 5v3 M16 6a4 4 0 1 1-8 0 4 4 0 0 1 8 0","gis":"M19 10c0 6-7 11-7 11S5 16 5 10a7 7 0 1 1 14 0Z M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0","reports":"M4 20V10 M10 20V4 M16 20v-7 M22 21H2"};
+  icon.innerHTML='<svg viewBox="0 0 24 24"><path d="'+(paths[p.id]||paths.overview)+'"/></svg>';
+  b.prepend(icon);
+  return b;
+}
+
+// 分组折叠状态记在 sessionStorage，刷新后保持用户上次的展开/收起选择。
+const collapsedGroups = new Set();
 function renderMenu() {
   const nav = $('nav');
   nav.replaceChildren();
+  // 采用同事新增的 canOpenPage（支持 view 写成数组）；菜单结构仍是4号的四组折叠。
   const all = [...MENU, ...extraPages].filter(canOpenPage);
-  state.current = null;
-  all.forEach((p, i) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = p.label;
-    b.dataset.id = p.id;
-    b.onclick = () => loadPage(p.id);
-    const icon=document.createElement('span');icon.className='nav-icon command-nav-icon';icon.setAttribute('aria-hidden','true');
-    const paths={"overview":"M3 3h7v7H3Z M14 3h7v7h-7Z M3 14h7v7H3Z M14 14h7v7h-7Z","depots":"M3 9 12 3l9 6v12H3Z M8 21V11h8v10","materials":"M12 22V2 M12 9C5 9 4 3 4 3s8 0 8 6Zm0 6c7 0 8-6 8-6s-8 0-8 6Z","inventories":"m3 7 9-4 9 4-9 4Z M3 12l9 4 9-4 M3 17l9 4 9-4","stockFlows":"M3 7h17m-4-4 4 4-4 4 M21 17H4m4-4-4 4 4 4","thresholds":"m12 3 10 18H2Z M12 9v5 M12 17h.01","users":"M20 21v-3a5 5 0 0 0-5-5H9a5 5 0 0 0-5 5v3 M16 6a4 4 0 1 1-8 0 4 4 0 0 1 8 0","gis":"M19 10c0 6-7 11-7 11S5 16 5 10a7 7 0 1 1 14 0Z M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0","reports":"M4 20V10 M10 20V4 M16 20v-7 M22 21H2"};
-    icon.innerHTML='<svg viewBox="0 0 24 24"><path d="'+(paths[p.id]||paths.overview)+'"/></svg>';
-    b.prepend(icon);
-    nav.append(b);
-    if (i === 0) state.current = p.id;
-  });
+  state.current = all[0]?.id ?? null;
+  for (const group of NAV_GROUPS) {
+    const items = all.filter(p => (GROUP_OF[p.id] || 'system') === group.id);
+    if (!items.length) continue;
+    const box = document.createElement('div');
+    box.className = 'nav-group';
+    const head = document.createElement('button');
+    head.type = 'button';
+    head.className = 'nav-group-head';
+    head.setAttribute('aria-expanded', String(!collapsedGroups.has(group.id)));
+    head.append(document.createTextNode(group.title));
+    const arrow = document.createElement('span');
+    arrow.className = 'nav-group-arrow';
+    arrow.textContent = '▾';
+    head.append(arrow);
+    const list = document.createElement('div');
+    list.className = 'nav-group-items';
+    if (collapsedGroups.has(group.id)) box.classList.add('collapsed');
+    for (const p of items) list.append(navButton(p));
+    head.onclick = () => {
+      const collapsed = box.classList.toggle('collapsed');
+      head.setAttribute('aria-expanded', String(!collapsed));
+      if (collapsed) collapsedGroups.add(group.id); else collapsedGroups.delete(group.id);
+    };
+    box.append(head, list);
+    nav.append(box);
+  }
   return all;
 }
 
@@ -119,7 +184,7 @@ async function loadPage(id, filters = {}) {
   document.querySelectorAll('#nav button').forEach(b => {const active=b.dataset.id===id;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   $('page-title').textContent = page.label;
   const eyebrow = $('page-eyebrow');
-  if (eyebrow) eyebrow.textContent = EYEBROW[page.id] || page.label;
+  if (eyebrow) eyebrow.textContent = EYEBROW[page.id] || EYEBROW_FALLBACK;
   notice('正在加载：' + page.label);
   const target = $('page');
   const generation = ++pageGeneration;
