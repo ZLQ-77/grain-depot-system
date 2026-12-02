@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { resourceRoutes } from '../resources.js';
-import { asyncRoute, ok } from '../../shared/http.js';
+import { asyncRoute, ok, HttpError } from '../../shared/http.js';
 import {
   createDepot, updateDepot, deleteDepot,
   createMaterial, updateMaterial, deleteMaterial,
@@ -39,6 +39,15 @@ export function masterRoutes(repository, auth) {
   router.get('/inventory-thresholds', asyncRoute(async (req,res) => ok(res, await listInventoryThresholds(repository, req.query))));
   router.put('/inventory-thresholds/:inventory_id', asyncRoute(async (req,res) =>
     ok(res, await setInventoryThreshold(repository, req.params.inventory_id, req.body, req.user))));
+
+  // 盘存/调拨依赖003新增的作废审计字段。未执行升级时先给可操作指引，
+  // 避免直接抛“未知列”500让调用方无法判断是自己写错了还是库没升级。
+  const requireOperations = asyncRoute(async (_req, _res, next) => {
+    if (repository.mode === 'mysql' && await repository.hasOperations?.() === false)
+      throw new HttpError(503, '数据库未升级，请先执行 npm run db:migrate（缺少盘存/调拨作废审计字段）');
+    next();
+  });
+  router.use(['/stocktakes', '/transfers'], requireOperations);
 
   // 盘存：制单只快照账面数，确认才调账，差额必写流水。
   router.get('/stocktakes', asyncRoute(async (req,res) => ok(res, await listStocktakes(repository, req.query))));

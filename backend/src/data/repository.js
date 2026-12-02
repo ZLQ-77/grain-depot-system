@@ -43,6 +43,19 @@ export function createRepository(mode = config.mode) {
   let sequence = 0;
   let ready=false;
   async function hasFoundation(){if(!pool)return false;if(ready)return true;const [tables]=await pool.execute('SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?',['t_foundation_migration']);if(!tables.length)return false;const [rows]=await pool.execute('SELECT version FROM t_foundation_migration WHERE version=?',['002_multi_depot_warehouse']);ready=!!rows.length;return ready;}
+  // 003盘存/调拨审计字段是否就绪：按实际列判断，而不是只看版本号，
+  // 这样手工改过表结构或只跑了一半迁移也能被发现。缺列时接口给出明确指引，避免直接抛缺列500。
+  let operationsReady=false;
+  async function hasOperations(){
+    if(!pool)return false;
+    if(operationsReady)return true;
+    const [rows]=await pool.execute(
+      `SELECT COUNT(*) AS total FROM information_schema.columns
+        WHERE table_schema=DATABASE() AND column_name IN ('cancelled_by','cancelled_at','cancel_reason')
+          AND table_name IN ('t_stocktake','t_transfer')`);
+    operationsReady=Number(rows[0]?.total)===6;
+    return operationsReady;
+  }
   async function withDepot(user){if(!user||!await hasFoundation())return user;const [rows]=await pool.execute('SELECT depot_id FROM t_user_depot_access WHERE user_id=?',[user.user_id]);const [dispatch]=await pool.execute('SELECT enabled FROM t_user_dispatch_access WHERE user_id=?',[user.user_id]);return {...user,depot_id:rows.length?String(rows[0].depot_id):null,dispatch_enabled:!!dispatch[0]?.enabled};}
 
   function nextId(key, idKey) {
@@ -95,7 +108,7 @@ export function createRepository(mode = config.mode) {
     return result.affectedRows > 0;
   }
   return {
-    mode, pool, tables, nextId, hasFoundation,
+    mode, pool, tables, nextId, hasFoundation, hasOperations,
     async ping() { if (pool) await pool.query('SELECT 1'); return true; },
     async getSnapshot() {
       if (!pool) return structuredClone(state);
