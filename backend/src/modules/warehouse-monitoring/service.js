@@ -139,12 +139,13 @@ export function buildWarehouseMonitoring({ warehouse, threshold, snapshot, now =
   const iot = (snapshot.iot || []).filter(row => {
     if (String(row.warehouse_id || '') !== warehouseId) return false;
     const time = Date.parse(row.collect_time);
-    return Number.isFinite(time) && !isFutureSample(time, now);
+    return row.data_status!=='关联异常' && Number.isFinite(time) && !isFutureSample(time, now);
   });
   const latest = iot.slice().sort((a, b) => Date.parse(b.collect_time) - Date.parse(a.collect_time))[0] || null;
   const alarms = (snapshot.alarms || []).filter(row =>
     String(row.warehouse_id || '') === warehouseId && row.status === 'active');
   const configured = !!threshold;
+  const classify=kind=>!threshold?'unconfigured':!latest?'no_data':isStaleSample(parseTime(latest.collect_time),now)?'stale':Number(latest[kind])<Number(threshold[kind+'_min'])?'low':Number(latest[kind])>Number(threshold[kind+'_max'])?'high':'normal';
   const latestMs = latest ? parseTime(latest.collect_time) : NaN;
   const hasValidSample = !!latest && Number.isFinite(latestMs) && !isStaleSample(latestMs, now);
   return {
@@ -154,6 +155,8 @@ export function buildWarehouseMonitoring({ warehouse, threshold, snapshot, now =
     configured,
     threshold: configured ? toWarehouseThresholdView(threshold) : null,
     // 无合格样本明确标记待有效采样，前端据此提示，不能当作正常。
+    latest_iot:latest?{...latest,iot_id:String(latest.iot_id),temperature:Number(latest.temperature),humidity:Number(latest.humidity)}:null,
+    temperature_status:classify('temperature'),humidity_status:classify('humidity'),is_stale:!!latest&&!hasValidSample,
     sample_status: hasValidSample ? 'valid' : 'pending_sample',
     latest: latest ? {
       temperature: Number(latest.temperature),

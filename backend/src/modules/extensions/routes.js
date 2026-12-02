@@ -1,3 +1,5 @@
+import {createQuote,auditQuote} from '../market-price/writer.js';
+import {saveWarehouseSample,saveWarehouseThreshold} from '../warehouse-monitoring/writer.js';
 import { Router } from 'express';
 import { apiDefinitions } from '../../contracts/index.js';
 import { notImplemented, asyncRoute, HttpError, ok } from '../../shared/http.js';
@@ -131,32 +133,8 @@ export function extensionRoutes(repository) {
       ok(res, { items: views.slice((page - 1) * pageSize, page * pageSize), total: views.length, page, page_size: pageSize, data_mode: repository.mode });
     }),
     // 管理员录入公开报价：待审核，保存完整出处口径。
-    'post /market/prices': asyncRoute(async (req, res) => {
-      const snapshot = await repository.getSnapshot();
-      const record = validateQuote(req.body, snapshot.materials || []);
-      assertNoDuplicate(snapshot.prices || [], record);
-      const saved = {
-        ...record,
-        price_id: repository.nextId('prices', 'price_id'),
-        audit_status: 'pending', enter_time: new Date().toISOString(),
-        collect_time: record.quote_date
-      };
-      await repository.insertRow('prices', saved);
-      ok(res, toPriceView(saved, findMaterial(snapshot, saved.material_id)));
-    }),
-    // 管理员审核：通过时按同序列上一有效报价计算涨跌幅；驳回则保留记录不展示。
-    'put /market/prices/:id/audit': asyncRoute(async (req, res) => {
-      const snapshot = await repository.getSnapshot();
-      const row = (snapshot.prices || []).find(item => asId(item.price_id) === asId(req.params.id));
-      if (!row) throw new HttpError(404, '报价记录不存在');
-      const action = String(req.body.action || '');
-      if (!['approve', 'reject'].includes(action)) throw new HttpError(400, '审核动作必须为 approve 或 reject');
-      const updated = action === 'approve'
-        ? approveQuote(snapshot.prices || [], row, req.user.user_id)
-        : { ...row, audit_status: 'rejected', audit_by: String(req.user.user_id), audit_time: new Date().toISOString() };
-      await repository.updateRow('prices', 'price_id', row.price_id, updated);
-      ok(res, toPriceView(updated, findMaterial(snapshot, updated.material_id)));
-    }),
+    'post /market/prices':asyncRoute(async(req,res)=>ok(res,await createQuote(repository,req.body))),
+    'put /market/prices/:id/audit':asyncRoute(async(req,res)=>ok(res,await auditQuote(repository,req.params.id,req.body,req.user))),
 
     // ---- 3号新接口：统一风险 ----
     'get /risks': asyncRoute(async (req, res) => {
@@ -179,60 +157,8 @@ export function extensionRoutes(repository) {
       const threshold = (snapshot.warehouseThresholds || []).find(row => asId(row.warehouse_id) === asId(warehouse.warehouse_id));
       ok(res, threshold ? toWarehouseThresholdView(threshold) : { configured: false, warehouse_id: asId(warehouse.warehouse_id) });
     }),
-    'put /warehouses/:id/thresholds': asyncRoute(async (req, res) => {
-      const snapshot = await repository.getSnapshot();
-      const warehouse = findWarehouse(snapshot, req.params.id);
-      if (!warehouse) throw new HttpError(404, '仓房不存在');
-      const body = req.body;
-      const existing = (snapshot.warehouseThresholds || []).find(row => asId(row.warehouse_id) === asId(warehouse.warehouse_id));
-      const record = {
-        threshold_id: existing ? existing.threshold_id : repository.nextId('warehouseThresholds', 'threshold_id'),
-        warehouse_id: asId(warehouse.warehouse_id),
-        temperature_min: body.temperature_min, temperature_max: body.temperature_max,
-        humidity_min: body.humidity_min, humidity_max: body.humidity_max,
-        updated_by: asId(req.user.user_id), update_time: new Date().toISOString()
-      };
-      if (existing) await repository.updateRow('warehouseThresholds', 'threshold_id', record.threshold_id, record);
-      else await repository.insertRow('warehouseThresholds', record);
-      // 保存阈值后用该仓房最新有效且未过期样本重算，页面与告警不出现矛盾。
-      const reevaluation = reevaluateWarehouseLatest({
-        alarms: snapshot.alarms || [], threshold: record, snapshot,
-        warehouseId: asId(warehouse.warehouse_id), depotId: asId(warehouse.depot_id),
-        nextId: (key, idKey) => repository.nextId(key, idKey)
-      });
-      for (const alarm of [...reevaluation.created, ...reevaluation.updated]) {
-        const exists = (snapshot.alarms || []).some(row => asId(row.alarm_id) === asId(alarm.alarm_id));
-        if (exists) await repository.updateRow('alarms', 'alarm_id', alarm.alarm_id, alarm);
-        else await repository.insertRow('alarms', alarm);
-      }
-      ok(res, toWarehouseThresholdView(record));
-    }),
-    'post /warehouses/:id/iot': asyncRoute(async (req, res) => {
-      const snapshot = await repository.getSnapshot();
-      const warehouse = findWarehouse(snapshot, req.params.id);
-      if (!warehouse) throw new HttpError(404, '仓房不存在');
-      const threshold = (snapshot.warehouseThresholds || []).find(row => asId(row.warehouse_id) === asId(warehouse.warehouse_id));
-      if (!threshold) throw new HttpError(409, '该仓房尚未配置温湿度阈值');
-      const sample = {
-        ...req.body,
-        warehouse_id: asId(warehouse.warehouse_id),
-        depot_id: asId(warehouse.depot_id),
-        data_source: req.body.data_source || 'warehouse_iot',
-        collect_time: req.body.collect_time || new Date().toISOString()
-      };
-      const inserted = await repository.insertRow('iot', { ...sample, iot_id: repository.nextId('iot', 'iot_id') });
-      const evaluation = evaluateWarehouseSample({
-        alarms: snapshot.alarms || [], threshold, sample: inserted,
-        warehouseId: asId(warehouse.warehouse_id), depotId: asId(warehouse.depot_id),
-        nextId: (key, idKey) => repository.nextId(key, idKey)
-      });
-      for (const alarm of [...evaluation.created, ...evaluation.updated]) {
-        const exists = (snapshot.alarms || []).some(row => asId(row.alarm_id) === asId(alarm.alarm_id));
-        if (exists) await repository.updateRow('alarms', 'alarm_id', alarm.alarm_id, alarm);
-        else await repository.insertRow('alarms', alarm);
-      }
-      ok(res, { ...inserted, alarms: evaluation.created });
-    })
+    'put /warehouses/:id/thresholds':asyncRoute(async(req,res)=>ok(res,await saveWarehouseThreshold(repository,req.params.id,req.body,req.user))),
+    'post /warehouses/:id/iot':asyncRoute(async(req,res)=>ok(res,await saveWarehouseSample(repository,req.params.id,req.body)))
   };
   for (const endpoint of apiDefinitions.filter(item => item.extension)) {
     const path = endpoint.path.replace(/\{(\w+)\}/g, ':$1');

@@ -2,7 +2,7 @@
 // 关键规则：
 // - 页面标注"公开市场参考价"，不称"实时粮价"。
 // - 保存原文链接、报价日期、地区、品种等级、价格类型、单位；来源可追溯。
-// - 全国参考价不复制成多库本地报价：同一原文链接+报价日期只允许一条记录。
+// - 全国参考价不复制成多库本地报价：同一原文链接、日期和可比序列只允许一条记录。
 // - 可比性：同品种、同等级、同单位、同来源、同价格类型、同地区才可比；
 //   等级不匹配不自动映射为"一级"，稻谷≠大米、小麦≠面粉、期货≠现货。
 // - 涨跌幅按同一可比序列的"上一有效报价"计算；无基准显示"暂不可计算"。
@@ -118,6 +118,7 @@ export function toPriceView(row, material) {
     region: row.region ?? null
   };
   return {
+    source:row.source||'',observed_at:row.quote_date||row.collect_time||null,status:row.audit_status||'pending',benchmark:row.baseline_price==null?'暂不可计算':String(row.baseline_price)+' '+String(row.unit||''),
     price_id: String(row.price_id),
     depot_id: row.depot_id == null ? null : String(row.depot_id),
     material_id: String(row.material_id),

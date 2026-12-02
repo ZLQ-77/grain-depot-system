@@ -26,6 +26,7 @@ function isoNow() {
 }
 
 function toNumber(value) {
+  if(value===null||value===undefined||value==='')return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 }
@@ -54,9 +55,11 @@ export async function fetchWeather(depot, { now = Date.now() } = {}) {
     + '&timezone=Asia%2FShanghai';
   const data = await fetchJson(url);
   const current = data?.current || {};
+  if(toNumber(current.temperature_2m)===null||!current.time)throw new Error('天气服务未返回有效采样');
   return {
     depot_id: String(depot.depot_id),
     area_code: String(depot.area_code || ''),
+    condition:({0:'晴',1:'大致晴朗',2:'多云',3:'阴'})[current.weather_code]||'天气代码 '+String(current.weather_code??'未知'),source:'Open-Meteo',observed_at:current.time?new Date(current.time+'+08:00').toISOString():null,status:'fresh',
     weather_type: String(current.weather_code ?? ''),
     temperature: toNumber(current.temperature_2m),
     humidity: toNumber(current.relative_humidity_2m),
