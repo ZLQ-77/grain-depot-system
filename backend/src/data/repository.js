@@ -12,11 +12,12 @@ export const tables = Object.freeze({
 export const foundationTables={enterprises:'t_enterprise',warehouses:'t_warehouse',warehouseThresholds:'t_warehouse_environment_threshold'};
 // 3号：003迁移新增的外部数据与统一风险表；demo模式用state内存副本，mysql模式走真实表。
 export const riskTables={prices:'t_market_price',externalSnapshots:'t_external_snapshot',risks:'t_risk_event'};
-const dateColumns = new Set(['collect_time', 'update_time', 'triggered_at', 'last_seen_at', 'last_sample_time', 'recovered_at']);
+const dateColumns = new Set(['quote_date','baseline_time','audit_time','enter_time','updated_at','collect_time', 'update_time', 'triggered_at', 'last_seen_at', 'last_sample_time', 'recovered_at']);
 function dbValue(column, value) {
   return dateColumns.has(column) && typeof value === 'string' && /T.*(?:Z|[+-]\d{2}:\d{2})$/.test(value)
     ? toDbDateTime(value) : value ?? null;
 }
+const tableFor=key=>{const table=({...tables,...foundationTables,...riskTables})[key];if(!table)throw new Error('未知数据集合');return table;};
 function normalize(row) {
   return Object.fromEntries(Object.entries(row).map(([key, value]) =>
     [key, key.endsWith('_id') && value !== null ? String(value) : (typeof value==='string' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value) ? new Date(value.replace(' ','T')+'+08:00').toISOString() : value)]));
@@ -84,7 +85,7 @@ export function createRepository(mode = config.mode) {
   }
   async function selectTable(key) {
     if (!pool) return structuredClone(state[key] || []);
-    const [rows] = await pool.query('SELECT * FROM ' + tables[key]);
+    const [rows] = await pool.query('SELECT * FROM ' + tableFor(key));
     return rows.map(normalize);
   }
   async function selectRow(key, idKey, id) {
@@ -98,7 +99,7 @@ export function createRepository(mode = config.mode) {
       return structuredClone(copy);
     }
     const columns = Object.keys(row);
-    await pool.execute(`INSERT INTO ${tables[key]} (${columns.join(',')}) VALUES (${columns.map(()=>'?').join(',')})`,
+    await pool.execute(`INSERT INTO ${tableFor(key)} (${columns.join(',')}) VALUES (${columns.map(()=>'?').join(',')})`,
       columns.map(column => dbValue(column, row[column])));
     return row;
   }
@@ -111,7 +112,7 @@ export function createRepository(mode = config.mode) {
     }
     const columns = Object.keys(patch);
     if (!columns.length) return selectRow(key, idKey, id);
-    await pool.execute(`UPDATE ${tables[key]} SET ${columns.map(column=>column+'=?').join(',')} WHERE ${idKey}=?`,
+    await pool.execute(`UPDATE ${tableFor(key)} SET ${columns.map(column=>column+'=?').join(',')} WHERE ${idKey}=?`,
       [...columns.map(column => dbValue(column, patch[column])), id]);
     return selectRow(key, idKey, id);
   }
@@ -122,7 +123,7 @@ export function createRepository(mode = config.mode) {
       state[key].splice(index, 1);
       return true;
     }
-    const [result] = await pool.execute(`DELETE FROM ${tables[key]} WHERE ${idKey}=?`, [id]);
+    const [result] = await pool.execute(`DELETE FROM ${tableFor(key)} WHERE ${idKey}=?`, [id]);
     return result.affectedRows > 0;
   }
   return {

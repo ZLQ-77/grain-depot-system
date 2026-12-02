@@ -1,3 +1,4 @@
+import {quoteColumns} from './market-upgrade.js';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -67,14 +68,18 @@ export async function verifyStructure(connection, database, tables) {
     const [columns] = await connection.execute(
       'SELECT column_name,column_type,is_nullable FROM information_schema.columns WHERE table_schema=? AND table_name=? ORDER BY ordinal_position',
       [database,expected.name]);
-    if (columns.length !== expected.columns.length) throw new Error('迁移结构冲突，列数量不符: '+expected.name);
-    for (const column of expected.columns) {
+    const quoteUpgrade=expected.name==='t_market_price'&&columns.some(c=>pick(c,'column_name')==='quote_date');
+    const extras=quoteUpgrade?Object.entries(quoteColumns).filter(([name])=>columns.some(c=>pick(c,'column_name')===name)).map(([name,definition])=>({name,type:definition.split(/ NULL| NOT NULL/)[0],nullable:!definition.includes('NOT NULL')})):[];
+    const required=expected.columns.map(c=>quoteUpgrade&&['depot_id','baseline_price','change_rate'].includes(c.name)?{...c,nullable:true}:c).concat(extras,expected.name==='t_alarm_event'&&columns.some(c=>pick(c,'column_name')==='warehouse_id')?[{name:'warehouse_id',type:'bigint',nullable:true}]:[]);
+    if (columns.length !== required.length) throw new Error('迁移结构冲突，列数量不符: '+expected.name);
+    for (const column of required) {
       const actual = columns.find(row => pick(row,'column_name')===column.name);
       if (!actual || normalizedType(pick(actual,'column_type'))!==normalizedType(column.type) || String(pick(actual,'is_nullable')).toUpperCase()!==(column.nullable?'YES':'NO'))
         throw new Error('迁移结构冲突: '+expected.name+'.'+column.name);
     }
     const [indexes] = await connection.query('SHOW INDEX FROM '+identifier(expected.name));
-    for (const index of expected.indexes) {
+    for (const originalIndex of expected.indexes) {
+      const index=quoteUpgrade&&originalIndex.name==='uk_price_depot_material_time'?{name:'uk_quote_identity',unique:true,columns:['quote_fingerprint']}:originalIndex;
       const rows=indexes.filter(row=>pick(row,'Key_name')===index.name).sort((a,b)=>Number(pick(a,'Seq_in_index'))-Number(pick(b,'Seq_in_index')));
       if (!rows.length || rows.some(row=>(Number(pick(row,'Non_unique'))!==0)===index.unique) ||
         rows.map(row=>pick(row,'Column_name')).join(',')!==index.columns.join(','))

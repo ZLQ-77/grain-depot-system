@@ -8,7 +8,7 @@ const KINDS = ['temperature','humidity'];
 export function toAlarmView(alarm, snapshot = { inventories: [] }) {
   const inventory = (snapshot.inventories || []).find(item => String(item.inventory_id) === String(alarm.inventory_id));
   return {
-    alarm_id:String(alarm.alarm_id), kind:alarm.kind, depot_id:String(alarm.depot_id),
+    alarm_id:String(alarm.alarm_id),warehouse_id:alarm.warehouse_id==null?null:String(alarm.warehouse_id), kind:alarm.kind, depot_id:String(alarm.depot_id),
     inventory_id: alarm.inventory_id == null ? null : String(alarm.inventory_id),
     material_id: inventory ? String(inventory.material_id) : null,
     status:alarm.status, trigger_value:Number(alarm.trigger_value), latest_value:Number(alarm.latest_value),
@@ -206,7 +206,7 @@ export function listAlarms(snapshot, query = {}) {
   const page = Number(query.page || 1);
   const pageSize = Number(query.page_size || 20);
   let rows = snapshot.alarms || [];
-  for (const field of ['depot_id','material_id','kind','status'])
+  for (const field of ['depot_id','warehouse_id','material_id','kind','status'])
     if (query[field]) rows = rows.filter(row => String(toAlarmView(row, snapshot)[field]) === String(query[field]));
   if (query.start_time || query.end_time) rows = rows.filter(row => {
     const time = parseTime(row.triggered_at);

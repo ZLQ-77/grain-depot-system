@@ -1,3 +1,4 @@
+import {upgradeMarket} from './market-upgrade.js';
 import {upgradeFoundation} from './foundation-lib.js';
 import {upgradeOperations} from './operations-lib.js';
 import mysql from 'mysql2/promise';
@@ -12,6 +13,7 @@ try {
   const foundation=await upgradeFoundation(connection);
   console.log('002三点位多仓升级:',foundation.applied?'已完成':'已是最新版本','升级前备份:',foundation.backup || '本次未生成');
   const operations=await upgradeOperations(connection,{log:()=>{}});
+  await upgradeMarket(connection);
   console.log('003盘存作废与调拨取消审计字段:',operations.applied?'已完成':operations.reason);
 } catch(error) {
   console.error('迁移失败:',error.code || error.message);

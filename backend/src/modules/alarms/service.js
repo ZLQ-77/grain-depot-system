@@ -19,9 +19,9 @@ function positiveId(value, name) {
 
 // 活跃告警键统一生成：stock:<inventory_id>、temperature:<depot_id>、humidity:<depot_id>。
 // 此文件由3号维护，2号只导入调用。勿在库存模块另建库存告警实现。
-export function buildActiveKey({kind,depot_id,inventory_id}) {
+export function buildActiveKey({kind,depot_id,inventory_id,warehouse_id}) {
   if(kind==='stock') return 'stock:'+positiveId(inventory_id,'inventory_id');
-  if(kind==='temperature' || kind==='humidity') return kind+':'+positiveId(depot_id,'depot_id');
+  if(kind==='temperature' || kind==='humidity') return kind+':'+(warehouse_id?'warehouse:'+positiveId(warehouse_id,'warehouse_id'):positiveId(depot_id,'depot_id'));
   throw new HttpError(400,'不支持的告警类别');
 }
 
@@ -154,6 +154,7 @@ export async function syncAlarm(connection, event) {
 
   let latestSql = 'SELECT MAX(last_sample_time) AS latest FROM t_alarm_event WHERE depot_id=? AND kind=?';
   let latestParams = [depotId, kind];
+  if(event.warehouse_id){latestSql+=' AND warehouse_id=?';latestParams.push(positiveId(event.warehouse_id,'warehouse_id'));}
   if (kind === 'stock') {
     latestSql += ' AND inventory_id=?';
     latestParams.push(positiveId(event.inventory_id,'inventory_id'));
@@ -191,11 +192,11 @@ export async function syncAlarm(connection, event) {
   // created：新建活跃事件。
   const [result] = await connection.execute(
     `INSERT INTO t_alarm_event
-      (kind,depot_id,inventory_id,source_iot_id,trigger_value,latest_value,
+      (kind,depot_id,${event.warehouse_id?'warehouse_id,':''}inventory_id,source_iot_id,trigger_value,latest_value,
        lower_limit_snapshot,upper_limit_snapshot,status,triggered_at,last_seen_at,
        last_sample_time,recovered_at,active_key)
-     VALUES (?,?,?,?,?,?,?,?,'active',?,?,?,NULL,?)`,
-    [kind,depotId,
+     VALUES (?,?${event.warehouse_id?',?':''},?,?,?,?,?,?,'active',?,?,?,NULL,?)`,
+    [kind,depotId,...(event.warehouse_id?[positiveId(event.warehouse_id,'warehouse_id')]:[]),
      event.inventory_id === undefined || event.inventory_id === null ? null : positiveId(event.inventory_id,'inventory_id'),
      event.source_iot_id === undefined || event.source_iot_id === null ? null : positiveId(event.source_iot_id,'source_iot_id'),
      value,value,lower,upper,sampleTime,seenAt,sampleTime,activeKey]);
