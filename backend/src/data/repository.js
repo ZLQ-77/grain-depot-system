@@ -138,7 +138,10 @@ export function createRepository(mode = config.mode) {
         await connection.beginTransaction();
         const snapshot = {};
         const available = await hasFoundation() ? { ...tables, ...foundationTables, ...riskTables } : tables;
+        const [present]=await connection.execute('SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE()');
+        const existing=new Set(present.map(row=>String(row.table_name??row.TABLE_NAME)));
         for (const [key, table] of Object.entries(available)) {
+          if(!existing.has(table)){snapshot[key]=[];continue;}
           // 表名仅来自上面的固定白名单，不接受用户输入。
           const [rows] = await connection.query('SELECT * FROM ' + table);
           snapshot[key] = rows.map(normalize);

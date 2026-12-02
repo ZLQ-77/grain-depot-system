@@ -34,7 +34,7 @@ export async function render(root, ctx) {
         return { items: record ? [{ ...record, name: names.get(id) }] : [], total: Number(Boolean(record)), page, page_size };
       },
       row: record => ({ ...record, condition: record.condition ?? '暂无观测',
-        observed: displayTime(record.observed_at), availability: availability.get(record.status) ?? '未返回可用状态' })
+        observed: displayTime(record.observed_at), availability:record.available===false?(record.stale?'缓存已过期':'不可用'):(record.available===true?'可用':availability.get(record.status)??'未返回可用状态') })
     });
     if (!options.length) list.editor.append(h('p', { text: `没有可查询的${target}。` }));
     await list.load();

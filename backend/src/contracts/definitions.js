@@ -3354,3 +3354,23 @@ for(const endpoint of apiDefinitions){
  if(endpoint.path==='/system/backups/{backup_id}/restore')endpoint.response='BackupRestoreResult';
  if(endpoint.path==='/system/backups/{backup_id}/download'){endpoint.rawJson=true;endpoint.response='DatabaseBackupFile';}
 }
+
+// 整合契约：公共页面直接依据这些字段判定能否启用。
+const nullableText={type:'string',nullable:true};
+schemas.ExternalObservation={type:'object',properties:{depot_id:schemas.Id,route_id:schemas.Id,condition:{type:'string'},source:{type:'string'},observed_at:nullableText,status:{type:'string'},available:{type:'boolean'},stale:{type:'boolean'},error_message:nullableText,temperature:{type:'number',nullable:true},humidity:{type:'number',nullable:true},distance_km:{type:'number',nullable:true},duration_min:{type:'number',nullable:true},navigation_note:{type:'string'}}};
+schemas.WarehouseMonitoring={type:'object',properties:{warehouse_id:schemas.Id,depot_id:schemas.Id,latest_iot:{type:'object',nullable:true,properties:{iot_id:schemas.Id,temperature:{type:'number'},humidity:{type:'number'},collect_time:{$ref:'#/components/schemas/Timestamp'},data_status:{type:'string'}}},threshold:{type:'object',nullable:true},temperature_status:{type:'string'},humidity_status:{type:'string'},is_stale:{type:'boolean'},active_alarms:{type:'array',items:{$ref:'#/components/schemas/Alarm'}}}};
+schemas.MarketPrice={type:'object',properties:Object.fromEntries(['price_id','depot_id','material_id','material_name','grain_type','grade','price_type','region','price_nature','source','source_url','observed_at','quote_date','status','audit_status','benchmark','unit','baseline_time','change_display'].map(k=>[k,nullableText]))};
+for(const k of ['price','baseline_price','change_rate'])schemas.MarketPrice.properties[k]={type:'number',nullable:true};
+schemas.UnifiedRisk={type:'object',properties:Object.fromEntries(['risk_id','kind','depot_id','warehouse_id','severity','status','triggered_at','updated_at','source','message','advice'].map(k=>[k,nullableText]))};
+schemas.QuoteWrite={type:'object',additionalProperties:false,properties:{material_id:schemas.Id,depot_id:{...schemas.Id,nullable:true},price:{type:'number',minimum:0.01,maximum:9999999999.99},grade:{type:'string',minLength:1,maxLength:30},price_type:{type:'string',enum:['现货','期货','收购价','批发价','零售价']},unit:{type:'string',minLength:1,maxLength:20},quote_date:{type:'string',pattern:'^[0-9]{4}-[0-9]{2}-[0-9]{2}$'},source:{type:'string',minLength:1,maxLength:80},source_url:{type:'string',minLength:8,maxLength:500},region:{type:'string',minLength:1,maxLength:80},remark:{type:'string',maxLength:200}},required:['material_id','price','grade','price_type','unit','quote_date','source','source_url','region']};
+schemas.QuoteAudit={type:'object',additionalProperties:false,properties:{action:{type:'string',enum:['approve','reject']}},required:['action']};
+for(const e of apiDefinitions){
+ if(['/external/weather','/external/traffic'].includes(e.path))e.response='ExternalObservation';
+ if(e.path==='/warehouses/{id}/monitoring')e.response='WarehouseMonitoring';
+ if(e.path==='/market/prices'){e.response='MarketPrice';if(e.method==='get'){e.list=true;e.query.audit_status={type:'string',enum:['pending','approved','rejected','all']};}else if(e.method==='post')e.body='QuoteWrite';}
+ if(e.path==='/market/prices/{id}/audit'){e.body='QuoteAudit';e.response='MarketPrice';}
+ if(e.path==='/risks'){e.response='UnifiedRisk';e.list=true;e.query.kind={type:'string',enum:['temperature','humidity','stock','weather','traffic','price']};e.query.status={type:'string',enum:['active','recovered']};}
+ if(e.path==='/alarms'&&e.method==='get')e.query.warehouse_id=schemas.Id;
+ if(e.path==='/collections/iot'&&e.method==='get')e.query.warehouse_id=schemas.Id;
+}
+schemas.Alarm.properties.warehouse_id={...schemas.Id,nullable:true};

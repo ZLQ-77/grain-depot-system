@@ -35,7 +35,7 @@ function fallback(kind, key, error, snapshot) {
   if (cached) {
     let payload = {};
     try { payload = JSON.parse(cached.payload || '{}'); } catch { payload = {}; }
-    return { ...payload, available: true, stale: true, data_source: cached.data_source, update_time: cached.update_time };
+    return { ...payload, ...key, available: false, stale: true, error_message:String(error?.message||error), data_source: cached.data_source, update_time: cached.update_time };
   }
   return unavailable(kind, key, error?.message || error);
 }
@@ -122,10 +122,11 @@ export function extensionRoutes(repository) {
       // 默认只展示已审核的公开市场参考价；管理员可带 audit_status=all 查看待审核/驳回记录。
       // 缺 audit_status 的旧记录一律不进入默认展示，避免未审核数据被当成正式报价。
       const statusFilter = String(req.query.audit_status || '');
+      if(statusFilter&&statusFilter!=='approved'&&req.user.role!=='系统管理员')throw new HttpError(403,'仅管理员可查看未审核报价');
       rows = statusFilter === 'all'
         ? rows
         : rows.filter(row => String(row.audit_status) === (statusFilter || 'approved'));
-      if (req.query.depot_id) rows = rows.filter(row => asId(row.depot_id) === asId(req.query.depot_id));
+      if (req.query.depot_id) rows = rows.filter(row => row.depot_id==null || asId(row.depot_id) === asId(req.query.depot_id));
       if (req.query.material_id) rows = rows.filter(row => asId(row.material_id) === asId(req.query.material_id));
       const page = Math.max(1, Number(req.query.page || 1));
       const pageSize = Math.min(100, Number(req.query.page_size || 20));

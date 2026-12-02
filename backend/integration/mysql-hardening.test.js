@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import mysql from 'mysql2/promise';
+import {readFile} from 'node:fs/promises';
+import {randomBytes} from 'node:crypto';
+import {config} from '../src/config.js';
+import {createRepository} from '../src/data/repository.js';
+import {migrateDatabase} from '../scripts/migration-lib.js';
+import {upgradeFoundation} from '../scripts/foundation-lib.js';
+import {upgradeOperations} from '../scripts/operations-lib.js';
+import {upgradeMarket} from '../scripts/market-upgrade.js';
+import {saveWarehouseSample,saveWarehouseThreshold} from '../src/modules/warehouse-monitoring/writer.js';
+import {createQuote,auditQuote} from '../src/modules/market-price/writer.js';
+test('整组修整：重复迁移、仓房告警事务、报价多序列与历史审核',async()=>{
+ const {database,connectionLimit,...options}=config.db;
+ const db=await mysql.createConnection({...options,multipleStatements:true});
+ const name='grain_hardening_'+Date.now()+'_'+randomBytes(4).toString('hex');let repo;
+ try {
+  await db.query('CREATE DATABASE '+mysql.escapeId(name)+' CHARACTER SET utf8mb4');await db.changeUser({database:name});
+  for(const file of ['schema.sql','seed.sql'])await db.query(await readFile(new URL('../../database/'+file,import.meta.url),'utf8'));
+  await migrateDatabase(db,{backup:false,log:()=>{}});await upgradeFoundation(db,{backup:false,log:()=>{}});await upgradeOperations(db,{log:()=>{}});
+  await upgradeMarket(db,{log:()=>{}});assert.equal((await upgradeMarket(db,{log:()=>{}})).applied,false);await migrateDatabase(db,{backup:false,log:()=>{}});
+  await db.query("INSERT INTO t_user(user_id,username,password,real_name,role,status,create_time) VALUES(1,'qa_admin','test-only','验收管理员','系统管理员','正常',NOW())");
+  config.db.database=name;repo=createRepository('mysql');
+  const [[warehouse]]=await db.query("SELECT * FROM t_warehouse WHERE status='正常' ORDER BY warehouse_id LIMIT 1");const id=String(warehouse.warehouse_id);
+  await saveWarehouseThreshold(repo,id,{temperature_min:0,temperature_max:30,humidity_min:0,humidity_max:70},{user_id:'1'});
+  await saveWarehouseSample(repo,id,{device_code:'QA-1',temperature:40,humidity:50});
+  const [[alarm]]=await db.query('SELECT * FROM t_alarm_event WHERE active_key=?',['temperature:warehouse:'+id]);assert.ok(alarm);assert.equal(String(alarm.warehouse_id),id);
+  await saveWarehouseSample(repo,id,{device_code:'QA-1',temperature:20,humidity:50});
+  const [[recovered]]=await db.query('SELECT status FROM t_alarm_event WHERE alarm_id=?',[alarm.alarm_id]);assert.equal(recovered.status,'recovered');
+  const [[before]]=await db.query('SELECT COUNT(*) AS total FROM t_iot_data');
+  await db.query("CREATE TRIGGER qa_alarm_failure BEFORE INSERT ON t_alarm_event FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='QA rollback'");
+  await assert.rejects(()=>saveWarehouseSample(repo,id,{device_code:'QA-1',temperature:45,humidity:50}));
+  const [[after]]=await db.query('SELECT COUNT(*) AS total FROM t_iot_data');assert.equal(after.total,before.total);await db.query('DROP TRIGGER qa_alarm_failure');
+  const quote={material_id:'1',depot_id:'1',price:2600,grade:'一级',price_type:'现货',unit:'元/吨',source:'验收周报',source_url:'https://example.org/weekly',region:'武汉',quote_date:'2026-11-30'};
+  const later=await createQuote(repo,{...quote,quote_date:'2026-12-01',price:2800});await auditQuote(repo,later.price_id,{action:'approve'},{user_id:'1'});
+  const earlier=await createQuote(repo,quote);await auditQuote(repo,earlier.price_id,{action:'approve'},{user_id:'1'});
+  const [[updated]]=await db.query('SELECT * FROM t_market_price WHERE price_id=?',[later.price_id]);assert.equal(Number(updated.baseline_price),2600);assert.ok(Number(updated.change_rate)>0.07);
+  await assert.rejects(()=>auditQuote(repo,earlier.price_id,{action:'reject'},{user_id:'1'}),error=>error.status===409);
+  await createQuote(repo,{...quote,grade:'二级'});await assert.rejects(()=>createQuote(repo,quote),error=>error.status===409);
+  const snapshot=await repo.getSnapshot();assert.ok(snapshot.warehouseThresholds.length);assert.ok(snapshot.prices.length>=3);
+ }finally{if(repo)await repo.close();config.db.database=database;await db.query('DROP DATABASE IF EXISTS '+mysql.escapeId(name));await db.end();}
+});
