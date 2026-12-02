@@ -834,7 +834,16 @@ export const schemas = {
         "type": "object",
         "properties": {
           "stock_quantity": {
-            "$ref": "#/components/schemas/Quantity"
+            "$ref": "#/components/schemas/Quantity",
+            "description": "在库量：SUM(t_grain_inventory.stock_quantity)，不含在途"
+          },
+          "in_transit_quantity": {
+            "$ref": "#/components/schemas/Quantity",
+            "description": "在途量：复用 GET /api/transfers?depot_id= 的 summary.in_transit_quantity"
+          },
+          "total_quantity": {
+            "$ref": "#/components/schemas/Quantity",
+            "description": "企业总库存 = 在库量 + 在途量"
           },
           "available_quantity": {
             "$ref": "#/components/schemas/Quantity"
@@ -871,13 +880,40 @@ export const schemas = {
         "type": "object",
         "properties": {
           "in_quantity": {
-            "$ref": "#/components/schemas/Quantity"
+            "$ref": "#/components/schemas/Quantity",
+            "description": "仅对外采购入库；TRF-*-IN 与 STK-*-ADJ 不计入"
           },
           "out_quantity": {
-            "$ref": "#/components/schemas/Quantity"
+            "$ref": "#/components/schemas/Quantity",
+            "description": "仅对外销售出库；TRF-*-OUT 与 STK-*-ADJ 不计入"
           },
           "net_quantity": {
-            "type": "number"
+            "type": "number",
+            "description": "in_quantity - out_quantity，仅企业对外净变动"
+          },
+          "transfer_in_quantity": {
+            "$ref": "#/components/schemas/Quantity",
+            "description": "TRF-*-IN 内部调拨收货量"
+          },
+          "transfer_out_quantity": {
+            "$ref": "#/components/schemas/Quantity",
+            "description": "TRF-*-OUT 内部调拨发运量"
+          },
+          "adjust_in_quantity": {
+            "$ref": "#/components/schemas/Quantity",
+            "description": "STK-*-ADJ 且 flow_type=in 的盘盈量"
+          },
+          "adjust_out_quantity": {
+            "$ref": "#/components/schemas/Quantity",
+            "description": "STK-*-ADJ 且 flow_type=out 的盘亏量"
+          },
+          "internal_in_quantity": {
+            "$ref": "#/components/schemas/Quantity",
+            "description": "内部调拨收货 + 盘盈，单独列示，不并入 in_quantity"
+          },
+          "internal_out_quantity": {
+            "$ref": "#/components/schemas/Quantity",
+            "description": "内部调拨发运 + 盘亏，单独列示，不并入 out_quantity"
           },
           "flow_count": {
             "type": "integer"
@@ -887,7 +923,19 @@ export const schemas = {
       "items": {
         "type": "array",
         "items": {
-          "$ref": "#/components/schemas/StockFlow"
+          "allOf": [
+            { "$ref": "#/components/schemas/StockFlow" },
+            {
+              "type": "object",
+              "properties": {
+                "business_category": {
+                  "type": "string",
+                  "enum": ["对外入库", "对外出库", "内部调拨出库", "内部调拨入库", "盘盈调整", "盘亏调整", "其他"],
+                  "description": "按 t_business_flow_ref 登记的 request_id 识别的业务类别"
+                }
+              }
+            }
+          ]
         }
       },
       "total": {

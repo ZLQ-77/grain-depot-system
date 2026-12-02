@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCsv, sendCsv, COLUMNS } from '../src/modules/reports/csv.js';
-import { inventoryReport, flowReport, alarmReport, allAlarmRows, attachNames } from '../src/modules/reports/service.js';
+import { inventoryReport, flowReport, alarmReport, allAlarmRows, attachNames,
+         flowCategory, flowCategoryLabel, summarizeFlows, withFlowCategory } from '../src/modules/reports/service.js';
 import { demoSnapshot } from '../src/data/demo.js';
 
 const repo = (extra = {}) => ({ mode: 'demo', getSnapshot: async () => demoSnapshot, ...extra });
@@ -36,7 +37,7 @@ test('导出超过10000条抛 422，禁止静默截断', () => {
 });
 test('三类固定CSV列顺序符合契约', () => {
   assert.deepEqual(COLUMNS.inventory.map(c => c.label), ['粮库编码', '粮库名称', '物资编码', '物资名称', '库存吨数', '可用吨数', '最低库存吨数', '是否低库存', '库存更新时间']);
-  assert.deepEqual(COLUMNS.stockFlows.map(c => c.label), ['流水编号', '粮库名称', '物资名称', '类型', '数量吨数', '变更前库存', '变更后库存', '业务时间', '经办人', '备注']);
+  assert.deepEqual(COLUMNS.stockFlows.map(c => c.label), ['流水编号', '粮库名称', '物资名称', '类型', '业务类别', '数量吨数', '变更前库存', '变更后库存', '业务时间', '经办人', '备注']);
   assert.deepEqual(COLUMNS.alarms.map(c => c.label), ['事件编号', '粮库名称', '物资名称（环境告警留空）', '类别', '触发值', '最新值', '下限快照', '上限快照', '状态', '触发时间', '最近检测时间', '恢复时间']);
 });
 test('sendCsv 设置CSV响应头与附件名', () => {
@@ -61,7 +62,13 @@ test('demo模式库存报表返回空数据、零汇总与正确分页字段', a
 });
 test('demo模式流水报表汇总为零', async () => {
   const r = await flowReport(repo(), {});
-  assert.deepEqual(r.summary, { in_quantity: 0, out_quantity: 0, net_quantity: 0, flow_count: 0 });
+  assert.deepEqual(r.summary, {
+    in_quantity: 0, out_quantity: 0, net_quantity: 0,
+    transfer_in_quantity: 0, transfer_out_quantity: 0,
+    adjust_in_quantity: 0, adjust_out_quantity: 0,
+    internal_in_quantity: 0, internal_out_quantity: 0,
+    flow_count: 0
+  });
 });
 test('告警报表已接入3号listAlarms，pending=false', async () => {
   const r = await alarmReport(repo(), {});
@@ -92,4 +99,80 @@ test('attachNames 按快照补齐粮库/物资名称，保留已有名称', asyn
   assert.equal(rows[0].material_name, '一级稻谷');
   assert.equal(rows[1].depot_name, '已有库');
   assert.equal(rows[1].material_name, '已有物资');
+});
+
+/* ---------------- 9.5 口径调整 ---------------- */
+test('flowCategory 按 request_id 区分内部单据与对外出入库', () => {
+  assert.equal(flowCategory({ flow_type: 'in', request_id: 'purchase-001' }), 'external_in');
+  assert.equal(flowCategory({ flow_type: 'out', request_id: 'sale-001' }), 'external_out');
+  assert.equal(flowCategory({ flow_type: 'out', request_id: 'TRF-7-OUT' }), 'transfer_out');
+  assert.equal(flowCategory({ flow_type: 'in', request_id: 'TRF-7-IN' }), 'transfer_in');
+  assert.equal(flowCategory({ flow_type: 'in', request_id: 'STK-3-ADJ' }), 'adjust_in');
+  assert.equal(flowCategory({ flow_type: 'out', request_id: 'STK-4-ADJ' }), 'adjust_out');
+  assert.equal(flowCategoryLabel({ flow_type: 'out', request_id: 'TRF-7-OUT' }), '内部调拨出库');
+  // 普通单据即使带连字符也不能被误判成内部单据
+  assert.equal(flowCategory({ flow_type: 'in', request_id: 'TRF-manual' }), 'external_in');
+});
+
+test('内部调拨与盘存调整不计入企业进出量，单独列示', () => {
+  const s = summarizeFlows([
+    { flow_type: 'in', quantity: 100, request_id: 'purchase-001' },
+    { flow_type: 'out', quantity: 40, request_id: 'sale-001' },
+    { flow_type: 'out', quantity: 30, request_id: 'TRF-7-OUT' },
+    { flow_type: 'in', quantity: 30, request_id: 'TRF-7-IN' },
+    { flow_type: 'in', quantity: 5, request_id: 'STK-3-ADJ' },
+    { flow_type: 'out', quantity: 2, request_id: 'STK-4-ADJ' }
+  ]);
+  assert.equal(s.in_quantity, 100);
+  assert.equal(s.out_quantity, 40);
+  assert.equal(s.net_quantity, 60);
+  assert.equal(s.transfer_out_quantity, 30);
+  assert.equal(s.transfer_in_quantity, 30);
+  assert.equal(s.adjust_in_quantity, 5);
+  assert.equal(s.adjust_out_quantity, 2);
+  assert.equal(s.internal_in_quantity, 35);
+  assert.equal(s.internal_out_quantity, 32);
+  assert.equal(s.flow_count, 6);
+});
+
+test('withFlowCategory 给明细行补业务类别，供CSV与页面使用', () => {
+  const rows = withFlowCategory([
+    { flow_type: 'out', request_id: 'TRF-2-OUT' },
+    { flow_type: 'in', request_id: 'po-1' }
+  ]);
+  assert.equal(rows[0].business_category, '内部调拨出库');
+  assert.equal(rows[1].business_category, '对外入库');
+});
+
+// 最小假仓库：按SQL特征返回2号 listTransfers / queryInventoryRows 的结果，验证接线口径。
+const mysqlRepo = ({ inventoryRows = [], inTransit = 0 } = {}) => ({
+  mode: 'mysql',
+  getSnapshot: async () => demoSnapshot,
+  pool: {
+    execute: async sql => {
+      if (sql.includes('COALESCE(SUM(t.quantity)')) return [[{ total: String(inTransit) }]];
+      if (sql.includes('COUNT(*) AS total FROM t_transfer')) return [[{ total: 0 }]];
+      if (sql.includes('FROM t_transfer t')) return [[]];
+      if (sql.includes('FROM t_grain_inventory i')) return [inventoryRows];
+      throw new Error('未预期的SQL: ' + sql.slice(0, 120));
+    }
+  }
+});
+
+test('企业总库存 = 在库量 + 在途量，在途量复用2号 transfers 汇总', async () => {
+  const repo = mysqlRepo({
+    inventoryRows: [{
+      inventory_id: 1, depot_id: 1, material_id: 1,
+      depot_code: 'WH', depot_name: '武汉示范粮库',
+      material_code: 'R1', material_name: '一级稻谷',
+      stock_quantity: 100, available_quantity: 90,
+      storage_capacity: 100, min_quantity: null
+    }],
+    inTransit: 25
+  });
+  const r = await inventoryReport(repo, {});
+  assert.equal(r.summary.stock_quantity, 100);   // 在库，不含在途
+  assert.equal(r.summary.in_transit_quantity, 25);
+  assert.equal(r.summary.total_quantity, 125);   // 企业总库存
+  assert.equal(r.summary.available_quantity, 90);
 });
