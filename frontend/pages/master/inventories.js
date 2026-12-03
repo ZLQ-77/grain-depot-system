@@ -3,7 +3,7 @@ import {allRows,warehouseRows} from './common.js';
 // 无修改/删除接口：数量只能由出入库流水改变，这里仅支持管理员建档（初始为零）。
 // storage_capacity 是后端算出的已占用库容，不可编辑；仓房上限取 total_capacity。
 import { api } from '../../shared/api.js';
-import { h, field, table, pager, params, readForm, fail, options } from './common.js';
+import { h, field, table, pager, params, readForm, fail, options, fmtTime } from './common.js';
 
 export async function render(root, ctx) {
   root.replaceChildren();
@@ -104,14 +104,15 @@ export async function render(root, ctx) {
         ...r,
         depot_name: depotNames[String(r.depot_id)] || r.depot_id,
         warehouse_name: r.warehouse_id != null ? whName(r.warehouse_id) : '未分仓房',
-        material_name: materials.find(([v]) => v === String(r.material_id))?.[1] || r.material_id
+        material_name: materials.find(([v]) => v === String(r.material_id))?.[1] || r.material_id,
+        update_time_text: fmtTime(r.update_time)
       }));
       const columns = [
         ['depot_name', '粮库'],
         ...(hasWarehouse ? [['warehouse_name', '仓房']] : []),
         ['material_name', '品种'], ['stock_quantity', '库存/吨'],
         ['available_quantity', '可用/吨'], ['storage_capacity', '已占库容/吨'],
-        ['update_time', '更新时间'], ['remark', '备注']
+        ['update_time_text', '更新时间（北京时间）'], ['remark', '备注']
       ];
       listBox.replaceChildren(table(columns, rows));
       pagerBox.replaceChildren(pager(data, p => { state.page = p; load(); }));

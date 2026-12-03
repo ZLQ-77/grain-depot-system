@@ -1,7 +1,7 @@
 // 粮库基础资料维护；写操作仅管理员可用。
 // PUT 为全量替换，编辑时必须提交全部必填字段。
 import { api } from '../../shared/api.js';
-import { h, field, table, pager, params, readForm, fail, options } from './common.js';
+import { h, field, table, pager, params, readForm, fail, options, fmtTime } from './common.js';
 
 export async function render(root, ctx) {
   root.replaceChildren();
@@ -66,6 +66,7 @@ export async function render(root, ctx) {
       const data = await api('/depots?' + q);
       const rows = data.items.map(r => ({
         ...r,
+        update_time_text: fmtTime(r.update_time),
         __op: h('span', { class: 'row-actions' },
           ctx.can('master:write') ? h('button', { type: 'button', text: '编辑', onclick: () => {
             for (const k of ['depot_id', 'depot_code', 'depot_name', 'depot_type', 'area_code', 'address', 'longitude', 'latitude', 'total_capacity', 'status']) {
@@ -84,7 +85,7 @@ export async function render(root, ctx) {
       listBox.replaceChildren(table([
         ['depot_code', '编码'], ['depot_name', '粮库名称'], ['depot_type', '类型'],
         ['area_code', '地区编码'], ['address', '地址'], ['total_capacity', '总库容/吨'],
-        ['status', '状态'], ['update_time', '更新时间'], ['__op', '操作']
+        ['status', '状态'], ['update_time_text', '更新时间（北京时间）'], ['__op', '操作']
       ], rows));
       pagerBox.replaceChildren(pager(data, p => { state.page = p; load(); }));
     } catch (error) { fail(ctx, error); }

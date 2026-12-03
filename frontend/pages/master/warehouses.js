@@ -1,7 +1,7 @@
 // 仓房基础资料维护。
 // PUT 不允许修改所属粮库，depot_id 只在新建时提交。
 import { api } from '../../shared/api.js';
-import { h, field, table, pager, params, readForm, fail, options } from './common.js';
+import { h, field, table, pager, params, readForm, fail, options, fmtTime } from './common.js';
 const statuses = [['正常','正常'], ['维护中','维护中'], ['停止入库','停止入库（保留监测、盘存和出库）'], ['停用','停用（退出使用）']];
 
 export async function render(root, ctx) {
@@ -72,6 +72,7 @@ export async function render(root, ctx) {
       const data = await api('/warehouses?' + params({ ...readForm(filter), page: state.page, page_size: 20 }));
       const rows = data.items.map(r => ({
         ...r,
+        update_time_text: fmtTime(r.update_time),
         monitoring: r.monitoring_state==='not_ready' ? `监测未就绪：${(r.monitoring_reasons||[]).join('、')}`
           : r.monitoring_state==='ready' ? '监测已就绪（不代表无告警）' : r.monitoring_state==='not_required' ? '已退出且无库存' : '未返回监测状态',
         status_display: r.status==='停用'&&Number(r.stock_quantity)>0 ? '历史停用，仍有库存（请核查）' : r.status,
@@ -94,7 +95,7 @@ export async function render(root, ctx) {
       listBox.replaceChildren(table([
         ['warehouse_code', '编码'], ['warehouse_name', '仓房名称'], ['depot_name', '所属粮库'],
         ['total_capacity', '总库容/吨'], ['stock_quantity', '现存/吨'], ['status_display', '仓房状态'], ['monitoring', '监测状态'], ['remark', '备注'],
-        ['update_time', '更新时间'], ['__op', '操作']
+        ['update_time_text', '更新时间（北京时间）'], ['__op', '操作']
       ], rows));
       pagerBox.replaceChildren(pager(data, p => { state.page = p; load(); }));
     } catch (error) { fail(ctx, error); }
