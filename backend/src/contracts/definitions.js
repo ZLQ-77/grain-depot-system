@@ -3318,6 +3318,11 @@ apiDefinitions.push(...[
 schemas.User.properties.depot_id={...schemas.Id,nullable:true};
 schemas.InventoryCreate.properties.warehouse_id={...schemas.Id,description:'002升级后支持显式仓房；旧页面省略时使用该粮库默认仓'};
 for(const name of ['Inventory','StockFlow'])if(schemas[name])schemas[name].properties.warehouse_id={...schemas.Id,nullable:true};
+for (const key of ['source_depot_id','target_depot_id']) schemas.TransferCreate.properties[key]={$ref:'#/components/schemas/Id'};
+for (const name of ['WarehouseCreate','WarehouseUpdate']) schemas[name].properties.status.enum.push('停止入库');
+apiDefinitions.find(endpoint=>endpoint.method==='get'&&endpoint.path==='/warehouses').query.status.enum.push('停止入库');
+for (const endpoint of apiDefinitions.filter(entry=>['/stock-flows','/reports/stock-flows','/reports/stock-flows/export'].includes(entry.path)&&entry.method==='get'))
+  endpoint.query.time_basis={type:'string',enum:['business','effective'],description:'日期筛选依据：默认业务发生时间；effective 为库存生效时间'};
 
 
 schemas.RequestId={type:'string',minLength:8,maxLength:64,pattern:'^[A-Za-z0-9_-]{8,64}$'};
@@ -3333,16 +3338,20 @@ const legacyIot=schemas[apiDefinitions.find(e=>e.method==='post'&&e.path==='/col
 schemas.WarehouseIotCreate={...legacyIot,properties:Object.fromEntries(Object.entries(legacyIot.properties).filter(([k])=>k!=='depot_id')),required:(legacyIot.required||[]).filter(k=>k!=='depot_id')};
 apiDefinitions.push(
 {method:'get',path:'/warehouses/{id}/thresholds',permission:'monitoring:read',owner:'3号',summary:'仓房温湿度阈值',state:'implemented',extension:true},
-{method:'put',path:'/warehouses/{id}/thresholds',permission:'threshold:write',owner:'3号',summary:'设置仓房温湿度阈值',state:'implemented',extension:true,body:'EnvironmentThresholdWrite'},
+{method:'put',path:'/warehouses/{id}/thresholds',permission:'environment-threshold:write',owner:'3号',summary:'设置本库仓房温湿度阈值',state:'implemented',extension:true,body:'WarehouseThresholdWrite'},
 {method:'post',path:'/warehouses/{id}/iot',permission:'collection:create',owner:'3号',summary:'录入仓房粮情',state:'implemented',extension:true,body:'WarehouseIotCreate'},
 {method:'get',path:'/stocktakes/{id}',permission:'stocktake:read',owner:'2号',summary:'盘存单详情',state:'implemented',extension:true},
 {method:'get',path:'/transfers/{id}',permission:'transfer:read',owner:'2号',summary:'调拨单详情',state:'implemented',extension:true});
 
 schemas.Warehouse={type:'object',properties:{
  warehouse_id:{...schemas.Id},depot_id:{...schemas.Id},warehouse_code:{type:'string'},warehouse_name:{type:'string'},
- total_capacity:{type:'number'},status:{type:'string',enum:['正常','维护中','停用']},remark:{type:'string',nullable:true},
+ total_capacity:{type:'number'},status:{type:'string',enum:['正常','维护中','停止入库','停用']},remark:{type:'string',nullable:true},
+ stock_quantity:{type:'number'},monitoring_state:{type:'string',enum:['ready','not_ready','not_required']},monitoring_reasons:{type:'array',items:{type:'string'}},
  update_time:{$ref:'#/components/schemas/Timestamp'},inventory:{type:'array',items:{$ref:'#/components/schemas/'+apiDefinitions.find(e=>e.path==='/inventories'&&e.method==='get').response}}
 },required:['warehouse_id','depot_id','warehouse_code','warehouse_name','total_capacity','status','update_time']};
+schemas.WarehouseThresholdWrite={...schemas.EnvironmentThresholdWrite,properties:{...schemas.EnvironmentThresholdWrite.properties,
+  reason:{type:'string',minLength:1,maxLength:200}},required:[...schemas.EnvironmentThresholdWrite.required,'reason']};
+apiDefinitions.find(endpoint=>endpoint.method==='put'&&endpoint.path==='/monitoring/thresholds/{depot_id}').permission='environment-threshold:write';
 schemas.BackupMetadata={type:'object',properties:{backup_id:schemas.BackupId,created_at:{$ref:'#/components/schemas/Timestamp'},database:{type:'string'},reason:{type:'string',enum:['manual','before_restore']},sha256:{type:'string',pattern:'^[a-f0-9]{64}$'},bytes:{type:'integer'},table_count:{type:'integer'},row_count:{type:'integer'}},required:['backup_id','created_at','database','reason','sha256','bytes','table_count','row_count']};
 schemas.BackupList={type:'object',properties:{items:{type:'array',items:{$ref:'#/components/schemas/BackupMetadata'}}},required:['items']};
 schemas.BackupRestoreResult={type:'object',properties:{restored:{type:'boolean'},backup_id:schemas.BackupId,before_restore_id:schemas.BackupId,relogin_required:{type:'boolean'},audit_warning:{type:'string'}},required:['restored','backup_id','before_restore_id','relogin_required']};
@@ -3359,8 +3368,11 @@ for(const endpoint of apiDefinitions){
 const nullableText={type:'string',nullable:true};
 schemas.ExternalObservation={type:'object',properties:{depot_id:schemas.Id,route_id:schemas.Id,condition:{type:'string'},source:{type:'string'},observed_at:nullableText,status:{type:'string'},available:{type:'boolean'},stale:{type:'boolean'},error_message:nullableText,temperature:{type:'number',nullable:true},humidity:{type:'number',nullable:true},distance_km:{type:'number',nullable:true},duration_min:{type:'number',nullable:true},navigation_note:{type:'string'}}};
 schemas.WarehouseMonitoring={type:'object',properties:{warehouse_id:schemas.Id,depot_id:schemas.Id,latest_iot:{type:'object',nullable:true,properties:{iot_id:schemas.Id,temperature:{type:'number'},humidity:{type:'number'},collect_time:{$ref:'#/components/schemas/Timestamp'},data_status:{type:'string'}}},threshold:{type:'object',nullable:true},temperature_status:{type:'string'},humidity_status:{type:'string'},is_stale:{type:'boolean'},active_alarms:{type:'array',items:{$ref:'#/components/schemas/Alarm'}}}};
+for (const key of ['stock_quantity','monitoring_state','monitoring_reasons']) schemas.WarehouseMonitoring.properties[key]=schemas.Warehouse.properties[key];
+schemas.WarehouseMonitoring.properties.sample_timeout_hours={type:'number'};
 schemas.MarketPrice={type:'object',properties:Object.fromEntries(['price_id','depot_id','material_id','material_name','grain_type','grade','price_type','region','price_nature','source','source_url','observed_at','quote_date','status','audit_status','benchmark','unit','baseline_time','change_display'].map(k=>[k,nullableText]))};
 for(const k of ['price','baseline_price','change_rate'])schemas.MarketPrice.properties[k]={type:'number',nullable:true};
+schemas.MarketPrice.properties.freshness={type:'string',enum:['fresh','stale','unknown']};
 schemas.UnifiedRisk={type:'object',properties:Object.fromEntries(['risk_id','kind','depot_id','warehouse_id','severity','status','triggered_at','updated_at','source','message','advice'].map(k=>[k,nullableText]))};
 schemas.QuoteWrite={type:'object',additionalProperties:false,properties:{material_id:schemas.Id,depot_id:{...schemas.Id,nullable:true},price:{type:'number',minimum:0.01,maximum:9999999999.99},grade:{type:'string',minLength:1,maxLength:30},price_type:{type:'string',enum:['现货','期货','收购价','批发价','零售价']},unit:{type:'string',minLength:1,maxLength:20},quote_date:{type:'string',pattern:'^[0-9]{4}-[0-9]{2}-[0-9]{2}$'},source:{type:'string',minLength:1,maxLength:80},source_url:{type:'string',minLength:8,maxLength:500},region:{type:'string',minLength:1,maxLength:80},remark:{type:'string',maxLength:200}},required:['material_id','price','grade','price_type','unit','quote_date','source','source_url','region']};
 schemas.QuoteAudit={type:'object',additionalProperties:false,properties:{action:{type:'string',enum:['approve','reject']}},required:['action']};

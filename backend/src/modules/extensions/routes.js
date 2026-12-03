@@ -11,6 +11,7 @@ import { listRisks, evaluatePriceRisk } from '../risks/service.js';
 import { normalizeRow } from '../../data/writer.js';
 import { saveThresholdAndReevaluate } from '../collection/service.js';
 import { validateQuote, assertNoDuplicate, approveQuote, toPriceView } from '../market-price/service.js';
+import { config } from '../../config.js';
 
 function asId(value) { return String(value); }
 
@@ -41,8 +42,9 @@ function fallback(kind, key, error, snapshot) {
   return unavailable(kind, key, error?.message || error);
 }
 
-export function extensionRoutes(repository, maintenanceGate) {
+export function extensionRoutes(repository, maintenanceGate, auditOperation = async()=>{}) {
   const router = Router();
+  const mayPersistObservation = req => !(config.allDepotsVisible && req.user.role === '粮库管理员');
   const tracked = handler => asyncRoute((req, res) => maintenanceGate
     ? maintenanceGate.runBackground(() => handler(req, res), { rejectDuringRestore: true }) : handler(req, res));
   const implemented = {
@@ -71,6 +73,7 @@ export function extensionRoutes(repository, maintenanceGate) {
       // 阈值保存与告警重算在同一事务：任一失败整批回滚，避免"阈值已改、告警未更新"的不一致。
       // 仅用最新有效且未过期样本重算；保留原告警的触发阈值快照。接口响应结构不变。
       await saveThresholdAndReevaluate(repository, record, { existing: !!existing });
+      await auditOperation('depot.threshold_changed',req.user,{depot_id:depotId,before:existing?toThresholdView(existing):null,after:toThresholdView(record)});
       ok(res, toThresholdView(record));
     }),
     'get /monitoring/latest': asyncRoute(async (req, res) => {
@@ -95,7 +98,7 @@ export function extensionRoutes(repository, maintenanceGate) {
       if (!depots.length) throw new HttpError(404, '粮库不存在');
       const items = [];
       for (const depot of depots) {
-        try { const observation=await fetchWeather(depot);items.push(await observeExternal(repository,'weather',depot,observation)); }
+        try { const observation=await fetchWeather(depot);items.push(mayPersistObservation(req)?await observeExternal(repository,'weather',depot,observation):observation); }
         catch (error) { items.push(fallback('weather', { depot_id: asId(depot.depot_id) }, error, snapshot)); }
       }
       const result = req.query.depot_id ? items[0] : { items };
@@ -113,7 +116,7 @@ export function extensionRoutes(repository, maintenanceGate) {
         // 内部路线编号 → 起终点粮库 → 经纬度 → 高德规划（适配层内部完成）。
         const startDepot = findDepot(snapshot, route.start_depot_id);
         const endDepot = findDepot(snapshot, route.end_depot_id);
-        try { const observation=await fetchTraffic(route,{startDepot,endDepot,refresh});items.push(await observeExternal(repository,'traffic',route,observation)); }
+        try { const observation=await fetchTraffic(route,{startDepot,endDepot,refresh});items.push(mayPersistObservation(req)?await observeExternal(repository,'traffic',route,observation):observation); }
         catch (error) { items.push(fallback('traffic', { route_id: asId(route.route_id) }, error, snapshot)); }
       }
       const result = req.query.route_id ? items[0] : { items };
@@ -143,8 +146,9 @@ export function extensionRoutes(repository, maintenanceGate) {
     // ---- 3号新接口：统一风险 ----
     'get /risks': tracked(async (req, res) => {
       const snapshot = await repository.getSnapshot();
-      await refreshRiskSources(repository,snapshot,{external:req.query.refresh==='1'});
-      const updated=await repository.getSnapshot();
+      const persist=mayPersistObservation(req);
+      if(persist)await refreshRiskSources(repository,snapshot,{external:req.query.refresh==='1'});
+      const updated=persist?await repository.getSnapshot():snapshot;
       ok(res, { ...listRisks(updated, req.query),source_status:riskSourceStatus(repository,updated), data_mode: repository.mode });
     }),
 
@@ -163,7 +167,12 @@ export function extensionRoutes(repository, maintenanceGate) {
       const threshold = (snapshot.warehouseThresholds || []).find(row => asId(row.warehouse_id) === asId(warehouse.warehouse_id));
       ok(res, threshold ? toWarehouseThresholdView(threshold) : { configured: false, warehouse_id: asId(warehouse.warehouse_id) });
     }),
-    'put /warehouses/:id/thresholds':asyncRoute(async(req,res)=>ok(res,await saveWarehouseThreshold(repository,req.params.id,req.body,req.user))),
+    'put /warehouses/:id/thresholds':asyncRoute(async(req,res)=>{
+      let before;
+      const after=await saveWarehouseThreshold(repository,req.params.id,req.body,req.user,{onChange:old=>{before=old;}});
+      await auditOperation('warehouse.threshold_changed',req.user,{warehouse_id:req.params.id,reason:req.body.reason.trim(),before,after});
+      ok(res,after);
+    }),
     'post /warehouses/:id/iot':asyncRoute(async(req,res)=>ok(res,await saveWarehouseSample(repository,req.params.id,req.body)))
   };
   for (const endpoint of apiDefinitions.filter(item => item.extension)) {

@@ -63,18 +63,36 @@ test('未配置阈值时仓房监测标记configured=false', () => {
   });
   assert.equal(result.configured, false);
   assert.equal(result.threshold, null);
+  assert.equal(result.monitoring_state, 'not_ready');
+  assert.deepEqual(result.monitoring_reasons, ['阈值未配置','暂无有效采样']);
   assert.deepEqual(result.active_alarms, []);
 });
 
+test('停用但有库存仍须监测，缺失温湿度不视作零，旧采样单列超时',()=>{
+  const warehouse={warehouse_id:'9',depot_id:'2',status:'停用'};
+  const snapshot={inventories:[{warehouse_id:'9',stock_quantity:9000}],iot:[
+    {iot_id:'1',warehouse_id:'9',temperature:20,humidity:50,collect_time:new Date(NOW-25*3600000).toISOString()},
+    {iot_id:'2',warehouse_id:'9',temperature:null,humidity:50,collect_time:new Date(NOW).toISOString()}
+  ]};
+  const monitored=buildWarehouseMonitoring({warehouse,threshold,snapshot,now:NOW});
+  assert.equal(monitored.stock_quantity,9000);
+  assert.equal(monitored.monitoring_state,'not_ready');
+  assert.equal(monitored.temperature_status,'stale');
+  assert.deepEqual(monitored.monitoring_reasons,['采样超时，数据已过期']);
+  assert.equal(buildWarehouseMonitoring({warehouse,threshold,snapshot:{},now:NOW}).monitoring_state,'not_required');
+});
+
 test('粮价涨跌阈值触发中性提示，不下买卖指令', () => {
-  const up = evaluatePriceRisk({ depotId: '1', materialName: '小麦', changeRate: 0.06, price: 2680, baseline: 2530 });
+  const time = {collectTime:'2026-12-02T08:00:00Z',now:'2026-12-02T10:00:00Z'};
+  const up = evaluatePriceRisk({ ...time, depotId: '1', materialName: '小麦', changeRate: 0.06, price: 2680, baseline: 2530 });
   assert.ok(up);
   assert.match(up.advice, /关注采购成本/);
   assert.doesNotMatch(up.advice, /卖出|买入/);
-  const down = evaluatePriceRisk({ depotId: '1', materialName: '稻谷', changeRate: -0.06, price: 3000, baseline: 3190 });
+  const down = evaluatePriceRisk({ ...time, depotId: '1', materialName: '稻谷', changeRate: -0.06, price: 3000, baseline: 3190 });
   assert.ok(down);
   assert.match(down.advice, /结合库存评估/);
-  assert.equal(evaluatePriceRisk({ depotId: '1', materialName: '小麦', changeRate: 0.01, price: 2530, baseline: 2505 }), null);
+  assert.equal(evaluatePriceRisk({ ...time, depotId: '1', materialName: '小麦', changeRate: 0.01, price: 2530, baseline: 2505 }), null);
+  assert.equal(evaluatePriceRisk({ ...time, collectTime:null, depotId:'1', changeRate:0.06, price:2680, baseline:2530 }),null);
 });
 
 test('粮价无可比基准、基准为零或数据过期时不计算涨跌幅', () => {

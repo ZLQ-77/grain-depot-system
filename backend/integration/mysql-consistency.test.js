@@ -114,8 +114,14 @@ test('2号：并发幂等、容量双向、预检查、回滚与作废审计', a
     const disabled = await call('dispatcher', 'POST', '/transfers', {
       source_inventory_id: '1', target_warehouse_id: reserve2.warehouse_id, quantity: '10.00', request_id: 'trf-precheck-001'
     });
-    assert.equal(disabled.status, 200, '建草稿不检查接收条件');
-    const blocked = await call('dispatcher', 'POST', `/transfers/${disabled.data.data.transfer_id}/dispatch`);
+    assert.equal(disabled.status, 409, '目标停用时不能新建草稿');
+    await admin.execute("UPDATE t_warehouse SET status='正常' WHERE warehouse_id=?", [reserve2.warehouse_id]);
+    const draft = await call('dispatcher', 'POST', '/transfers', {
+      source_inventory_id: '1', target_warehouse_id: reserve2.warehouse_id, quantity: '10.00', request_id: 'trf-precheck-001'
+    });
+    assert.equal(draft.status, 200);
+    await admin.execute("UPDATE t_warehouse SET status='停用' WHERE warehouse_id=?", [reserve2.warehouse_id]);
+    const blocked = await call('dispatcher', 'POST', `/transfers/${draft.data.data.transfer_id}/dispatch`);
     assert.equal(blocked.status, 409);
     assert.match(blocked.data.message, /目标仓房当前状态/);
     assert.equal(Number((await stock(1)).stock_quantity), 8000, '预检查失败不得扣库存');

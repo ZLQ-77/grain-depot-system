@@ -127,18 +127,14 @@ export function pager(data, onPage) {
   return box;
 }
 
-// 把 datetime-local 的值转成带 +08:00 的 ISO8601（按浏览器本地时区生成）
+// 业务表单的 datetime-local 按北京时间录入。
 export function toISO8601(localValue) {
   if (!localValue) return '';
-  const d = new Date(localValue);
-  const pad = n => String(n).padStart(2, '0');
-  const offset = -d.getTimezoneOffset();
-  const sign = offset >= 0 ? '+' : '-';
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${sign}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)}`;
+  return `${localValue}${localValue.length === 16 ? ':00' : ''}+08:00`;
 }
 
 export function nowLocal() {
-  const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000);
+  const d = new Date(Date.now() + 8 * 3600000);
   return d.toISOString().slice(0, 16);
 }
 
@@ -152,8 +148,10 @@ export function newRequestId() {
 // 时间展示：后端返回带时区的 ISO8601（如 ...Z），转成北京时间字符串再显示
 export function fmtTime(value) {
   if (!value) return '—';
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleString('zh-CN', { hour12: false });
+  const stamp = typeof value === 'string' && /^\d{4}-\d\d-\d\d[ T]\d\d:\d\d(?::\d\d)?$/.test(value)
+    ? toISO8601(value.replace(' ', 'T')) : value;
+  const d = new Date(stamp);
+  return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hourCycle: 'h23' });
 }
 
 // 统一错误提示：按 2 号 HANDOFF-02.md 的建议翻译状态码

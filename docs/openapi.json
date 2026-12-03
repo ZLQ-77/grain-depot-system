@@ -6609,6 +6609,19 @@
                 "out"
               ]
             }
+          },
+          {
+            "name": "time_basis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "business",
+                "effective"
+              ],
+              "description": "日期筛选依据：默认业务发生时间；effective 为库存生效时间"
+            }
           }
         ],
         "responses": {
@@ -7657,7 +7670,7 @@
           }
         },
         "x-owner": "3号",
-        "x-permission": "threshold:write",
+        "x-permission": "environment-threshold:write",
         "x-implementation": "implemented",
         "requestBody": {
           "required": true,
@@ -8718,6 +8731,19 @@
                 "out"
               ]
             }
+          },
+          {
+            "name": "time_basis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "business",
+                "effective"
+              ],
+              "description": "日期筛选依据：默认业务发生时间；effective 为库存生效时间"
+            }
           }
         ],
         "responses": {
@@ -8888,6 +8914,19 @@
                 "in",
                 "out"
               ]
+            }
+          },
+          {
+            "name": "time_basis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "business",
+                "effective"
+              ],
+              "description": "日期筛选依据：默认业务发生时间；effective 为库存生效时间"
             }
           }
         ],
@@ -9679,7 +9718,8 @@
               "enum": [
                 "正常",
                 "维护中",
-                "停用"
+                "停用",
+                "停止入库"
               ]
             }
           }
@@ -14091,7 +14131,7 @@
         "x-implementation": "implemented"
       },
       "put": {
-        "summary": "设置仓房温湿度阈值",
+        "summary": "设置本库仓房温湿度阈值",
         "operationId": "put_warehouses__id__thresholds",
         "security": [
           {
@@ -14222,14 +14262,14 @@
           }
         },
         "x-owner": "3号",
-        "x-permission": "threshold:write",
+        "x-permission": "environment-threshold:write",
         "x-implementation": "implemented",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EnvironmentThresholdWrite"
+                "$ref": "#/components/schemas/WarehouseThresholdWrite"
               }
             }
           }
@@ -16506,7 +16546,8 @@
             "enum": [
               "正常",
               "维护中",
-              "停用"
+              "停用",
+              "停止入库"
             ]
           },
           "remark": {
@@ -16546,7 +16587,8 @@
             "enum": [
               "正常",
               "维护中",
-              "停用"
+              "停用",
+              "停止入库"
             ]
           },
           "remark": {
@@ -16641,6 +16683,12 @@
           "remark": {
             "type": "string",
             "maxLength": 200
+          },
+          "source_depot_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "target_depot_id": {
+            "$ref": "#/components/schemas/Id"
           }
         },
         "required": [
@@ -16745,12 +16793,30 @@
             "enum": [
               "正常",
               "维护中",
+              "停止入库",
               "停用"
             ]
           },
           "remark": {
             "type": "string",
             "nullable": true
+          },
+          "stock_quantity": {
+            "type": "number"
+          },
+          "monitoring_state": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "not_ready",
+              "not_required"
+            ]
+          },
+          "monitoring_reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "update_time": {
             "$ref": "#/components/schemas/Timestamp"
@@ -16770,6 +16836,44 @@
           "total_capacity",
           "status",
           "update_time"
+        ]
+      },
+      "WarehouseThresholdWrite": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "temperature_min": {
+            "type": "number",
+            "minimum": -60,
+            "maximum": 100
+          },
+          "temperature_max": {
+            "type": "number",
+            "minimum": -60,
+            "maximum": 100
+          },
+          "humidity_min": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "humidity_max": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "temperature_min",
+          "temperature_max",
+          "humidity_min",
+          "humidity_max",
+          "reason"
         ]
       },
       "BackupMetadata": {
@@ -17002,6 +17106,26 @@
             "items": {
               "$ref": "#/components/schemas/Alarm"
             }
+          },
+          "stock_quantity": {
+            "type": "number"
+          },
+          "monitoring_state": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "not_ready",
+              "not_required"
+            ]
+          },
+          "monitoring_reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sample_timeout_hours": {
+            "type": "number"
           }
         }
       },
@@ -17095,6 +17219,14 @@
           "change_rate": {
             "type": "number",
             "nullable": true
+          },
+          "freshness": {
+            "type": "string",
+            "enum": [
+              "fresh",
+              "stale",
+              "unknown"
+            ]
           }
         }
       },

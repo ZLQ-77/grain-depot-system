@@ -51,7 +51,7 @@ export async function createUser(repository,body) {
     throw error;
   }
 }
-export async function updateUser(repository,id,body,actor) {
+export async function updateUser(repository,id,body,actor,{onBefore}={}) {
   writable(repository);
   const upgraded=await repository.hasFoundation?.();
   if(String(actor.user_id)===id && ((body.status&&body.status!=='正常') || (body.role && body.role!=='系统管理员')))
@@ -76,6 +76,7 @@ export async function updateUser(repository,id,body,actor) {
     let access={};
     if(upgraded){const [depots]=await connection.execute('SELECT depot_id FROM t_user_depot_access WHERE user_id=?',[id]);const [dispatch]=await connection.execute('SELECT enabled FROM t_user_dispatch_access WHERE user_id=?',[id]);access={depot_id:depots.length?String(depots[0].depot_id):null,dispatch_enabled:!!dispatch[0]?.enabled};}
     await connection.commit();
+    onBefore?.(rows[0]);
     return publicUser({...updated[0],...access});
   } catch(error) {await connection.rollback();throw error;}
   finally {connection.release();}

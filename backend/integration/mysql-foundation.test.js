@@ -15,6 +15,7 @@ import {observeExternal,refreshRiskSources,riskSourceStatus} from '../src/module
 import {migrateDatabase} from '../scripts/migration-lib.js';
 import {upgradeFoundation} from '../scripts/foundation-lib.js';
 import {upgradeOperations} from '../scripts/operations-lib.js';
+import {upgradeMarket} from '../scripts/market-upgrade.js';
 
 test('1号：三点位多仓迁移、旧库存保留、权限隔离、仓房容量与备份还原',async()=>{
  const {database,connectionLimit,...options}=config.db;
@@ -35,6 +36,7 @@ test('1号：三点位多仓迁移、旧库存保留、权限隔离、仓房容�
   const migration=await upgradeFoundation(db,{backup:false,log:()=>{}});assert.equal(migration.applied,true);
   assert.equal((await upgradeFoundation(db,{backup:false,log:()=>{}})).applied,false);
   await upgradeOperations(db,{log:()=>{}});
+  await upgradeMarket(db,{log:()=>{}});
   const [after]=await db.query('SELECT inventory_id,stock_quantity,available_quantity FROM t_grain_inventory ORDER BY inventory_id');assert.deepEqual(after,before);
   const [depots]=await db.query('SELECT depot_name,area_code FROM t_grain_depot ORDER BY depot_id');
   assert.deepEqual(depots.map(d=>d.depot_name),['武汉粮库','宜昌粮库','襄阳粮库']);
@@ -55,13 +57,41 @@ test('1号：三点位多仓迁移、旧库存保留、权限隔离、仓房容�
   for(const who of ['keeper','dispatcher'])assert.equal((await call(who,'GET','/system/backups')).status,403);
   const warehouses=(await call('admin','GET','/warehouses?depot_id=1')).data.items;
   const reserve=warehouses.find(w=>w.warehouse_code==='RESERVE-1');
+  const occupied=warehouses.find(w=>w.stock_quantity>0);
+  const warehouseUpdate=row=>({warehouse_code:row.warehouse_code,warehouse_name:row.warehouse_name,total_capacity:String(row.total_capacity)});
+  const warehouseThreshold={temperature_min:5,temperature_max:30,humidity_min:30,humidity_max:70,reason:'验收夹具，非储粮标准'};
+  assert.equal((await call('admin','PUT','/warehouses/'+occupied.warehouse_id,{...warehouseUpdate(occupied),status:'停用'})).status,409);
+  assert.equal((await call('admin','PUT','/warehouses/'+reserve.warehouse_id+'/thresholds',warehouseThreshold)).status,403);
+  assert.equal((await call('keeper','PUT','/warehouses/'+reserve.warehouse_id+'/thresholds',warehouseThreshold)).status,200);
+  assert.equal((await call('keeper','GET','/warehouses/'+reserve.warehouse_id)).data.monitoring_state,'not_ready');
+  const previousShared=config.allDepotsVisible;
+  try {
+   config.allDepotsVisible=true;
+   const other=(await call('keeper','GET','/warehouses?depot_id=2')).data.items[0];
+   assert.equal(other.depot_id,'2');
+   assert.equal((await call('keeper','PUT','/warehouses/'+other.warehouse_id+'/thresholds',warehouseThreshold)).status,403);
+   assert.equal((await call('keeper','POST','/stock-flows',{inventory_id:'3',flow_type:'out',quantity:'1',operation_time:new Date().toISOString(),request_id:'shared-write-denied'})).status,403);
+  } finally {config.allDepotsVisible=previousShared;}
   const inventory=await call('admin','POST','/inventories',{depot_id:'1',warehouse_id:reserve.warehouse_id,material_id:'1'});assert.equal(inventory.status,200);assert.equal(inventory.data.warehouse_id,reserve.warehouse_id);
   assert.equal((await call('admin','PUT','/warehouses/'+reserve.warehouse_id,{warehouse_code:reserve.warehouse_code,warehouse_name:'2号仓',total_capacity:'999999'})).status,409);
   assert.equal((await call('admin','POST','/depots',{depot_code:'EXTRA',depot_name:'额外点位',area_code:'420100',longitude:114,latitude:30,total_capacity:'1'})).status,409);
   assert.equal((await call('keeper','POST','/stock-flows',{inventory_id:'1',flow_type:'in',quantity:'3000',operation_time:new Date().toISOString(),request_id:'warehouse-over-001'})).status,409);
+  const occupiedId=(await call('admin','GET','/warehouses/'+occupied.warehouse_id)).data.inventory[0].inventory_id;
+  assert.equal((await call('admin','PUT','/warehouses/'+occupied.warehouse_id,{...warehouseUpdate(occupied),status:'停止入库'})).status,200);
+  assert.ok((await call('keeper','GET','/warehouses?status=停止入库')).data.items.some(row=>row.warehouse_id===occupied.warehouse_id));
+  assert.equal((await call('keeper','POST','/stock-flows',{inventory_id:occupiedId,flow_type:'in',quantity:'1',operation_time:new Date().toISOString(),request_id:'warehouse-no-in-001'})).status,409);
+  assert.equal((await call('keeper','POST','/warehouses/'+occupied.warehouse_id+'/iot',{device_code:'QA-STATUS',temperature:24,humidity:50})).status,200);
+  assert.equal((await call('keeper','POST','/stock-flows',{inventory_id:occupiedId,flow_type:'out',quantity:'1',operation_time:new Date().toISOString(),request_id:'warehouse-allow-out-001'})).status,200);
+  assert.equal((await call('admin','PUT','/warehouses/'+occupied.warehouse_id,{...warehouseUpdate(occupied),status:'正常'})).status,200);
   const assignment=await call('admin','PUT','/users/2/depot-access',{depot_id:'2'});assert.equal(assignment.status,200);
   assert.equal((await call('keeper','GET','/depots')).data.items[0].depot_id,'2');
+  assert.equal((await call('dispatcher','POST','/transfers',{source_inventory_id:'1',source_depot_id:'1',target_warehouse_id:reserve.warehouse_id,target_depot_id:'2',quantity:'1',request_id:'transfer-wrong-depot'})).status,400);
   assert.equal((await call('dispatcher','POST','/transfers',{source_inventory_id:'1',target_warehouse_id:reserve.warehouse_id,quantity:'1',request_id:'transfer-test-001'})).status,200);
+  assert.equal((await call('admin','PUT','/warehouses/'+reserve.warehouse_id,{...warehouseUpdate(reserve),status:'停用'})).status,409);
+  const audit=(await call('admin','GET','/system/operations')).data.items;
+  assert.ok(audit.some(item=>item.event==='warehouse.threshold_changed'&&item.actor==='keeper'&&item.reason===warehouseThreshold.reason));
+  assert.ok(audit.some(item=>item.event==='user.depot_access_changed'&&item.after==='2'));
+  assert.ok(audit.some(item=>item.event==='warehouse.status_changed'&&item.before==='正常'&&item.after==='停止入库'));
   const registration=await fetch(base+'/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'new_dispatch',real_name:'新注册',password:'TestPass123!',confirm_password:'TestPass123!'})});assert.equal(registration.status,200);
   const pendingNew=await repo.findUser('new_dispatch');assert.equal(pendingNew.status,'待审核');assert.equal((await call('admin','POST','/users/'+pendingNew.user_id+'/review',{action:'approve'})).status,200);
   tokens.new=await login('new_dispatch');const request={source_inventory_id:'1',target_warehouse_id:reserve.warehouse_id,quantity:'1',request_id:'new-transfer-001'};

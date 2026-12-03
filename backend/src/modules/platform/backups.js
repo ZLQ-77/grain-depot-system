@@ -72,7 +72,7 @@ export function createBackupStore(repository,directory){
    return {restored:true,backup_id:id,before_restore_id:automatic.backup_id,relogin_required:true,...(audit_warning?{audit_warning}:{})};
   }catch(e){await audit('backup.restore_failed',actor,{backup_id:id,code:e.status||e.code||'ERROR'});throw e;}finally{connection.release();}
  }
- return {create,restore,load,
+ return {create,restore,load,audit,
   async list(){await ensure();const names=(await readdir(directory)).filter(n=>/^snapshot-[a-f0-9-]+\.meta\.json$/.test(n));const items=[];for(const name of names)items.push(JSON.parse(await readFile(join(directory,name),'utf8')));return items.sort((a,b)=>b.created_at.localeCompare(a.created_at));},
   async events(){await ensure();try{return(await readFile(join(directory,'operations.jsonl'),'utf8')).trim().split('\n').filter(Boolean).slice(-100).reverse().map(JSON.parse);}catch(e){if(e.code==='ENOENT')return[];throw e;}}
  };

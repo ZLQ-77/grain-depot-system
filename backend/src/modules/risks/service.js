@@ -3,6 +3,7 @@ import {isLegacyDepotTemperatureAlarm} from '../alarms/service.js';
 // 收拢四类风险：仓房温湿度（alarms）、天气、路况、粮价；统一字段给5号页面、6号大屏/报表用。
 // 1号约定：risk_id、kind、depot_id、warehouse_id可空、severity、status、triggered_at、updated_at、source、message、advice、依据。
 import { HttpError } from '../../shared/http.js';
+import { PRICE_FRESH_MS } from '../market-price/service.js';
 
 export const RISK_KINDS = Object.freeze(['temperature', 'humidity', 'stock', 'weather', 'traffic', 'price']);
 
@@ -82,7 +83,6 @@ function riskFromSnapshot(record, depotId) {
 // - 只比较"同品种、同等级、同单位、同来源"的可比价格；以上一有效报价为基准并显示基准时间。
 // - 无可比基准、基准为零、数据过期时不计算涨跌幅，不产生价格风险。
 // - 建议措辞中性：提示关注采购成本、结合库存评估，不下买卖指令、不自动交易。
-const PRICE_FRESH_MS = 7 * 24 * 3600 * 1000; // 报价有效期：7天，超过视为过期数据。
 
 function priceComparability(price) {
   const material = price.material || {};
@@ -114,7 +114,7 @@ export function evaluatePriceRisk({
   const collectMs = collectTime ? Date.parse(collectTime) : NaN;
   const baselineMs = baselineTime ? Date.parse(baselineTime) : NaN;
   const nowMs = Date.parse(now);
-  if (Number.isFinite(collectMs) && Number.isFinite(nowMs) && nowMs - collectMs > PRICE_FRESH_MS) return null;
+  if (!Number.isFinite(collectMs) || !Number.isFinite(nowMs) || collectMs > nowMs || nowMs - collectMs > PRICE_FRESH_MS) return null;
   if (Number.isFinite(baselineMs) && Number.isFinite(nowMs) && nowMs - baselineMs > PRICE_FRESH_MS * 2) return null;
   // 基准晚于当前报价说明基准口径不对，不计算。
   if (Number.isFinite(collectMs) && Number.isFinite(baselineMs) && baselineMs >= collectMs) return null;

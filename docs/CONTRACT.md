@@ -75,7 +75,7 @@ POST /api/stock-flows示例：
 ```
 request_id为8至64位字母数字下划线或连字符，前端每次新业务生成、重试沿用。相同request_id且相同业务返回原记录且不重复扣库，内容不同返回409。以当前登录用户为经办人；请求中不含operator_user_id。
 成功data为StockFlow：flow_id、inventory_id、depot_id、material_id、flow_type、quantity、before_stock、after_stock、before_available、after_available、operation_time、operator_user_id、operator_name、request_id、remark、created_at。
-流水筛选depot_id、material_id、flow_type、start_time、end_time及分页。
+流水筛选 `depot_id`、`material_id`、`flow_type`、`start_time`、`end_time` 及分页。`operation_time` 为业务发生时间，`created_at` 为流水入账时间（现有写入流程的库存生效时间）；历史数据保持原样。默认按 `created_at DESC, flow_id DESC` 排序。流水及流水报表（含 CSV）可传 `time_basis=effective` 按库存生效时间筛选；省略或传 `business` 保持业务时间筛选。区间为 `[start_time, end_time)`，网页输入及导出显示北京时间。
 
 库存行锁/条件原子更新和流水写入使用同一连接同一事务；入库增加库存与可用量，出库同时扣减且不得超过可用量。storage_capacity随实物数量同步变更，不作为另一个任意可编辑数值。容量总和校验须避免并发超库容：统一先锁粮库行，再锁库存行。
 
@@ -123,7 +123,7 @@ GET /monitoring/latest返回MonitoringLatest分页列表：depot_id、latest_iot
 固定CSV列：
 - 库存（在库明细）：粮库编码、粮库名称、仓房编码、仓房名称、物资编码、物资名称、库存吨数、可用吨数、最低库存吨数、是否低库存、库存更新时间。
 - 在途调拨：调拨单号、业务编号、调出粮库、调出仓房、调入粮库、调入仓房、品种、在途吨数、状态、发运时间。
-- 流水：流水编号、粮库名称、物资名称、类型、业务类别、数量吨数、变更前库存、变更后库存、业务时间、经办人、备注。
+- 流水：流水编号、粮库名称、物资名称、类型、业务类别、数量吨数、变更前库存、变更后库存、业务发生时间（北京时间）、经办人、备注、库存生效时间（北京时间）。
 - 告警：事件编号、粮库名称、物资名称（环境告警留空）、类别、触发值、最新值、下限快照、上限快照、状态、触发时间、最近检测时间、恢复时间。
 
 ## GIS 调拨运输与统一预警展示

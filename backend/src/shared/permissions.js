@@ -2,7 +2,7 @@ import { HttpError } from './http.js';
 const common = ['data:read','gis:read','stock-flow:read','threshold:read','monitoring:read','alarm:read','report:read','report:export','contract:read','stocktake:read','transfer:read'];
 export const ROLE_PERMISSIONS = Object.freeze({
   '系统管理员': Object.freeze([...common,'user:read','user:write','master:write','inventory:initialize','threshold:write','logistics:write','warehouse:write','backup:read','backup:create','backup:restore']),
-  '粮库管理员': Object.freeze([...common,'stock-flow:create','collection:create','stocktake:create','stocktake:confirm','transfer:receive','logistics:write']),
+  '粮库管理员': Object.freeze([...common,'stock-flow:create','collection:create','environment-threshold:write','stocktake:create','stocktake:confirm','transfer:receive','logistics:write']),
   '调度员': Object.freeze([...common,'transfer:create','transfer:dispatch'])
 });
 export function permissionsFor(role) { return Object.hasOwn(ROLE_PERMISSIONS,role) ? [...ROLE_PERMISSIONS[role]] : []; }

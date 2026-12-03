@@ -2,7 +2,7 @@
 // 三类报表（库存/流水/告警）共用同一套：筛选表单 + summary + 表格 + 分页 + CSV 导出。
 // 筛选口径与后端完全一致，CSV 用同一份筛选参数，只去掉 page/page_size。
 import { api } from '../../shared/api.js';
-import { h, field, table, pager, params, readForm, options, toISO8601, fail } from '../master/common.js';
+import { h, field, table, pager, params, readForm, options, toISO8601, fmtTime, fail } from '../master/common.js';
 
 export const pages = [{ id: 'reports', label: '统计报表', view: 'report:read', file: '/pages/reports/index.js' }];
 
@@ -40,11 +40,11 @@ const REPORTS = {
   'stock-flows': {
     label: '出入库流水报表',
     endpoint: '/reports/stock-flows',
-    filters: [['depot_id', '粮库'], ['material_id', '品种'], ['flow_type', '类型'], ['start_time', '开始时间'], ['end_time', '结束时间']],
+    filters: [['depot_id', '粮库'], ['material_id', '品种'], ['flow_type', '类型'], ['time_basis', '日期筛选依据'], ['start_time', '开始时间（北京时间）'], ['end_time', '结束时间（北京时间，不含）']],
     columns: [
       ['depot_name', '粮库'], ['material_name', '品种'], ['flow_type_text', '类型'], ['business_category', '业务类别'],
       ['quantity', '数量/吨'], ['before_stock', '变更前'], ['after_stock', '变更后'],
-      ['operator_name', '经办人'], ['operation_time_text', '业务时间']
+      ['operator_name', '经办人'], ['operation_time_text', '业务发生时间'], ['effective_time_text', '库存生效时间']
     ],
     summary: [
       ['in_quantity', '对外入库/吨'], ['out_quantity', '对外出库/吨'], ['net_quantity', '对外净变动/吨'],
@@ -67,6 +67,7 @@ const REPORTS = {
   }
 };
 const FILTER_LABELS = {
+  time_basis: label => field(label, 'time_basis', { tag: 'select', options: [['effective', '库存生效时间'], ['business', '业务发生时间']] }),
   depot_id: label => field(label, 'depot_id', { tag: 'select', options: [['', '全部']] }),
   warehouse_id: label => field(label, 'warehouse_id', { tag: 'select', options: [['', '全部']] }),
   material_id: label => field(label, 'material_id', { tag: 'select', options: [['', '全部']] }),
@@ -195,9 +196,8 @@ export async function render(root, ctx) {
         business_category: r.business_category || '—',
         is_low_text: r.is_low === true ? '是' : '否',
         status_text: r.status === 'active' ? '活跃' : r.status === 'recovered' ? '已恢复' : '—',
-        operation_time_text: r.operation_time ? new Date(r.operation_time).toLocaleString('zh-CN', { hour12: false }) : '—',
-        triggered_at_text: r.triggered_at ? new Date(r.triggered_at).toLocaleString('zh-CN', { hour12: false }) : '—',
-        recovered_at_text: r.recovered_at ? new Date(r.recovered_at).toLocaleString('zh-CN', { hour12: false }) : '—'
+        operation_time_text: fmtTime(r.operation_time), effective_time_text: fmtTime(r.created_at),
+        triggered_at_text: fmtTime(r.triggered_at), recovered_at_text: fmtTime(r.recovered_at)
       }));
       listBox.replaceChildren(table(cfg.columns, rows));
       pagerBox.replaceChildren(pager(data, p => { state.page = p; load(); }));

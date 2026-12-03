@@ -6,8 +6,15 @@ import {verifyPassword} from '../../shared/password.js';
 import {normalizeRows,normalizeRow} from '../../data/writer.js';
 import {createBackupStore} from './backups.js';
 import {saveWarehouse} from './warehouses.js';
-export function platformRoutes(repository,auth,gate,{backupDirectory=fileURLToPath(new URL('../../../../.local-backups/system/',import.meta.url))}={}){
- const router=Router(),store=createBackupStore(repository,backupDirectory);
+import {buildWarehouseMonitoring} from '../warehouse-monitoring/service.js';
+export const defaultBackupDirectory=fileURLToPath(new URL('../../../../.local-backups/system/',import.meta.url));
+const monitoringView=(warehouse,snapshot)=>{
+ const threshold=snapshot.warehouseThresholds.find(row=>String(row.warehouse_id)===String(warehouse.warehouse_id));
+ const {stock_quantity,monitoring_state,monitoring_reasons}=buildWarehouseMonitoring({warehouse,threshold,snapshot});
+ return {...warehouse,stock_quantity,monitoring_state,monitoring_reasons};
+};
+export function platformRoutes(repository,auth,gate,{backupDirectory=defaultBackupDirectory,store=createBackupStore(repository,backupDirectory),auditOperation=async()=>{}}={}){
+ const router=Router();
  const ready=handler=>asyncRoute(async(req,res)=>{
   if(!repository.pool)throw new HttpError(503,'演示模式只读，此功能需要MySQL',{reason:'DEMO_READ_ONLY'});
   if(!await repository.hasFoundation())throw new HttpError(503,'请先执行 npm.cmd run db:migrate 完成多库多仓升级',{reason:'UPGRADE_REQUIRED'});
@@ -21,16 +28,22 @@ export function platformRoutes(repository,auth,gate,{backupDirectory=fileURLToPa
  }));
  router.get('/warehouses',ready(async(req,res)=>{
   const {depot_id,keyword,status}=req.query,page=Number(req.query.page||1),size=Number(req.query.page_size||20);
-  const rows=(await repository.getSnapshot()).warehouses.filter(w=>(!depot_id||String(w.depot_id)===depot_id)&&(!keyword||w.warehouse_name.includes(keyword)||w.warehouse_code.includes(keyword))&&(!status||w.status===status));
-  ok(res,{items:rows.slice((page-1)*size,page*size),total:rows.length,page,page_size:size,data_mode:repository.mode});
+  const snapshot=await repository.getSnapshot();
+  const rows=snapshot.warehouses.filter(w=>(!depot_id||String(w.depot_id)===depot_id)&&(!keyword||w.warehouse_name.includes(keyword)||w.warehouse_code.includes(keyword))&&(!status||w.status===status));
+  ok(res,{items:rows.slice((page-1)*size,page*size).map(row=>monitoringView(row,snapshot)),total:rows.length,page,page_size:size,data_mode:repository.mode});
  }));
  router.get('/warehouses/:id',ready(async(req,res)=>{
   const snapshot=await repository.getSnapshot(),warehouse=snapshot.warehouses.find(w=>String(w.warehouse_id)===req.params.id);
   if(!warehouse)throw new HttpError(404,'仓房不存在或不在访问范围');
-  ok(res,{...warehouse,inventory:snapshot.inventories.filter(i=>String(i.warehouse_id)===req.params.id)});
+  ok(res,{...monitoringView(warehouse,snapshot),inventory:snapshot.inventories.filter(i=>String(i.warehouse_id)===req.params.id)});
  }));
  router.post('/warehouses',ready(async(req,res)=>ok(res,await saveWarehouse(repository,null,req.body))));
- router.put('/warehouses/:id',ready(async(req,res)=>ok(res,await saveWarehouse(repository,req.params.id,req.body))));
+ router.put('/warehouses/:id',ready(async(req,res)=>{
+  let before;
+  const after=await saveWarehouse(repository,req.params.id,req.body,{onBefore:row=>{before=row;}});
+  if(before?.status!==after.status)await auditOperation('warehouse.status_changed',req.user,{warehouse_id:req.params.id,before:before?.status,after:after.status});
+  ok(res,after);
+ }));
  router.delete('/warehouses/:id',ready(async(req,res)=>{
   const [rows]=await repository.pool.execute('SELECT warehouse_id FROM t_warehouse WHERE warehouse_id=?',[req.params.id]);
   if(!rows.length)throw new HttpError(404,'仓房不存在');
@@ -44,16 +57,22 @@ export function platformRoutes(repository,auth,gate,{backupDirectory=fileURLToPa
   ok(res,{user_id:req.params.id,depot_id:rows.length?String(rows[0].depot_id):null});
  }));
  router.put('/users/:id/depot-access',ready(async(req,res)=>{
+  let previous;
   const c=await repository.pool.getConnection();try{await c.beginTransaction();
    const [users]=await c.execute('SELECT role FROM t_user WHERE user_id=? FOR UPDATE',[req.params.id]);if(!users.length)throw new HttpError(404,'用户不存在');if(users[0].role!=='粮库管理员')throw new HttpError(409,'仅粮库管理员需要分配所属粮库');
    const [depots]=await c.execute('SELECT depot_id FROM t_grain_depot WHERE depot_id=?',[req.body.depot_id]);if(!depots.length)throw new HttpError(404,'粮库不存在');
-   await c.execute('INSERT INTO t_user_depot_access(user_id,depot_id) VALUES(?,?) ON DUPLICATE KEY UPDATE depot_id=VALUES(depot_id)',[req.params.id,req.body.depot_id]);await c.commit();
-   ok(res,{user_id:req.params.id,depot_id:req.body.depot_id});
+  const [[access]]=await c.execute('SELECT depot_id FROM t_user_depot_access WHERE user_id=?',[req.params.id]);previous=access?.depot_id??null;
+  await c.execute('INSERT INTO t_user_depot_access(user_id,depot_id) VALUES(?,?) ON DUPLICATE KEY UPDATE depot_id=VALUES(depot_id)',[req.params.id,req.body.depot_id]);await c.commit();
   }catch(e){await c.rollback();throw e;}finally{c.release();}
+  await auditOperation('user.depot_access_changed',req.user,{user_id:req.params.id,before:previous,after:req.body.depot_id});
+  ok(res,{user_id:req.params.id,depot_id:req.body.depot_id});
  }));
  router.put('/users/:id/dispatch-access',ready(async(req,res)=>{
   const [rows]=await repository.pool.execute('SELECT role FROM t_user WHERE user_id=?',[req.params.id]);if(!rows.length)throw new HttpError(404,'用户不存在');if(rows[0].role!=='调度员')throw new HttpError(409,'仅调度员需要开通调拨办理权限');
-  await repository.pool.execute('INSERT INTO t_user_dispatch_access(user_id,enabled) VALUES(?,?) ON DUPLICATE KEY UPDATE enabled=VALUES(enabled)',[req.params.id,req.body.enabled?1:0]);ok(res,{user_id:req.params.id,enabled:req.body.enabled});
+  const [[access]]=await repository.pool.execute('SELECT enabled FROM t_user_dispatch_access WHERE user_id=?',[req.params.id]);
+  await repository.pool.execute('INSERT INTO t_user_dispatch_access(user_id,enabled) VALUES(?,?) ON DUPLICATE KEY UPDATE enabled=VALUES(enabled)',[req.params.id,req.body.enabled?1:0]);
+  await auditOperation('user.dispatch_access_changed',req.user,{user_id:req.params.id,before:Boolean(access?.enabled),after:req.body.enabled});
+  ok(res,{user_id:req.params.id,enabled:req.body.enabled});
  }));
  router.get('/system/backups',ready(async(req,res)=>ok(res,{items:await store.list()})));
  router.get('/system/operations',ready(async(req,res)=>ok(res,{items:await store.events()})));

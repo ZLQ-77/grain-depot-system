@@ -66,7 +66,7 @@ export function validateContract(endpoint,req,pathValues={}) {
         if(!Object.hasOwn(schema.properties,name)) fields[name]='不允许的字段';
         else if(!valid(value,schema.properties[name])) fields[name]='格式或范围不正确';
       }
-      if(endpoint.body==='EnvironmentThresholdWrite'){
+      if(['EnvironmentThresholdWrite','WarehouseThresholdWrite'].includes(endpoint.body)){
         if(body.temperature_min>body.temperature_max) fields.temperature_min='下限不得大于上限';
         if(body.humidity_min>body.humidity_max) fields.humidity_min='下限不得大于上限';
       }

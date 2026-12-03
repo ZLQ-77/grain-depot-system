@@ -217,7 +217,8 @@ export async function createStockFlow(repository, body, user) {
       const stock = Number(current.stock_quantity);
       const available = Number(current.available_quantity);
       if(current.warehouse_id){
-        if(!warehouseRow||warehouseRow.status!=='正常')throw new HttpError(409,'仓房不处于正常状态，不能办理出入库');
+        if(!warehouseRow||(warehouseRow.status!=='正常'&&!(warehouseRow.status==='停止入库'&&body.flow_type==='out')))
+          throw new HttpError(409,'当前仓房状态不允许办理该出入库操作');
         if(body.flow_type==='in'){const [[used]]=await connection.execute('SELECT COALESCE(SUM(stock_quantity),0) AS total FROM t_grain_inventory WHERE warehouse_id=?',[current.warehouse_id]);if(Number(used.total)+qty>Number(warehouseRow.total_capacity)+.000001)throw new HttpError(409,'超出仓房容量');}
       }
       if (body.flow_type === 'in') {
@@ -282,8 +283,9 @@ function flowFilter(filters) {
   if (filters.depot_id) { where.push('i.depot_id=?'); params.push(filters.depot_id); }
   if (filters.material_id) { where.push('i.material_id=?'); params.push(filters.material_id); }
   if (filters.flow_type) { where.push('f.flow_type=?'); params.push(filters.flow_type); }
-  if (filters.start_time) { where.push('f.operation_time>=?'); params.push(toDbDateTime(filters.start_time)); }
-  if (filters.end_time) { where.push('f.operation_time<?'); params.push(toDbDateTime(filters.end_time)); }
+  const timeColumn = filters.time_basis === 'effective' ? 'f.created_at' : 'f.operation_time';
+  if (filters.start_time) { where.push(`${timeColumn}>=?`); params.push(toDbDateTime(filters.start_time)); }
+  if (filters.end_time) { where.push(`${timeColumn}<?`); params.push(toDbDateTime(filters.end_time)); }
   return { clause: where.length ? ' WHERE ' + where.join(' AND ') : '', params };
 }
 
@@ -295,7 +297,7 @@ export async function queryStockFlows(repository, filters = {}) {
   const { clause, params } = flowFilter(filters);
   const select = await repository.hasFoundation?.() ? flowReportSelect : flowSelect;
   const [rows] = await repository.pool.execute(
-    select + clause + ' ORDER BY f.operation_time DESC,f.flow_id DESC', params);
+    select + clause + ' ORDER BY f.created_at DESC,f.flow_id DESC', params);
   return normalizeRows(rows);
 }
 
@@ -304,7 +306,7 @@ export async function listStockFlows(repository, query) {
   if (repository.mode !== 'mysql') return emptyPage(page, pageSize, repository.mode);
   const { clause, params } = flowFilter(query);
   const [rows] = await repository.pool.execute(
-    flowSelect + clause + ` ORDER BY f.operation_time DESC,f.flow_id DESC LIMIT ${pageSize} OFFSET ${offset}`, params);
+    flowSelect + clause + ` ORDER BY f.created_at DESC,f.flow_id DESC LIMIT ${pageSize} OFFSET ${offset}`, params);
   const [totals] = await repository.pool.execute(
     `SELECT COUNT(*) AS total FROM t_stock_flow f JOIN t_grain_inventory i ON i.inventory_id=f.inventory_id` + clause, params);
   return { items: normalizeRows(rows), total: Number(totals[0].total), page, page_size: pageSize };

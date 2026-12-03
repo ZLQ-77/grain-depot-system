@@ -99,6 +99,7 @@ export async function render(root, ctx) {
         ...r,
         status_text: badge(r.status),
         created_at_text: fmtTime(r.created_at),
+        confirmed_at_text: fmtTime(r.confirmed_at),
         difference_text: Number(r.difference_quantity) > 0
           ? `+${r.difference_quantity}` : String(r.difference_quantity ?? 0),
         __op: h('span', { class: 'row-actions' },
@@ -126,7 +127,7 @@ export async function render(root, ctx) {
         ['stocktake_id', '单号'], ['depot_name', '粮库'], ['warehouse_name', '仓房'],
         ['material_name', '品种'], ['book_quantity', '账面数'], ['actual_quantity', '实盘数'],
         ['difference_text', '差额'], ['status_text', '状态'], ['reason', '原因'],
-        ['created_by_name', '制单人'], ['created_at_text', '制单时间'], ['__op', '操作']
+        ['created_by_name', '制单人'], ['created_at_text', '制单时间（北京时间）'], ['confirmed_at_text', '确认时间（北京时间）'], ['__op', '操作']
       ], rows));
       pagerBox.replaceChildren(pager(data, p => { state.page = p; load(); }));
     } catch (error) { fail(ctx, error); }

@@ -1,5 +1,6 @@
 // 6号：所有 /export 共用的CSV导出器（BOM、转义、公式注入防护、条数上限）。
 import { HttpError } from '../../shared/http.js';
+import { toDbDateTime } from '../../data/writer.js';
 
 const MAX_ROWS = 10000;
 
@@ -51,9 +52,10 @@ export const COLUMNS = {
     { key: 'quantity', label: '数量吨数' },
     { key: 'before_stock', label: '变更前库存' },
     { key: 'after_stock', label: '变更后库存' },
-    { key: 'operation_time', label: '业务时间' },
+    { key: 'operation_time', label: '业务发生时间（北京时间）', format: value => value ? toDbDateTime(value) : '' },
     { key: 'operator_name', label: '经办人' },
     { key: 'remark', label: '备注' },
+    { key: 'created_at', label: '库存生效时间（北京时间）', format: value => value ? toDbDateTime(value) : '' },
   ],
   transit: [
     { key: 'transfer_id', label: '调拨单号' },

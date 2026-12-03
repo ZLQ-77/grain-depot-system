@@ -60,7 +60,7 @@ const pageOf = query => {
 // 只挑出筛选字段，page/page_size 不参与筛选
 const filters = query => {
   const out = {};
-  for (const key of ['depot_id','warehouse_id','material_id','flow_type','start_time','end_time','kind','status'])
+  for (const key of ['depot_id','warehouse_id','material_id','flow_type','start_time','end_time','time_basis','kind','status'])
     if (query[key]) out[key] = query[key];
   return out;
 };

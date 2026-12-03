@@ -9,6 +9,7 @@
 import { HttpError } from '../../shared/http.js';
 
 export const PRICE_NATURE = '公开市场参考价';
+export const PRICE_FRESH_MS = 7 * 24 * 3600 * 1000;
 export const AUDIT_STATUS = Object.freeze(['pending', 'approved', 'rejected']);
 const PRICE_TYPES = Object.freeze(['现货', '期货', '收购价', '批发价', '零售价']);
 
@@ -108,7 +109,7 @@ export function approveQuote(rows, record, reviewerId) {
 }
 
 // 视图输出：明确标注公开市场参考价与涨跌幅计算状态。
-export function toPriceView(row, material) {
+export function toPriceView(row, material, now = Date.now()) {
   const comparable = {
     grain_type: row.grain_type ?? material?.grain_type ?? null,
     grade: row.grade ?? material?.grade ?? null,
@@ -117,7 +118,10 @@ export function toPriceView(row, material) {
     price_type: row.price_type ?? null,
     region: row.region ?? null
   };
+  const observed = row.quote_date ? Date.parse(row.quote_date + 'T00:00:00+08:00') : Date.parse(row.collect_time);
+  const freshness = !Number.isFinite(observed) || observed > now ? 'unknown' : now - observed > PRICE_FRESH_MS ? 'stale' : 'fresh';
   return {
+    freshness,
     source:row.source||'',observed_at:row.quote_date||row.collect_time||null,status:row.audit_status||'pending',benchmark:row.baseline_price==null?'暂不可计算':String(row.baseline_price)+' '+String(row.unit||''),
     price_id: String(row.price_id),
     depot_id: row.depot_id == null ? null : String(row.depot_id),

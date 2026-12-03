@@ -81,7 +81,9 @@ export async function createStocktake(repository, body, user) {
         return { stocktake: normalizeRow(replayed[0]), replayed: true };
       }
       // 账面数以加锁后的库存为准，前端只能提交实盘数。
-      const { inventory } = await lockInventory(connection, body.inventory_id);
+      const { inventory, warehouse } = await lockInventory(connection, body.inventory_id);
+      if (warehouse?.status === '停用' && Number(inventory.stock_quantity) === 0)
+        throw new HttpError(409, '已退出使用且无库存的仓房不能新建盘存');
       const book = round2(inventory.stock_quantity);
       let result;
       try {
@@ -127,6 +129,8 @@ export async function confirmStocktake(repository, stocktakeId, user) {
       throw new HttpError(409, `账面库存已变化：制单时 ${bookAtCreate} 吨，当前 ${book} 吨，请重新盘存`);
 
     const actual = round2(record.actual_quantity);
+    if (warehouse?.status === '停用' && book === 0 && actual > 0)
+      throw new HttpError(409, '已退出使用的空仓不能增加库存，请先恢复仓房使用');
     const difference = round2(actual - book);
     let flowId = null;
     if (difference !== 0) {

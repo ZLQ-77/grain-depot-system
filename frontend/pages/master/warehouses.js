@@ -5,6 +5,7 @@
 // 注意：PUT /warehouses/{id} 不允许改所属粮库（后端会拒绝历史仓房迁移）， depot_id 只在新建时提交。
 import { api } from '../../shared/api.js';
 import { h, field, table, pager, params, readForm, fail, options } from './common.js';
+const statuses = [['正常','正常'], ['维护中','维护中'], ['停止入库','停止入库（保留监测、盘存和出库）'], ['停用','停用（退出使用）']];
 
 export async function render(root, ctx) {
   root.classList.add('warehouse-page');
@@ -16,7 +17,7 @@ export async function render(root, ctx) {
   } }, [
     field('粮库', 'depot_id', { tag: 'select', options: [['', '全部']] }),
     field('关键词', 'keyword', { attrs: { placeholder: '仓房名称 / 编码' } }),
-    field('状态', 'status', { tag: 'select', options: [['', '全部'], ['正常', '正常'], ['维护中', '维护中'], ['停用', '停用']] }),
+    field('状态', 'status', { tag: 'select', options: [['', '全部'], ...statuses] }),
     h('button', { type: 'submit', class: 'btn-primary', text: '查询' })
   ]);
 
@@ -52,7 +53,7 @@ export async function render(root, ctx) {
     field('仓房编码 *', 'warehouse_code', { attrs: { required: true, maxlength: 30, placeholder: '如 WH-01' } }),
     field('仓房名称 *', 'warehouse_name', { attrs: { required: true, maxlength: 100 } }),
     field('总库容/吨 *', 'total_capacity', { attrs: { required: true, pattern: '[0-9]+([.][0-9]{1,2})?', title: '最多两位小数' } }),
-    field('状态', 'status', { tag: 'select', options: [['正常', '正常'], ['维护中', '维护中'], ['停用', '停用']] }),
+    field('状态', 'status', { tag: 'select', options: statuses }),
     field('备注', 'remark', { attrs: { maxlength: 200 } }),
     h('button', { type: 'submit', class: 'btn-primary', text: '保存', disabled: ctx.mode === 'demo' }),
     h('button', { type: 'button', text: '取消编辑 / 新增', onclick: () => {
@@ -74,6 +75,9 @@ export async function render(root, ctx) {
       const data = await api('/warehouses?' + params({ ...readForm(filter), page: state.page, page_size: 20 }));
       const rows = data.items.map(r => ({
         ...r,
+        monitoring: r.monitoring_state==='not_ready' ? `监测未就绪：${(r.monitoring_reasons||[]).join('、')}`
+          : r.monitoring_state==='ready' ? '监测已就绪（不代表无告警）' : r.monitoring_state==='not_required' ? '已退出且无库存' : '未返回监测状态',
+        status_display: r.status==='停用'&&Number(r.stock_quantity)>0 ? '历史停用，仍有库存（请核查）' : r.status,
         depot_name: dn[String(r.depot_id)] || r.depot_id,
         __op: h('span', { class: 'row-actions' },
           ctx.can('warehouse:write') ? h('button', { type: 'button', text: '编辑', onclick: () => {
@@ -92,7 +96,7 @@ export async function render(root, ctx) {
       }));
       listBox.replaceChildren(table([
         ['warehouse_code', '编码'], ['warehouse_name', '仓房名称'], ['depot_name', '所属粮库'],
-        ['total_capacity', '总库容/吨'], ['status', '状态'], ['remark', '备注'],
+        ['total_capacity', '总库容/吨'], ['stock_quantity', '现存/吨'], ['status_display', '仓房状态'], ['monitoring', '监测状态'], ['remark', '备注'],
         ['update_time', '更新时间'], ['__op', '操作']
       ], rows));
       pagerBox.replaceChildren(pager(data, p => { state.page = p; load(); }));

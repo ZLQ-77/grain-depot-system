@@ -2,6 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
+import { fmtTime, toISO8601 } from '../../frontend/pages/master/common.js';
+test('流水和单据时间以北京时间录入、显示，UTC或数据库时间只转换一次',()=>{
+ assert.equal(toISO8601('2026-12-03T09:20'),'2026-12-03T09:20:00+08:00');
+ assert.equal(fmtTime('2026-12-03T01:20:00.000Z'),fmtTime('2026-12-03 09:20:00'));
+ assert.match(fmtTime('2026-12-03T01:20:00.000Z'),/09:20:00/);
+});
 class Element {
  constructor(tag){this.tagName=tag;this.nodeType=1;this.children=[];this.attributes={};}
  setAttribute(name,value){this.attributes[name]=value;}

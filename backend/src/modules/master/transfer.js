@@ -109,9 +109,18 @@ export async function getTransfer(repository, transferId) {
 const sameBusiness = (row, body, user) =>
   String(row.source_inventory_id) === String(body.source_inventory_id) &&
   String(row.target_warehouse_id) === String(body.target_warehouse_id) &&
+  sameDepots(row, body) &&
   Number(row.quantity) === Number(quantity(body.quantity)) &&
   (row.remark ?? '') === (body.remark ?? '') &&
   String(row.created_by) === String(user.user_id);
+
+const sameDepots = (row, body) => (!body.source_depot_id || String(row.source_depot_id) === body.source_depot_id) &&
+  (!body.target_depot_id || String(row.target_depot_id) === body.target_depot_id);
+
+async function lockTransferDepots(connection, sourceDepot, targetDepot) {
+  const ids = [...new Set([String(sourceDepot), String(targetDepot)])].sort((left, right) => BigInt(left) < BigInt(right) ? -1 : 1);
+  for (const id of ids) await connection.execute('SELECT depot_id FROM t_grain_depot WHERE depot_id=? FOR UPDATE', [id]);
+}
 
 export async function createTransfer(repository, body, user) {
   const qty = Number(quantity(body.quantity));
@@ -136,6 +145,14 @@ export async function createTransfer(repository, body, user) {
         throw new HttpError(409, '来源库存未关联仓房，请先在仓房库存中补齐后再办理调拨');
       if (String(source.warehouse_id) === String(body.target_warehouse_id))
         throw new HttpError(409, '调出与调入不能是同一仓房');
+      if (!sameDepots({source_depot_id:source.depot_id,target_depot_id:target.depot_id}, body))
+        throw new HttpError(400, '所选粮库与调出库存或调入仓房不匹配');
+      await lockTransferDepots(connection,source.depot_id,target.depot_id);
+      const { warehouse } = await lockInventory(connection, body.source_inventory_id);
+      if (!warehouse || !['正常','停止入库'].includes(warehouse.status))
+        throw new HttpError(409, '调出仓房状态不允许新建调拨');
+      const [[destination]] = await connection.execute('SELECT status FROM t_warehouse WHERE warehouse_id=?',[body.target_warehouse_id]);
+      if (!destination || destination.status !== '正常') throw new HttpError(409, '调入仓房不接收入库，不能新建调拨');
       let result;
       try {
         const [inserted] = await connection.execute(
@@ -172,7 +189,7 @@ const statusMessage = {
 
 // 发运前的接收条件预检查：只读，不加锁、不预留容量。
 // 目的是避免“目标仓早已停用/明显没容量还发运”；最终能否收货仍以收货事务的重新校验为准。
-async function assertReceivable(connection, warehouseId, qty) {
+async function assertReceivable(connection, warehouseId, qty, sourceDepotId) {
   const [warehouses] = await connection.execute('SELECT * FROM t_warehouse WHERE warehouse_id=?', [warehouseId]);
   if (!warehouses.length) throw new HttpError(404, '目标仓房不存在');
   const warehouse = warehouses[0];
@@ -185,7 +202,7 @@ async function assertReceivable(connection, warehouseId, qty) {
     throw new HttpError(409, `目标仓房剩余容量不足：已占用 ${Number(used.total)} 吨，容量 ${capacity} 吨，本次 ${qty} 吨`);
   const [[depot]] = await connection.execute(
     'SELECT total_capacity FROM t_grain_depot WHERE depot_id=?', [warehouse.depot_id]);
-  if (depot) {
+  if (depot && String(sourceDepotId) !== String(warehouse.depot_id)) {
     const [[depotUsed]] = await connection.execute(
       'SELECT COALESCE(SUM(stock_quantity),0) AS total FROM t_grain_inventory WHERE depot_id=?', [warehouse.depot_id]);
     if (Number(depotUsed.total) + qty > Number(depot.total_capacity) + 0.000001)
@@ -201,12 +218,16 @@ export async function dispatchTransfer(repository, transferId, user) {
     const record = records[0];
     if (record.status !== 'draft') throw new HttpError(409, statusMessage[record.status] || '调拨单状态不允许发运');
 
+    const [[source]] = await connection.execute('SELECT depot_id FROM t_grain_inventory WHERE inventory_id=?',[record.source_inventory_id]);
+    const [[target]] = await connection.execute('SELECT depot_id FROM t_warehouse WHERE warehouse_id=?',[record.target_warehouse_id]);
+    if (!source || !target) throw new HttpError(404, '调出库存或调入仓房不存在');
+    await lockTransferDepots(connection,source.depot_id,target.depot_id);
     const { inventory, depot, warehouse } = await lockInventory(connection, record.source_inventory_id);
-    if (warehouse && warehouse.status !== '正常') throw new HttpError(409, '调出仓房不处于正常状态，不能发运');
+    if (!warehouse || !['正常','停止入库'].includes(warehouse.status)) throw new HttpError(409, '调出仓房状态不允许发运');
     const qty = round2(record.quantity);
     if (round2(inventory.available_quantity) + 0.000001 < qty)
       throw new HttpError(409, `可用库存不足：当前可用 ${round2(inventory.available_quantity)} 吨，调拨 ${qty} 吨`);
-    await assertReceivable(connection, record.target_warehouse_id, qty);
+    await assertReceivable(connection, record.target_warehouse_id, qty, source.depot_id);
 
     const change = await applyStockDelta(connection, { inventory, delta: -qty });
     const flowId = await writeFlow(connection, {
@@ -255,6 +276,8 @@ export async function receiveTransfer(repository, transferId, user) {
       'SELECT * FROM t_warehouse WHERE warehouse_id=? FOR UPDATE', [record.target_warehouse_id]);
     if (!warehouses.length) throw new HttpError(404, '目标仓房不存在');
     const warehouse = warehouses[0];
+    if (user.role === '粮库管理员' && String(user.depot_id) !== String(warehouse.depot_id))
+      throw new HttpError(403, '仅目标粮库的仓管可以收货');
     if (warehouse.status !== '正常') throw new HttpError(409, '目标仓房不处于正常状态，不能收货');
 
     let [targetRows] = await connection.execute(

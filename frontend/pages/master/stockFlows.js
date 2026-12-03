@@ -19,8 +19,9 @@ export async function render(root, ctx) {
     field('粮库', 'depot_id', { tag: 'select', options: [['', '全部']] }),
     field('品种', 'material_id', { tag: 'select', options: [['', '全部']] }),
     field('类型', 'flow_type', { tag: 'select', options: [['', '全部'], ['in', '入库'], ['out', '出库']] }),
-    field('开始时间', 'start_time', { attrs: { type: 'datetime-local' } }),
-    field('结束时间', 'end_time', { attrs: { type: 'datetime-local' } }),
+    field('日期筛选依据', 'time_basis', { tag: 'select', options: [['effective', '库存生效时间'], ['business', '业务发生时间']] }),
+    field('开始时间（北京时间）', 'start_time', { attrs: { type: 'datetime-local' } }),
+    field('结束时间（北京时间，不含）', 'end_time', { attrs: { type: 'datetime-local' } }),
     h('button', { type: 'submit', text: '查询' })
   ]);
 
@@ -59,7 +60,7 @@ export async function render(root, ctx) {
     field('库存组合 *', 'inventory_id', { tag: 'select', options: [['', '请选择']], attrs: { required: true } }),
     field('类型 *', 'flow_type', { tag: 'select', options: [['in', '入库'], ['out', '出库']], attrs: { required: true } }),
     field('数量/吨 *', 'quantity', { attrs: { required: true, pattern: '[0-9]+([.][0-9]{1,2})?', title: '正数，最多两位小数' } }),
-    field('业务时间 *', 'operation_time', { attrs: { required: true, type: 'datetime-local' } }),
+    field('业务发生时间（北京时间） *', 'operation_time', { attrs: { required: true, type: 'datetime-local' } }),
     field('备注', 'remark', { attrs: { maxlength: 200 } }),
     h('button', { type: 'submit', text: '登记' })
   ]);
@@ -96,6 +97,7 @@ export async function render(root, ctx) {
       const v = readForm(filter);
       const q = params({
         depot_id: v.depot_id, material_id: v.material_id, flow_type: v.flow_type,
+        time_basis: v.time_basis,
         start_time: v.start_time ? toISO8601(v.start_time) : '',
         end_time: v.end_time ? toISO8601(v.end_time) : '',
         page: state.page, page_size: 20
@@ -107,6 +109,7 @@ export async function render(root, ctx) {
         warehouse_name: invWh[String(r.inventory_id)] || '未分仓房',
         material_name: mn[String(r.material_id)] || r.material_id,
         operation_time_text: fmtTime(r.operation_time),
+        effective_time_text: fmtTime(r.created_at),
         flow_type_text: r.flow_type === 'in' ? '入库' : '出库'
       }));
       // 后端 flowSelect 不返回仓库字段，用库存组合映射补出仓房列；老库无仓房则自动隐藏。
@@ -115,7 +118,7 @@ export async function render(root, ctx) {
         ...(hasWarehouse ? [['warehouse_name', '仓房']] : []),
         ['material_name', '品种'], ['flow_type_text', '类型'], ['quantity', '数量/吨'],
         ['before_stock', '变更前'], ['after_stock', '变更后'],
-        ['operator_name', '经办人'], ['operation_time_text', '业务时间'], ['remark', '备注']
+        ['operator_name', '经办人'], ['operation_time_text', '业务发生时间'], ['effective_time_text', '库存生效时间（北京时间）'], ['remark', '备注']
       ];
       listBox.replaceChildren(table(columns, rows));
       pagerBox.replaceChildren(pager(data, p => { state.page = p; load(); }));

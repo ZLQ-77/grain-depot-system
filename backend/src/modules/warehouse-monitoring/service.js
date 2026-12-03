@@ -3,7 +3,7 @@
 // 不复用旧depot级告警；阈值严格超出才告警，等于阈值算正常。
 import { HttpError } from '../../shared/http.js';
 import { parseTime } from '../gis/service.js';
-import { decideAlarmTransition, isFutureSample, isStaleSample } from '../alarms/service.js';
+import { decideAlarmTransition, isFutureSample, isStaleSample, SAMPLE_FRESH_MS } from '../alarms/service.js';
 
 const KIND_FIELDS = {
   temperature: { value: 'temperature', min: 'temperature_min', max: 'temperature_max', label: '温度' },
@@ -138,21 +138,31 @@ export function buildWarehouseMonitoring({ warehouse, threshold, snapshot, now =
   const warehouseId = String(warehouse.warehouse_id);
   const iot = (snapshot.iot || []).filter(row => {
     if (String(row.warehouse_id || '') !== warehouseId) return false;
-    const time = Date.parse(row.collect_time);
-    return row.data_status!=='关联异常' && Number.isFinite(time) && !isFutureSample(time, now);
+    const time = parseTime(row.collect_time);
+    const valid = value => value != null && String(value).trim() !== '' && Number.isFinite(Number(value));
+    return row.data_status!=='关联异常' && valid(row.temperature) && valid(row.humidity) && Number.isFinite(time) && !isFutureSample(time, now);
   });
-  const latest = iot.slice().sort((a, b) => Date.parse(b.collect_time) - Date.parse(a.collect_time))[0] || null;
+  const latest = iot.slice().sort((left, right) => parseTime(right.collect_time) - parseTime(left.collect_time) ||
+    (BigInt(right.iot_id || 0) > BigInt(left.iot_id || 0) ? 1 : BigInt(right.iot_id || 0) < BigInt(left.iot_id || 0) ? -1 : 0))[0] || null;
   const alarms = (snapshot.alarms || []).filter(row =>
     String(row.warehouse_id || '') === warehouseId && row.status === 'active');
   const configured = !!threshold;
   const classify=kind=>!threshold?'unconfigured':!latest?'no_data':isStaleSample(parseTime(latest.collect_time),now)?'stale':Number(latest[kind])<Number(threshold[kind+'_min'])?'low':Number(latest[kind])>Number(threshold[kind+'_max'])?'high':'normal';
   const latestMs = latest ? parseTime(latest.collect_time) : NaN;
   const hasValidSample = !!latest && Number.isFinite(latestMs) && !isStaleSample(latestMs, now);
+  const stock = (snapshot.inventories || []).filter(row=>String(row.warehouse_id)===warehouseId)
+    .reduce((total,row)=>total+Number(row.stock_quantity||0),0);
+  const required = warehouse.status !== '停用' || stock > 0;
+  const monitoringReasons = [...(!configured ? ['阈值未配置'] : []), ...(!latest ? ['暂无有效采样'] : !hasValidSample ? ['采样超时，数据已过期'] : [])];
   return {
     warehouse_id: warehouseId,
     depot_id: String(warehouse.depot_id),
     warehouse_name: warehouse.warehouse_name,
     configured,
+    stock_quantity: stock,
+    monitoring_state: !required ? 'not_required' : monitoringReasons.length ? 'not_ready' : 'ready',
+    monitoring_reasons: required ? monitoringReasons : [],
+    sample_timeout_hours: SAMPLE_FRESH_MS / 3600000,
     threshold: configured ? toWarehouseThresholdView(threshold) : null,
     // 无合格样本明确标记待有效采样，前端据此提示，不能当作正常。
     latest_iot:latest?{...latest,iot_id:String(latest.iot_id),temperature:Number(latest.temperature),humidity:Number(latest.humidity)}:null,

@@ -31,9 +31,11 @@ test('最终权限矩阵：管理员维护、仓管员作业、调度员只读�
    assert.equal((await call(who,'POST','/depots',depot)).status,expected);
  for(const [who,expected] of [['admin',403],['keeper',503],['dispatcher',403]])
    assert.equal((await call(who,'POST','/stock-flows',flow)).status,expected);
- for(const [who,expected] of [['admin',503],['keeper',403],['dispatcher',403]]) {
+ for(const [who,expected] of [['admin',503],['keeper',403],['dispatcher',403]])
    assert.equal((await call(who,'PUT','/inventory-thresholds/1',{min_quantity:'100'})).status,expected);
+ for(const [who,expected] of [['admin',403],['keeper',503],['dispatcher',403]]) {
    assert.equal((await call(who,'PUT','/monitoring/thresholds/1',threshold)).status,expected);
+   assert.equal((await call(who,'PUT','/warehouses/1/thresholds',{...threshold,reason:'库内业务核定'})).status,expected);
  }
  for(const who of ['admin','keeper','dispatcher']){
    assert.equal((await call(who,'GET','/alarms')).status,200);
@@ -50,7 +52,9 @@ test('最终权限矩阵：管理员维护、仓管员作业、调度员只读�
  assert.equal((await call('keeper','POST','/stock-flows',{...flow,quantity:'0'})).status,400);
  assert.equal((await call('keeper','POST','/stock-flows',{...flow,quantity:-1})).status,400);
  assert.equal((await call('keeper','POST','/stock-flows',{...flow,quantity:'1.001'})).status,400);
- assert.equal((await call('admin','PUT','/monitoring/thresholds/1',{...threshold,temperature_min:31})).status,400);
+ assert.equal((await call('keeper','PUT','/monitoring/thresholds/1',{...threshold,temperature_min:31})).status,400);
+ assert.equal((await call('keeper','PUT','/warehouses/1/thresholds',threshold)).status,400);
+ assert.equal((await call('keeper','PUT','/warehouses/1/thresholds',{...threshold,temperature_min:31,reason:'库内业务核定'})).status,400);
  assert.equal((await call('dispatcher','PUT','/monitoring/thresholds/1',{})).status,403);
  assert.equal((await call('dispatcher','GET','/alarms?depot_id=1&depot_id=2')).status,400);
  assert.equal((await call('dispatcher','GET','/alarms?start_time=2026-02-30T00%3A00%3A00Z')).status,400);

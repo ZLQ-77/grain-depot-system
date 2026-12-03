@@ -137,6 +137,17 @@ test('2号：出入库同事务、幂等、库存不足、库容、最低阈值�
     assert.equal(flows.data.data.items.length, 2);
     assert.equal(flows.data.data.items[0].depot_id, '1');
     assert.equal(flows.data.data.items[0].material_id, '1');
+    const effective = await call('admin','GET','/stock-flows?depot_id=1&material_id=1&time_basis=effective');
+    assert.equal(effective.status,200);
+    const [latestFlow, previousFlow] = effective.data.data.items;
+    assert.ok(Date.parse(latestFlow.created_at) > Date.parse(previousFlow.created_at) ||
+      (latestFlow.created_at === previousFlow.created_at && BigInt(latestFlow.flow_id) > BigInt(previousFlow.flow_id)));
+    const beforeEffective = new Date(Date.parse(latestFlow.created_at)-1000).toISOString();
+    const afterEffective = new Date(Date.parse(latestFlow.created_at)+1000).toISOString();
+    const effectiveWindow = new URLSearchParams({depot_id:'1',time_basis:'effective',start_time:beforeEffective,end_time:afterEffective});
+    const nearby = await call('admin','GET','/reports/stock-flows?'+effectiveWindow);
+    assert.equal(nearby.status,200);
+    assert.ok(nearby.data.data.items.some(row=>row.flow_id===latestFlow.flow_id));
     assert.equal((await call('admin', 'GET', '/stock-flows/999999')).status, 404);
 
     // 6号复用的不分页查询：流水全量、库存行含名称与阈值、阈值全量

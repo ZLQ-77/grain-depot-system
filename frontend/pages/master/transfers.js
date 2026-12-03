@@ -40,14 +40,18 @@ export async function render(root, ctx) {
     if (submitting) return;
     const v = readForm(form);
     const source = sourceInventories.get(v.source_inventory_id);
-    if (source?.warehouse_id == null || source.warehouse_id === '') {
-      ctx.notice('来源库存不存在或尚未关联仓房，请重新选择来源库存', 'error'); return;
+    const target = warehouseData.get(v.target_warehouse_id);
+    if (!source || String(source.depot_id) !== v.source_depot_id || String(source.warehouse_id) !== v.source_warehouse_id ||
+        !target || String(target.depot_id) !== v.target_depot_id || target.status !== '正常') {
+      ctx.notice('粮库、仓房与库存不匹配，请重新选择', 'error'); return;
     }
     if (String(source.warehouse_id) === v.target_warehouse_id) {
       ctx.notice('调出与调入不能是同一仓房，请选择不同的调入仓房', 'error'); return;
     }
     const body = {
+      source_depot_id: v.source_depot_id,
       source_inventory_id: v.source_inventory_id,
+      target_depot_id: v.target_depot_id,
       target_warehouse_id: v.target_warehouse_id,
       quantity: v.quantity,
       remark: v.remark,
@@ -61,12 +65,17 @@ export async function render(root, ctx) {
       const replayed = response.headers.get('Idempotency-Replayed') === 'true';
       ctx.notice(`${replayed ? '该调拨单已保存，本次未重复创建' : '调拨单已创建'}：${saved.quantity} 吨，状态为草稿，需调度员发运后形成在途库存`);
       form.reset();
+      syncSourceWarehouses(true);
+      syncTargetWarehouses(true);
       requestField.value = newRequestId();
       await load();
     } catch (error) { fail(ctx, error); } finally { submitting = false; button.disabled = false; }
   } }, [
     h('legend', { text: '新建调拨单（跨粮库或库内仓间，创建后需发运、收货）' }), requestField,
-    field('来源库存 *', 'source_inventory_id', { tag: 'select', options: [['', '请选择']], attrs: { required: true } }),
+    field('调出粮库 *', 'source_depot_id', { tag: 'select', attrs: { required: true } }),
+    field('调出仓房 *', 'source_warehouse_id', { tag: 'select', attrs: { required: true } }),
+    field('来源可用库存 *', 'source_inventory_id', { tag: 'select', attrs: { required: true } }),
+    field('调入粮库 *', 'target_depot_id', { tag: 'select', attrs: { required: true } }),
     field('调入仓房 *', 'target_warehouse_id', { tag: 'select', options: [['', '请选择']], attrs: { required: true } }),
     field('调拨数量/吨 *', 'quantity', { attrs: { required: true, pattern: '[0-9]+([.][0-9]{1,2})?', title: '正数，最多两位小数' } }),
     field('备注', 'remark', { attrs: { maxlength: 200 } }),
@@ -81,21 +90,51 @@ export async function render(root, ctx) {
     [depots, materials, warehouses] = await Promise.all([
       options('/depots', 'depot_id', 'depot_name'),
       options('/materials', 'material_id', 'material_name'),
-      warehouseRows().then(rows => rows.map(row => [String(row.warehouse_id), row.warehouse_name]))
+      warehouseRows()
     ]);
   } catch (error) { fail(ctx, error); }
-  const dn = Object.fromEntries(depots), mn = Object.fromEntries(materials), wn = Object.fromEntries(warehouses);
-  fillOptions(filter.elements.target_warehouse_id, warehouses, '全部仓房');
-  fillOptions(form.elements.target_warehouse_id, warehouses, '请选择调入仓房');
+  const dn = Object.fromEntries(depots), mn = Object.fromEntries(materials);
+  const warehouseData = new Map(warehouses.map(row => [String(row.warehouse_id), row]));
+  const fields = form.elements;
+  const warehouseLabel = row => `${row.warehouse_name}（${row.warehouse_code}，总库容 ${row.total_capacity} 吨，${row.status}）`;
+  fillOptions(filter.elements.target_warehouse_id, warehouses.map(row => [String(row.warehouse_id), `${dn[row.depot_id] || row.depot_id} / ${warehouseLabel(row)}`]), '全部仓房');
+  fillOptions(fields.source_depot_id, depots, '请选择调出粮库');
+  fillOptions(fields.target_depot_id, depots, '请选择调入粮库');
+
+  function syncSourceInventory(clear = false) {
+    const choices = [...sourceInventories].filter(([, row]) => String(row.depot_id) === fields.source_depot_id.value &&
+      String(row.warehouse_id) === fields.source_warehouse_id.value && Number(row.available_quantity) > 0);
+    fillOptions(fields.source_inventory_id, choices.map(([id, row]) => [id,
+      `${mn[row.material_id] || row.material_id}（可用 ${row.available_quantity} 吨）`]),
+    fields.source_warehouse_id.value ? (choices.length ? '请选择库存' : '该仓房暂无可用库存') : '请先选择调出仓房', clear ? '' : fields.source_inventory_id.value);
+  }
+
+  function syncSourceWarehouses(clear = false) {
+    const choices = warehouses.filter(row => String(row.depot_id) === fields.source_depot_id.value && ['正常','停止入库'].includes(row.status));
+    fillOptions(fields.source_warehouse_id, choices.map(row => [String(row.warehouse_id), warehouseLabel(row)]),
+      fields.source_depot_id.value ? '请选择调出仓房' : '请先选择调出粮库', clear ? '' : fields.source_warehouse_id.value);
+    syncSourceInventory(clear);
+  }
+
+  function syncTargetWarehouses(clear = false) {
+    const choices = warehouses.filter(row => String(row.depot_id) === fields.target_depot_id.value && row.status === '正常' &&
+      String(row.warehouse_id) !== fields.source_warehouse_id.value);
+    fillOptions(fields.target_warehouse_id, choices.map(row => [String(row.warehouse_id), warehouseLabel(row)]),
+      fields.target_depot_id.value ? (choices.length ? '请选择调入仓房' : '该粮库暂无可用调入仓房') : '请先选择调入粮库', clear ? '' : fields.target_warehouse_id.value);
+  }
+
+  fields.source_depot_id.onchange = () => { syncSourceWarehouses(true); syncTargetWarehouses(); };
+  fields.source_warehouse_id.onchange = () => { syncSourceInventory(true); syncTargetWarehouses(); };
+  fields.target_depot_id.onchange = () => syncTargetWarehouses(true);
+  syncSourceWarehouses(true);
+  syncTargetWarehouses(true);
 
   async function refreshSourceInventories() {
     if (form.hidden) return;
     try {
       const inventories = await allRows('/inventories');
       sourceInventories = new Map(inventories.map(inventory => [String(inventory.inventory_id), inventory]));
-      fillOptions(form.elements.source_inventory_id, [...sourceInventories].map(([id, inventory]) => [id,
-        `${dn[inventory.depot_id] || inventory.depot_id} / ${wn[inventory.warehouse_id] || inventory.warehouse_id || '未分仓房'} / ${mn[inventory.material_id] || inventory.material_id}（可用 ${inventory.available_quantity ?? 0} 吨）`
-      ]), '请选择来源库存');
+      syncSourceInventory();
     } catch (error) { fail(ctx, error); }
   }
 
@@ -112,6 +151,7 @@ export async function render(root, ctx) {
         ...r,
         status_text: badge(r.status),
         created_at_text: fmtTime(r.created_at),
+        dispatched_at_text: fmtTime(r.dispatched_at), received_at_text: fmtTime(r.received_at),
         // 同时显示调出仓房与调入仓房，带粮库名，防止只看粮库分不清仓间调拨。
         source_text: `${r.source_depot_name || ''} / ${r.source_warehouse_name || '未分仓房'}`,
         target_text: `${r.target_depot_name || ''} / ${r.target_warehouse_name || r.target_warehouse_id}`,
@@ -149,7 +189,7 @@ export async function render(root, ctx) {
       listBox.replaceChildren(table([
         ['transfer_id', '单号'], ['source_text', '调出粮库/仓房'], ['target_text', '调入粮库/仓房'],
         ['material_name', '品种'], ['quantity', '数量/吨'], ['status_text', '状态'],
-        ['created_by_name', '创建人'], ['created_at_text', '创建时间'],
+        ['created_by_name', '创建人'], ['created_at_text', '创建时间（北京时间）'], ['dispatched_at_text', '发运生效时间'], ['received_at_text', '收货生效时间'],
         ['dispatched_by_name', '发运人'], ['received_by_name', '收货人'], ['remark', '备注'], ['__op', '操作']
       ], rows));
       pagerBox.replaceChildren(pager(data, p => { state.page = p; load(); }));
