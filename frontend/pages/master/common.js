@@ -1,7 +1,7 @@
-// master 页面通用工具。所有函数都是纯前端 DOM 操作，不涉及业务规则。
+// 业务页面共用的前端工具：DOM 构造、表格、分页、表单与错误处理。
 import { api, setToken } from '../../shared/api.js';
 
-// 极简 DOM 构造器：h('div', {class:'x', onclick:fn}, ['文字', 子节点])
+// 轻量 DOM 构造器：h(tag, attrs, ...children)
 export function h(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(attrs)) {
@@ -12,7 +12,7 @@ export function h(tag, attrs = {}, ...children) {
     else node.setAttribute(key, value);
   }
   for (const child of children.flat(Infinity)) {
-    // 跳过 null：调用方常用 cond ? node : null 做条件渲染，不能把 "null" 显示成文字。
+    // 忽略空子节点，避免条件渲染时把 "null" 显示成文字。
     if (child === null || child === undefined || child === false) continue;
     node.append(child.nodeType ? child : document.createTextNode(String(child)));
   }
@@ -24,7 +24,7 @@ export function field(label, name, opts = {}) {
   const attrs = { name, ...(opts.attrs || {}) };
   const tag = opts.tag || 'input';
   const labelText = String(label || '').replace(/\s*\*\s*$/, '').trim();
-  // 组长意见：设备编号/关键词这类空输入框补齐暗灰色占位提示，与右侧时间框一致。
+  // 文本输入框自动补占位提示。
   if (tag === 'input' && attrs.type !== 'datetime-local' && !attrs.placeholder && labelText) {
     attrs.placeholder = '请输入' + labelText;
   }
@@ -47,8 +47,7 @@ export function field(label, name, opts = {}) {
       sync();
       control.form?.addEventListener('reset', () => queueMicrotask(sync));
     });
-    // 占位文字去掉括号里的补充说明（如"结束时间（不含）"→"请选择结束时间"），
-    // 否则文字过长会压到输入框右侧的日历图标上。label 仍保留完整业务含义。
+    // 占位文字去掉括号内的补充说明，避免过长压到日历图标；label 保留完整含义。
     const placeholderText = '请选择' + labelText.replace(/（[^）]*）/g, '').trim();
     return h('label', {text:label}, h('span',{class:'date-control'},control,h('span',{class:'date-placeholder','aria-hidden':'true'},placeholderText)));
   }
@@ -96,9 +95,8 @@ export function table(columns, rows) {
       const value = row[key];
       if (value && value.nodeType) { line.append(h('td', {}, value)); continue; }
       const text = value ?? '—';
-      // 组长意见："数据状态"等状态列改成带圆点的胶囊徽章，正常/在途/异常分色。
+      // 状态列用胶囊徽章，温度/湿度等测值加粗突出。
       const isStatus = /(状态|有效性)$/.test(String(label)) && typeof text === 'string' && text !== '—';
-      // 组长意见：温度/湿度等核心测值适当提亮加粗，配合等宽数字更醒目。
       const isMeasure = /^(温度|湿度)/.test(String(label));
       line.append(h('td', { class: isMeasure ? 'num-measure' : '' },
         isStatus ? h('span', { class: 'status-badge ' + statusClass(text), text }) : text));
@@ -115,7 +113,7 @@ export function pager(data, onPage) {
   const size = data.page_size ?? 20;
   const pages = Math.max(1, Math.ceil((data.total ?? 0) / size));
   box.append(h('span', { text: `共 ${data.total ?? 0} 条 · 第 ${page}/${pages} 页` }));
-  // 组长意见：始终显示前后翻页箭头；无上一页/下一页时置灰禁用，保持分页控件完整。
+  // 翻页箭头始终显示，到边界时禁用。
   box.append(h('button', {
     type: 'button', class: 'pager-arrow', title: '上一页', 'aria-label': '上一页',
     text: '‹', disabled: page <= 1, onclick: () => onPage(page - 1)
@@ -142,9 +140,7 @@ export function nowLocal() {
   return d.toISOString().slice(0, 16);
 }
 
-// 出入库的 request_id：2号要求 8-64 位 [A-Za-z0-9_-]。
-// 新业务生成一次；网络超时/库存不足等失败重试时必须沿用同一个，否则会被当成新业务重复扣库。
-// 只有"保存成功"后才换新号，这是下面 stockFlows.js 里 requestField.value 更新的依据。
+// 幂等请求号（8-64 位）：失败重试沿用同一个，提交成功后再换新。
 export function newRequestId() {
   return `flow-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -156,7 +152,7 @@ export function fmtTime(value) {
   return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleString('zh-CN', { hour12: false });
 }
 
-// 统一错误提示：按 2 号 HANDOFF-02.md 的建议翻译状态码
+// 统一错误提示：把状态码翻译成可展示的中文。
 export function fail(ctx, error) {
   if (error.status === 409) {
     // 409 的 message 已经是可直接展示的中文（库存不足/编码重复/超库容/重复请求）

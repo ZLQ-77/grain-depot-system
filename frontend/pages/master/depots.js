@@ -1,6 +1,5 @@
-// 粮库管理：对应老师 PPT「基础资料管理」中的粮库维护（报告里的"仓房"映射为 depot）。
-// 写权限 master:write 只有系统管理员有；keeper/dispatcher 只能查询。
-// 注意 PUT /depots/{id} 是全量替换：6 个必填项必须全部传，不能只传改动的字段。
+// 粮库基础资料维护；写操作仅管理员可用。
+// PUT 为全量替换，编辑时必须提交全部必填字段。
 import { api } from '../../shared/api.js';
 import { h, field, table, pager, params, readForm, fail, options } from './common.js';
 
@@ -27,8 +26,7 @@ export async function render(root, ctx) {
     e.preventDefault();
     const v = readForm(form);
     const body = {
-      // 全量替换：depot_code/depot_name/area_code/longitude/latitude/total_capacity
-      // 这 6 个必填项编辑时也必须全传，下面的表单都有对应字段，不能只提交改动项。
+      // 全量替换：所有必填字段编辑时也要一并提交。
       depot_code: v.depot_code,
       depot_name: v.depot_name,
       depot_type: v.depot_type,
@@ -93,7 +91,7 @@ export async function render(root, ctx) {
   }
 
   root.append(filter, form, listBox, pagerBox);
-  // 顺手给出品种下拉的数据来源提示（后面出入库页面要用）
+  // 品种下拉的数据来源
   try { await options('/depots', 'depot_id', 'depot_name'); } catch (_) {}
   await load();
 }

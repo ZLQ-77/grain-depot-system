@@ -1,6 +1,6 @@
-/* 微调层：只调整内容区布局，登录页与左侧导航保持不变。加载顺序放在 dark-console.css 之后。 */
+/* 内容区布局微调；加载顺序在 dark-console.css 之后。 */
 
-/* 1. 恢复各页面的英文栏目眉题（参考图中的 MASTER DATA / INVENTORY 等） */
+/* 栏目眉题 */
 body:not(.gis-command-mode) header .eyebrow{
   display:block!important;
   font:600 10px/1.6 Consolas,monospace;
@@ -11,7 +11,7 @@ body:not(.gis-command-mode) header .eyebrow{
 }
 body:not(.gis-command-mode) header h1{margin:4px 0 0}
 
-/* 2. 工作台：横幅按参考图做成全宽 banner + 右下重叠圆环 */
+/* 工作台横幅 */
 body .overview-page .ov-hero{
   margin:0 0 22px;
   padding:40px 46px 38px;
@@ -34,7 +34,7 @@ body .overview-page .ov-hero h2{
 body .overview-page .ov-hero p{max-width:640px;font-size:14px;line-height:1.8}
 body .overview-page .ov-hero-mode{right:46px;top:44px;border-radius:100px;font-size:12px}
 
-/* 3. 工作台便当盒：参考图是「主卡放大 + 三张小卡」，不是四等分 */
+/* 指标卡布局：主卡放大 */
 body .overview-page .ov-bento{
   grid-template-columns:2fr 1fr 1fr;
   grid-template-rows:repeat(2,minmax(0,1fr));
@@ -51,14 +51,14 @@ body .overview-page .ov-metric-value{margin:8px 0}
 body .overview-page .ov-metric-value strong{font-size:clamp(26px,2.6vw,36px)}
 body .overview-page .ov-metric.is-primary .ov-metric-value strong{font-size:clamp(44px,5vw,68px)}
 
-/* 4. 工作台主体：左侧粮库卡片略宽，右侧详情面板保持粘性但更紧凑 */
+/* 工作台主体：左粮库列表，右详情面板 */
 body .overview-page .ov-split{grid-template-columns:minmax(0,1.5fr) minmax(320px,.85fr)}
 body .overview-page .ov-detail{top:20px;min-height:420px}
 body .overview-page .ov-detail-kicker{
   font-family:Consolas,monospace;letter-spacing:3px;color:#35d0c0;
 }
 
-/* 5. 管理页：字段区标题和表头用青绿点缀，跟参考图一致 */
+/* 管理页表头与字段区标题 */
 body .page-content .edit-form legend{
   color:#35d0c0;border-bottom:0;border-left:3px solid #35d0c0;
   padding:0 0 0 10px;line-height:1.4;
@@ -66,7 +66,7 @@ body .page-content .edit-form legend{
 body .page-content th{color:#35d0c0}
 body .page-content .filters>button{min-width:110px}
 
-/* 6. 窄屏回退，避免主卡和详情面板挤在一起 */
+/* 窄屏适配 */
 @media(max-width:1150px){
   body .overview-page .ov-bento{grid-template-columns:1.4fr 1fr;grid-template-rows:auto}
   body .overview-page .ov-metric.is-primary{grid-row:span 2}

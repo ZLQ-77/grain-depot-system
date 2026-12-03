@@ -1,8 +1,6 @@
 import {allRows,warehouseRows} from './common.js';
-// 最低库存阈值与预警：低于阈值标红，等于或高于阈值解除。
-// 2号约束：未配置时 threshold_id/min_quantity/updated_by/update_time 全是 null、configured=false，
-// 必须显示"未配置"，不能显示 0 或当成正常；is_low=true 时该行标红。
-// GET /api/inventory-thresholds 已实现，返回里带 stock_quantity，可直接对照最低值。
+// 最低库存预警：低于阈值标红。
+// 未配置时后端返回 configured=false 且相关字段为 null，页面显示"未配置"而非 0。
 import { api } from '../../shared/api.js';
 import { h, field, table, pager, params, readForm, fail, fmtTime } from './common.js';
 
@@ -54,7 +52,7 @@ export async function render(root, ctx) {
   const mn = Object.fromEntries(materials.map(r => [String(r.material_id), r.material_name]));
   const wn = Object.fromEntries(whRows.map(w => [String(w.warehouse_id), w.warehouse_name]));
   const hasWarehouse = whRows.length > 0;
-  // 阈值挂在库存组合上，而库存组合＝仓房+品种，所以下拉和列表都要带仓房。
+  // 阈值挂在"仓房 + 品种"库存组合上，下拉与列表都要带仓房。
   const invWh = Object.fromEntries(inventories.map(i =>
     [String(i.inventory_id), i.warehouse_id != null ? (wn[String(i.warehouse_id)] || i.warehouse_id) : '未分仓房']));
   form.elements.inventory_id.replaceChildren(
@@ -74,7 +72,7 @@ export async function render(root, ctx) {
         warehouse_name: invWh[String(r.inventory_id)] || '未分仓房',
         material_name: mn[String(r.material_id)] || r.material_id,
         configured_text: r.configured ? '已配置' : '未配置',
-        // 未配置时后端把 min_quantity / update_time 等全置 null，这里统一显示"未配置"而不是 0 或 —
+        // 未配置时显示"未配置"，不显示 0
         min_quantity_text: r.configured ? r.min_quantity : '未配置',
         is_low_text: !r.configured ? '未配置' : (r.is_low ? '低于最低库存 · 预警' : '正常'),
         is_low: !!r.is_low,

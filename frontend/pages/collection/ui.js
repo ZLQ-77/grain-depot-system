@@ -17,7 +17,7 @@ export const number = (name, label, min, max, required = true, step = 'any') => 
 });
 export const choice = (name, label, options, required = false, empty = '全部') => ({ name, label, options, required, empty });
 export const choices = values => values.map(value => [value, value]);
-// 组长意见：标签精简为单行，"（北京时间）"统一放占位提示，避免"结束时间（不含）（北京时间）"折行错位。
+// 时间标签保持单行，时区说明放入占位提示，避免折行错位。
 export const time = (name, label) => ({ name, label, attrs: { type: 'datetime-local' } });
 export const timeFilters = [time('start_time', '开始时间'), time('end_time', '结束时间（不含）')];
 export const cities = [['420100', '武汉'], ['420500', '宜昌'], ['420600', '襄阳']];

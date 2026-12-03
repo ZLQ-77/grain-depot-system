@@ -1,6 +1,5 @@
-// 粮食品种管理：对应老师 PPT「基础资料管理」中的品种维护。
-// 2号约束：PUT /materials/{id} 是全量替换，material_code/material_name 两个必填项必须都传；
-// unit 只能填"吨"，编辑时表单字段也要全部提交，不能只传改动项。
+// 粮食品种基础资料维护。
+// PUT 为全量替换，编辑时需提交全部字段；unit 固定为"吨"。
 import { api } from '../../shared/api.js';
 import { h, field, table, pager, params, readForm, fail } from './common.js';
 

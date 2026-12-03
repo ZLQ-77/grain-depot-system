@@ -1,9 +1,7 @@
 import {allRows,warehouseRows} from './common.js';
-// 库存管理：查询当前库存 + 管理员创建零余额库存组合。
-// 口径：企业→粮库→仓房→分品种库存，库存按"仓房+品种"唯一确定，数量统一为吨。
-// 重点：/inventories 没有 PUT/DELETE，绝对不做"直接改库存数量"的输入框，库存只能由出入库流水改变。
-// storage_capacity 是后端算出的已占用库容，不是分配上限，不给输入框；上限是仓房 total_capacity。
-// 创建表单权限 inventory:initialize 只有 admin 有。
+// 库存按"仓房 + 品种"唯一确定，单位为吨。
+// 无修改/删除接口：数量只能由出入库流水改变，这里仅支持管理员建档（初始为零）。
+// storage_capacity 是后端算出的已占用库容，不可编辑；仓房上限取 total_capacity。
 import { api } from '../../shared/api.js';
 import { h, field, table, pager, params, readForm, fail, options } from './common.js';
 

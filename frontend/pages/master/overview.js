@@ -4,12 +4,12 @@ import {time} from '../gis/model.js';
 const cities={'420100':'湖北省武汉市','420500':'湖北省宜昌市','420600':'湖北省襄阳市'};
 const rateOf=(stock,capacity)=>Number(capacity)>0?(Number(stock)/Number(capacity)*100).toFixed(1):'—';
 
-// 数字格式化：保留千分位，参考图中 23,500 这种完整数字比缩写更直观。
+// 数字加千分位，不缩写。
 function fmtNum(n) {
   return (Number(n) || 0).toLocaleString('zh-CN');
 }
 
-// 便当盒指标卡：kind 决定配色与大小，主卡 primary 占更大网格。
+// 指标卡：kind 决定配色，primary 占更大网格。
 function metricCard({ label, value, unit, note, kind, primary }) {
   return h('div', { class: 'ov-metric' + (primary ? ' is-primary' : '') + (kind ? ' k-' + kind : '') },
     h('span', { class: 'ov-metric-label', text: label }),
@@ -20,7 +20,7 @@ function metricCard({ label, value, unit, note, kind, primary }) {
     null);
 }
 
-// 粮库瀑布流卡片：高度随库容/备注自然不同，形成高低错落。
+// 粮库卡片：按库存量排序展示。
 function depotCard(depot, inventory, onPick) {
   const inv = inventory || { stock: 0, kinds: 0 };
   const rate = Number(depot.total_capacity)>0 ? rateOf(inv.stock,depot.total_capacity) : '—';
@@ -78,16 +78,16 @@ function renderDetail(panel, depot, inv, materialNames, flows) {
 export async function render(container, ctx) {
   container.classList.add('overview-page');
 
-  // 全出血横幅：用负 margin 突破 .panel 内边距，铺满内容区（第 6/7 条）。
+  // 用负 margin 让横幅铺满内容区。
   const hero = h('section', { class: 'ov-hero' },
     h('span', { class: 'ov-hero-tag', text: '库存与作业' }),
     h('h2', { text: '粮库运营总览' }),
     h('p', { text: '查看当前库存、粮库资料与最近出入库记录。' }),
     h('span', { class: 'ov-hero-mode', text: ctx.mode === 'demo' ? '演示数据' : '已连接数据库' }));
 
-  // 便当盒指标区：先放骨架，数据到了再替换（第 1/2 条）。
+  // 先渲染骨架，数据返回后再填充。
   const bento = h('section', { class: 'ov-bento' });
-  // 40/60 主体：左瀑布流，右粘性详情（第 3/4/5/8 条）。
+  // 主体分左右两栏：左侧粮库列表，右侧详情面板。
   const left = h('div', { class: 'ov-left' },
     h('div', { class: 'ov-section-head' },
       h('div', {}, h('span', { class: 'ov-sec-kicker', text: '粮库列表' }), h('h3', { text: '粮库分布' })),
@@ -107,7 +107,7 @@ export async function render(container, ctx) {
   container.append(hero, bento, split,flowSection,riskSection);
 
   try {
-    // 三个只读接口并行拉取，任何一个失败都不影响其它模块展示。
+    // 各接口并行读取，单个失败不影响其它区块。
     const [depotsRes, materialsRes, invRes, flowsRes, alarmsRes] = await Promise.allSettled([
       api('/depots?page_size=100'),
       api('/materials?page_size=100'),
@@ -134,7 +134,7 @@ export async function render(container, ctx) {
     const normalCount = depots.filter(d => d.status === '正常').length;
     const usageRate = totalCapacity ? rateOf(totalStock,totalCapacity) : '—';
 
-    // 便当盒：第 1 张主卡放大，其余三张小卡，大小错落有主次。
+    // 第一张为主卡，其余为小卡。
     bento.replaceChildren(
       metricCard({ label: '在库总量', value: fmtNum(totalStock), unit: '吨', note: `${inventories.length} 个库存组合`, kind: 'green', primary: true }),
       metricCard({ label: '粮库数量', value: depots.length, unit: '座', note: `${normalCount} 座运行中`, kind: 'gold' }),
@@ -155,7 +155,7 @@ export async function render(container, ctx) {
       riskBody.replaceChildren(...alarms.map(a=>h('div',{class:'ov-risk-item'},h('span',{class:'ov-risk-dot','aria-hidden':'true'}),h('strong',{text:({stock:'库存不足',temperature:'温度超限',humidity:'湿度超限'})[a.kind]||'业务预警'}),h('span',{text:depotNames[a.depot_id]||'粮库 '+a.depot_id}),h('time',{text:time(a.triggered_at)}))));
       if(!alarms.length)riskBody.append(h('p',{class:'ov-empty',text:'当前范围内暂无活跃预警。'}));
     }else riskBody.append(h('p',{class:'ov-empty',text:'预警暂时读取失败，请刷新重试。'}));
-    // 瀑布流：按库存量降序，卡片内容长短不一自然错落。
+    // 按库存量降序排列。
     const waterfall = left.querySelector('.ov-waterfall');
     const pick = async (depot, inv) => {
       let flows = [];
