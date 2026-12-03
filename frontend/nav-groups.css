@@ -183,9 +183,9 @@ body .page-content td.num-measure { color: #e2f5f2; font-weight: 600; font-size:
 body .page-content > .hint,
 body .page-content .hint { color: #5d7684 !important; }
 
-/* 时间框放宽、占位文字不再被省略号截断，完整显示"请选择开始时间" */
+/* 时间框放宽；占位文字给右侧日历图标留出安全空间，过长时省略号收尾，不与图标重叠 */
 body .page-content .filters .date-control { min-width: 172px; }
-body .page-content .filters .date-placeholder { right: 12px; overflow: visible; text-overflow: clip; }
+body .page-content .filters .date-placeholder { right: 40px; overflow: hidden; text-overflow: ellipsis; }
 
 /* 查询=主按钮，重置=幽灵按钮，收窄宽度 */
 body .page-content .filters > button[type="submit"] {

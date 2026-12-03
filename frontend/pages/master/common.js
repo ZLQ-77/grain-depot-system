@@ -47,7 +47,10 @@ export function field(label, name, opts = {}) {
       sync();
       control.form?.addEventListener('reset', () => queueMicrotask(sync));
     });
-    return h('label', {text:label}, h('span',{class:'date-control'},control,h('span',{class:'date-placeholder','aria-hidden':'true'},'请选择'+labelText)));
+    // 占位文字去掉括号里的补充说明（如"结束时间（不含）"→"请选择结束时间"），
+    // 否则文字过长会压到输入框右侧的日历图标上。label 仍保留完整业务含义。
+    const placeholderText = '请选择' + labelText.replace(/（[^）]*）/g, '').trim();
+    return h('label', {text:label}, h('span',{class:'date-control'},control,h('span',{class:'date-placeholder','aria-hidden':'true'},placeholderText)));
   }
   return h('label', { text: label }, control);
 }
