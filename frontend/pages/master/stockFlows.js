@@ -1,9 +1,8 @@
 import {allRows,warehouseRows} from './common.js';
-// 出入库登记与流水查询：老师 PPT 的必做核心。
-// 后端规则：数量必须>0且两位小数；出库不得超过可用量；经办人取登录用户；
-// request_id 相同且内容相同则回放原流水，不重复扣库；失败重试沿用同一个 request_id。
-// 权限：stock-flow:create 只有 keeper 有——admin/dispatcher 看不到登记表单是正常的，仍能查流水。
-// 流水里的 depot_id / material_id / operator_name 是后端 JOIN 出来的，直接用，不要再自己查。
+// 出入库登记与流水查询。
+// 数量须大于 0、保留两位小数，出库不得超过可用库存；经办人由后端取登录用户。
+// 相同 request_id 的重复请求会回放原流水，不会重复扣库。
+// 名称字段由后端关联查询返回，直接使用。
 import { api } from '../../shared/api.js';
 import { h, field, table, pager, params, readForm, fail, options, fillOptions, toISO8601, nowLocal, newRequestId, fmtTime } from './common.js';
 
@@ -28,7 +27,7 @@ export async function render(root, ctx) {
   const listBox = h('div', { class: 'table-wrap' });
   const pagerBox = h('div');
 
-  // 隐藏字段：8-64 位 [A-Za-z0-9_-]，由前端生成。失败不换新号；只有成功后才换。
+  // 幂等请求号：失败重试沿用，成功后换新。
   const requestField = h('input', { type: 'hidden', name: 'request_id', value: newRequestId() });
   const form = h('form', { class: 'edit-form', onsubmit: async e => {
     e.preventDefault();
@@ -112,7 +111,7 @@ export async function render(root, ctx) {
         effective_time_text: fmtTime(r.created_at),
         flow_type_text: r.flow_type === 'in' ? '入库' : '出库'
       }));
-      // 后端 flowSelect 不返回仓库字段，用库存组合映射补出仓房列；老库无仓房则自动隐藏。
+      // 流水接口不返回仓房名，用库存组合映射补齐该列。
       const columns = [
         ['request_id', '请求号'], ['depot_name', '粮库'],
         ...(hasWarehouse ? [['warehouse_name', '仓房']] : []),

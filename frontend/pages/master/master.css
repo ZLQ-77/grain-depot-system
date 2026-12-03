@@ -1,4 +1,4 @@
-/* 4号业务页面的补充样式；公共样式仍用 /style.css */
+/* 业务页面的补充样式；公共样式见 /style.css */
 .filters, .edit-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 14px 0; }
 .edit-form { border-top: 1px solid var(--border, #dce6df); padding-top: 16px; }
 .edit-form legend { font-size: 14px; color: #3d6d50; }

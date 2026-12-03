@@ -1,9 +1,6 @@
-// 调拨单：列表 / 新建 / 发运 / 收货 / 取消。
-// 2号规则：草稿→在途→收货；发运扣来源库存，收货增目标库存，两端同一事务。
-//   列表必须同时显示调出仓房(source_warehouse_name)和调入仓房(target_warehouse_name)，不能只显示粮库。
-// 权限：创建/取消=transfer:create（已授权调度员），发运=transfer:dispatch（已授权调度员），
-//   收货=transfer:receive（目标粮库仓管/粮库管理员），系统管理员只有 transfer:read 只读。
-// request_id：前端生成，失败重试沿用，成功后换新；重放读 Idempotency-Replayed 响应头。
+// 调拨单：草稿 → 在途 → 收货。发运扣减调出仓库存，收货增加调入仓库存。
+// 列表同时显示调出与调入仓房，区分跨库调拨和库内仓间调拨。
+// 请求号失败重试沿用，成功后换新。
 import { api } from '../../shared/api.js';
 import { h, field, table, pager, params, readForm, fail, options, allRows, warehouseRows, fillOptions, documentActions, newRequestId, fmtTime } from './common.js';
 
@@ -83,7 +80,7 @@ export async function render(root, ctx) {
   ]);
   if (!ctx.can('transfer:create')) form.hidden = true;
 
-  // 下拉数据：来源库存带粮库+仓房+品种，目标仓房带所属粮库，避免调错库。
+  // 下拉标签带粮库 + 仓房 + 品种，避免选错。
   let depots = [], materials = [], warehouses = [];
   let sourceInventories = new Map();
   try {
@@ -152,7 +149,7 @@ export async function render(root, ctx) {
         status_text: badge(r.status),
         created_at_text: fmtTime(r.created_at),
         dispatched_at_text: fmtTime(r.dispatched_at), received_at_text: fmtTime(r.received_at),
-        // 同时显示调出仓房与调入仓房，带粮库名，防止只看粮库分不清仓间调拨。
+        // 同时显示调出与调入仓房，区分跨库与仓间调拨。
         source_text: `${r.source_depot_name || ''} / ${r.source_warehouse_name || '未分仓房'}`,
         target_text: `${r.target_depot_name || ''} / ${r.target_warehouse_name || r.target_warehouse_id}`,
         __op: h('span', { class: 'row-actions' },

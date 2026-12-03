@@ -1,8 +1,5 @@
-// 仓房管理：企业→粮库→仓房→分品种库存 中的"仓房"层。
-// 接口 /warehouses 由1号平台模块提供，读写都需要 MySQL 且完成多库多仓升级；
-// demo 模式会返回 503（只读样例），属于正常现象，页面用 fail() 给出提示。
-// 写权限 warehouse:write 只有系统管理员有。
-// 注意：PUT /warehouses/{id} 不允许改所属粮库（后端会拒绝历史仓房迁移）， depot_id 只在新建时提交。
+// 仓房基础资料维护。
+// PUT 不允许修改所属粮库，depot_id 只在新建时提交。
 import { api } from '../../shared/api.js';
 import { h, field, table, pager, params, readForm, fail, options } from './common.js';
 const statuses = [['正常','正常'], ['维护中','维护中'], ['停止入库','停止入库（保留监测、盘存和出库）'], ['停用','停用（退出使用）']];
@@ -38,10 +35,10 @@ export async function render(root, ctx) {
     const submit = e.submitter; if (submit) submit.disabled = true;
     try {
       if (v.warehouse_id) {
-        // 编辑：不传 depot_id，后端禁止历史仓房跨库迁移
+        // 编辑时不传 depot_id
         await api('/warehouses/' + v.warehouse_id, { method: 'PUT', body: JSON.stringify(body) });
       } else {
-        // 新建：必须带所属粮库
+        // 新建时带所属粮库
         await api('/warehouses', { method: 'POST', body: JSON.stringify({ ...body, depot_id: v.depot_id }) });
       }
       form.reset(); idField.value = ''; form.elements.depot_id.disabled = false;

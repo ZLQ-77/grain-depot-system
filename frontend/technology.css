@@ -1,10 +1,8 @@
 /* ===========================================================================
-   Grain Shield · 深色科技风视觉层 (presentation only)
-   仅负责外观：侧边导航、顶部工具栏、便当盒卡片、表格、表单、登录分屏、GIS、响应式。
-   不改动任何 DOM id、事件、业务状态与接口行为。
-   设计语言：深蓝黑底 + 蓝灰卡片 + 细边框 + 青绿业务色 + 柔和阴影（参考组长提供的态势效果图）
-   8 条手法：卡片层次(1) / 便当盒(2) / 瀑布流(3) / 40-60(4) / 轻微重叠(5)
-             杂志排版(6) / 全出血(7) / 粘性滚动(8)
+   Grain Shield · 深色科技风视觉层
+   只负责外观：导航、工具栏、卡片、表格、表单、登录分屏、GIS 与响应式。
+   不改 DOM 结构、事件与业务状态。
+   设计语言：深蓝黑底 + 蓝灰卡片 + 细边框 + 青绿点缀 + 柔和阴影。
    =========================================================================== */
 
 /* ---------- 设计令牌：深色科技风，整体微调只改这里 ---------- */
@@ -240,7 +238,7 @@ body .pager{
   font-size:13px;color:var(--muted);
 }
 
-/* ---------- 便当盒数据卡片 ---------- */
+/* ---------- 指标数据卡片 ---------- */
 body .metric,body .gis-metric{
   position:relative;overflow:hidden;
   border:1px solid var(--line);border-radius:var(--r-sm);
@@ -326,7 +324,7 @@ body .overview-page::before{display:none}
   border:1px solid var(--line);border-radius:100px;padding:6px 14px;background:rgba(255,255,255,.04);
 }
 
-/* 2 便当盒 + 1 卡片层次 */
+/* 指标卡与卡片层次 */
 .ov-bento{display:grid;grid-template-columns:2fr 1fr 1fr;grid-template-rows:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:24px}
 .ov-metric{
   position:relative;overflow:hidden;
@@ -499,7 +497,7 @@ body.theme-dark .gis-symbol.is-selected .gis-symbol-core,
 body.theme-dark .gis-symbol.is-endpoint .gis-symbol-core{outline-color:var(--cyan)}
 body.theme-dark .gis-point-pulse{border-color:var(--cyan)}
 
-/* Leaflet 地图图层：深色分区 + 青色边界 + 青色虚线路线（纯 CSS 覆盖，不改 1号 JS） */
+/* Leaflet 地图图层：深色分区 + 青色边界 + 青色虚线路线 */
 body.theme-dark .gis-map.leaflet-container{background:#08131c}
 /* 行政区边界在 boundaries pane 内；相邻分区用深浅交替填充模拟分层 */
 body.theme-dark .leaflet-boundaries-pane path{

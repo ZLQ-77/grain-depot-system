@@ -1,6 +1,5 @@
-/* 侧边栏分组折叠 + 组长《前端修改意见》视觉规范。
- * 加载顺序放在 layout-tune.css 之后，作为最上层覆盖；不改动 5/6 号页面脚本。
- * 只作用于深色控制台（theme-dark），展示首页与登录页不受影响。
+/* 侧边栏分组折叠与深色控制台视觉规范。
+ * 加载在 layout-tune.css 之后，仅作用于深色控制台。
  */
 
 /* ---------- 1. 侧边栏：4 个业务分组折叠 ---------- */
@@ -97,7 +96,7 @@ body.theme-dark:not(.gis-command-mode) > aside .home-link:hover {
   background: rgba(45, 212, 191, .1);
 }
 
-/* ---------- 2. 组长色板：状态胶囊徽章 ---------- */
+/* ---------- 2. 状态胶囊徽章 ---------- */
 body .status-badge {
   display: inline-flex;
   align-items: center;
@@ -153,7 +152,7 @@ body .page-content th { color: #94becb; }
   body.theme-dark:not(.gis-command-mode) > aside .home-link { margin: 0 0 12px; }
 }
 
-/* ---------- 4. 粮情采集等 5 号列表页：组长《前端修改意见》整改 ---------- */
+/* ---------- 4. 采集与列表页样式 ---------- */
 /* 清除顶部重复装饰线：Header 下方已有一条，大卡片顶部再叠一条会错位。 */
 body.theme-dark:not(.gis-command-mode) .page-content::before { display: none; }
 
@@ -161,12 +160,10 @@ body.theme-dark:not(.gis-command-mode) .page-content::before { display: none; }
 body .page-content .filters label { white-space: nowrap; }
 body .page-content .filters label .date-placeholder { white-space: nowrap; }
 
-/* 表头柔和灰青：原来的 body[data-collection]/.collection-page 选择器在页面里根本不存在，
-   导致 layout-tune.css 的高饱和亮青一直生效。这里直接覆盖通用规则。 */
+/* 表头柔和灰青，覆盖通用规则 */
 body .page-content th { color: #94a3b8 !important; }
 
-/* 状态胶囊配色由 common.js 的 statusClass 决定；这里只补红色异常态，
-   不再用全局规则把所有徽章强制刷成绿色。 */
+/* 补充异常态配色；正常态配色由 statusClass 决定 */
 body .status-badge.status-alarm {
   color: #fca5a5;
   border-color: rgba(239, 68, 68, .35);

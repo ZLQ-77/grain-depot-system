@@ -1,12 +1,11 @@
-// 公共壳：登录/会话、按权限生成菜单、页面切换、统一错误提示。
-// 业务页面一律动态 import，避免把业务代码堆在本文件里。
+// 应用入口：登录会话、菜单生成、页面切换与统一提示。
+// 业务页面按需动态导入，保持本文件精简。
 import { api, setToken } from './shared/api.js';
 
 const $ = id => document.getElementById(id);
 
-// 4号负责的菜单。view 是"能看到菜单"的权限，页面内部的写按钮再单独判断。
-// 1号定稿：公共导航由4号统一维护，5/6号只提供页面入口，不各自重写侧边栏。
-// 组长最终口径：企业→粮库→仓房→分品种库存，新增仓房/盘存/调拨三个入口。
+// 菜单项：view 控制菜单可见性，页面内的写操作另有权限校验。
+// 业务层级：企业 → 粮库 → 仓房 → 分品种库存。
 const MENU = [
   { id: 'overview',    label: '工作台',              view: 'data:read',        file: 'overview' },
   { id: 'depots',      label: '粮库管理',            view: 'data:read',        file: 'depots' },
@@ -20,8 +19,7 @@ const MENU = [
   { id: 'users',       label: '用户管理',            view: 'user:read',        file: 'users' }
 ];
 
-// 组长前端意见：把平铺菜单收拢为 4 个业务分组（折叠面板），解决菜单过长、滚动截断。
-// GROUP_OF 决定每个页面归到哪一组；5/6号的页面按 id 归类，未列出的默认进"系统与报表"。
+// 菜单按业务分组折叠，避免条目过多；GROUP_OF 未列出的页面归入"系统与报表"。
 const NAV_GROUPS = [
   { id: 'base', title: '基础与仓储' },
   { id: 'iot', title: '物联与环境监测' },
@@ -37,8 +35,7 @@ const GROUP_OF = {
   gis:'dispatch', users:'system', reports:'system', 'collection-backups':'system'
 };
 
-// 栏目眉题全站统一英文（与深色科技风/GIS 视觉一致）。
-// 4/5/6 号所有页面都要在这里登记；没登记的不再回退中文菜单名，而是统一英文站名。
+// 各页面栏目眉题（英文）；未登记的页面使用统一站名。
 const EYEBROW = {
   overview: 'OVERVIEW · COMMAND CENTER',
   depots: 'MASTER DATA · DEPOTS',
@@ -65,9 +62,8 @@ const EYEBROW = {
 };
 const EYEBROW_FALLBACK = 'GRAIN SHIELD · CONSOLE';
 
-// 5/6号的页面用"可选动态导入"接进来：他们把文件放好即可，不用改本文件。
-// 每个模块导出 pages = [{id,label,view,file}]，file 可写 '/pages/gis/index.js' 这类以 / 开头的路径。
-// 这是4号独占的挂载机制：新增 GIS/报表/监测菜单项只能由你在下面的列表里加路径。
+// 可选模块导出 pages = [{id,label,view,file}]；file 以 / 开头表示绝对路径。
+// 模块缺失时忽略，不影响主菜单。
 const extraPages = [];
 for (const path of [
   './pages/collection/index.js',
@@ -79,7 +75,7 @@ for (const path of [
     const mod = await import(path);
     if (Array.isArray(mod.pages)) extraPages.push(...mod.pages);
   } catch (_) {
-    // 文件还不存在时忽略；不影响 4 号页面运行
+    // 模块不存在时忽略
   }
 }
 
@@ -106,7 +102,7 @@ function setLoggedIn(value) {
   $('logout').hidden = !value;
   $('user-info').hidden = !value;
   if (value && state.user) {
-    // 组长意见：去掉"调度员（调度员）"这类括号重复文案，姓名与角色相同则只显示一次。
+    // 姓名与角色相同则只显示一次
     const displayName = state.user.real_name || state.user.username || '';
     const displayRole = state.user.role || '';
     $('user-info').textContent = displayName && displayRole && displayName !== displayRole
@@ -114,7 +110,7 @@ function setLoggedIn(value) {
   }
 }
 
-// 传给每个业务页面的上下文：拿 api、拿权限、写提示，页面里不再自己造轮子。
+// 传给页面模块的上下文：接口、权限判断和提示方法。
 function ctx() {
   return {
     api,
@@ -132,7 +128,7 @@ function navButton(p) {
   b.dataset.id = p.id;
   b.onclick = () => loadPage(p.id);
   const icon=document.createElement('span');icon.className='nav-icon command-nav-icon';icon.setAttribute('aria-hidden','true');
-  // 组长意见：从"粮情采集"到"运输路线管理"不能再共用四宫格，按业务语义各配线性图标。
+  // 按业务语义为每个菜单项配置线性图标。
   const paths = {
     overview:"M3 3h7v7H3Z M14 3h7v7h-7Z M3 14h7v7H3Z M14 14h7v7h-7Z",
     depots:"M3 9 12 3l9 6v12H3Z M8 21V11h8v10",
@@ -167,7 +163,7 @@ const collapsedGroups = new Set();
 function renderMenu() {
   const nav = $('nav');
   nav.replaceChildren();
-  // 采用同事新增的 canOpenPage（支持 view 写成数组）；菜单结构仍是4号的四组折叠。
+  // view 支持写成数组，满足其中任一权限即可打开。
   const all = [...MENU, ...extraPages].filter(canOpenPage);
   state.current = all[0]?.id ?? null;
   for (const group of NAV_GROUPS) {

@@ -1,7 +1,5 @@
 import {registrationReview} from './registrationReview.js';
-// 用户管理（页面）：仅系统管理员可见（菜单由 permissions 控制，后端还会再校验一次）。
-// /api/users 已接入MySQL；演示模式仅可查询，写入返回503。
-// 停用用 PUT status='停用'，系统没有物理删除接口。
+// 账号管理：仅管理员可见，停用通过更新状态实现，不提供物理删除。
 import { api } from '../../shared/api.js';
 import { h, field, table, pager, params, readForm, fail,options } from './common.js';
 
@@ -34,7 +32,7 @@ export async function render(root, ctx) {
       username: v.username, password: v.password, real_name: v.real_name,
       role: v.role, phone: v.phone, status: v.status
     };
-    // 编辑时密码留空就不传，避免把空密码提交上去触发 400
+    // 编辑时密码留空则不提交
     if (v.user_id && !v.password) delete body.password;
     if (!v.user_id && !v.password) { ctx.notice('新增用户必须填密码', 'error'); return; }
     if (v.user_id) delete body.username;

@@ -1,10 +1,6 @@
-// 盘存单：列表 / 新建制单 / 确认 / 作废。
-// 2号规则：制单只快照账面数；账面数与差额全部由后端返回，前端不计算、不提交。
-//   新建只需 inventory_id + actual_quantity(实盘数) + reason + request_id。
-//   确认才真正调账（差额写流水）；作废只改草稿状态，不动库存。
-// 权限：制单/作废=stocktake:create（粮库管理员），确认=stocktake:confirm（粮库管理员），
-//   系统管理员与调度员只有 stocktake:read，看不到写按钮。
-// request_id：前端生成，失败重试沿用同一个，成功后换新；重放读 Idempotency-Replayed 响应头。
+// 盘存单：制单 / 确认 / 作废。
+// 制单只提交实盘数，账面数与差额由后端计算返回；确认时才调整库存，作废不影响库存。
+// 请求号失败重试沿用，成功后换新。
 import { api } from '../../shared/api.js';
 import { h, field, table, pager, params, readForm, fail, options, allRows, warehouseRows, fillOptions, documentActions, newRequestId, fmtTime } from './common.js';
 
@@ -65,7 +61,7 @@ export async function render(root, ctx) {
   ]);
   if (!ctx.can('stocktake:create')) form.hidden = true;
 
-  // 下拉选项：粮库/品种/库存。库存标签带粮库+仓房+品种，避免选错。
+  // 库存标签带粮库 + 仓房 + 品种，避免选错。
   let depots = [], materials = [], warehouses = [];
   try {
     [depots, materials, warehouses] = await Promise.all([
