@@ -1,5 +1,6 @@
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {HttpError,asyncRoute} from '../../shared/http.js';
+import {config} from '../../config.js';
 export const scopeContext=new AsyncLocalStorage();
 export function scopedSnapshot(snapshot){
  const depotId=scopeContext.getStore()?.depotId;if(!depotId)return snapshot;
@@ -18,6 +19,8 @@ export function depotScope(repository){
   if(req.body?.warehouse_id){const [rows]=await repository.pool.execute('SELECT depot_id FROM t_warehouse WHERE warehouse_id=?',[req.body.warehouse_id]);if(!rows.length)throw new HttpError(404,'仓房不存在');if(req.body.depot_id&&String(req.body.depot_id)!==String(rows[0].depot_id))throw new HttpError(400,'仓房不属于所选粮库');}
   if((endpoint==='/depots'&&req.method==='POST')||(endpoint==='/depots/{id}'&&req.method==='DELETE'))throw new HttpError(409,'本项目固定管理武汉、宜昌、襄阳三个粮库，请维护现有点位');
   if(req.user.role!=='粮库管理员')return next();
+  // 共享模式：粮库管理员按全部粮库查看和操作，只保留上面的公共校验与固定粮库规则。
+  if(config.allDepotsVisible)return next();
   const depotId=req.user.depot_id;
   if(req.body?.warehouse_id){const [warehouses]=await repository.pool.execute('SELECT depot_id FROM t_warehouse WHERE warehouse_id=?',[req.body.warehouse_id]);if(warehouses.length&&String(warehouses[0].depot_id)!==depotId)throw new HttpError(403,'不能操作其他粮库仓房');}
   if(!depotId)throw new HttpError(403,'尚未分配所属粮库，请联系系统管理员');

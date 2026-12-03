@@ -24,5 +24,10 @@ if (!files.length) {
   console.error('目录中没有 *.test.js: ' + directory);
   process.exit(1);
 }
-const result = spawnSync(process.execPath, ['--test', ...files], { stdio: 'inherit' });
+// 测试始终验证“按库隔离”基线：即使 .env 为团队协作打开了 ALL_DEPOTS_VISIBLE，
+// 测试进程也强制关闭它，避免隔离相关断言被开关影响。
+const result = spawnSync(process.execPath, ['--test', ...files], {
+  stdio: 'inherit',
+  env: { ...process.env, ALL_DEPOTS_VISIBLE: 'false' }
+});
 process.exit(result.status === null ? 1 : result.status);

@@ -12,5 +12,8 @@ export const config = {
     dateStrings: true, supportBigNumbers: true, bigNumberStrings: true, decimalNumbers: true,
     connectionLimit: 5, connectTimeout: 5000 }
 };
+// 共享全部粮库开关：开启后粮库管理员不再被限制在单个粮库，可查看并操作全部粮库。
+// 用于团队协作演示；需要验收“按库隔离”时把 .env 里的 ALL_DEPOTS_VISIBLE 设为 false 并重启。
+config.allDepotsVisible = process.env.ALL_DEPOTS_VISIBLE === 'true';
 if (!['demo', 'mysql'].includes(config.mode)) throw new Error('DATA_MODE 仅允许 demo 或 mysql');
 if (!/^[a-zA-Z0-9_]+$/.test(config.db.database)) throw new Error('DB_NAME 仅允许字母数字下划线');
