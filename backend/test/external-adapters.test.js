@@ -214,7 +214,7 @@ test('审核门禁：未审核/驳回/缺字段数据不触发价格预警，审
     baseline_price: 2500, change_rate: 0.01 }; // 基准记录涨幅低于阈值，本身不触发预警
   const mk = (id, audit_status, extra = {}) => ({ price_id: id, depot_id: '1', material_id: '1',
     price: 2680, baseline_price: 2500, change_rate: 0.072, collect_time: '2026-12-02T00:00:00.000Z',
-    quote_date: '2026-12-02', comparable_key: 'k', audit_status, ...extra });
+    quote_date: '2026-12-02', baseline_time: '2026-11-25', comparable_key: 'k', audit_status, ...extra });
   const snapshot = { materials: [{ material_id: '1', material_name: '小麦', grain_type: '小麦', grade: '一级' }],
     prices: [base, mk('1', 'pending'), mk('2', 'rejected'), mk('3', undefined)] };
   assert.equal(listRisks(snapshot, {}).items.filter(r => r.kind === 'price').length, 0,

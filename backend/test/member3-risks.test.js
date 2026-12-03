@@ -83,7 +83,7 @@ test('停用但有库存仍须监测，缺失温湿度不视作零，旧采样�
 });
 
 test('粮价涨跌阈值触发中性提示，不下买卖指令', () => {
-  const time = {collectTime:'2026-12-02T08:00:00Z',now:'2026-12-02T10:00:00Z'};
+  const time = {baselineTime:'2026-12-01T08:00:00Z',collectTime:'2026-12-02T08:00:00Z',now:'2026-12-02T10:00:00Z'};
   const up = evaluatePriceRisk({ ...time, depotId: '1', materialName: '小麦', changeRate: 0.06, price: 2680, baseline: 2530 });
   assert.ok(up);
   assert.match(up.advice, /关注采购成本/);

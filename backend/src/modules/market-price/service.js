@@ -137,7 +137,7 @@ export function toPriceView(row, material, now = Date.now()) {
     ...comparable,
     source_url: row.source_url || null,
     quote_date: row.quote_date,
-    audit_status: row.audit_status || 'approved',
+    audit_status: row.audit_status || 'pending',
     collect_time: row.quote_date,
     remark: row.remark || null,
     data_source: row.source
