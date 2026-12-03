@@ -54,5 +54,6 @@ export const demoSnapshot = {
 export const demoUsers = [
   { user_id:'1', username:'admin', real_name:'系统管理员', role:'系统管理员', status:'正常' },
   { user_id:'2', username:'keeper', real_name:'粮库管理员', role:'粮库管理员', status:'正常' },
-  { user_id:'3', username:'dispatcher', real_name:'调度员', role:'调度员', status:'正常' }
+  { user_id:'3', username:'dispatcher', real_name:'调度员', role:'调度员', status:'正常' },
+  { user_id:'4', username:'enterprise', real_name:'企业管理员', role:'企业管理员', status:'正常' }
 ].map(user => ({ ...user, password: hashPassword('GrainDemo123!') }));

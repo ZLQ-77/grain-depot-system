@@ -468,7 +468,8 @@ export const schemas = {
         "enum": [
           "系统管理员",
           "粮库管理员",
-          "调度员"
+          "调度员",
+          "企业管理员"
         ]
       },
       "phone": {
@@ -507,7 +508,8 @@ export const schemas = {
         "enum": [
           "系统管理员",
           "粮库管理员",
-          "调度员"
+          "调度员",
+          "企业管理员"
         ]
       },
       "phone": {
@@ -2161,7 +2163,8 @@ export const apiDefinitions = [
         "enum": [
           "系统管理员",
           "粮库管理员",
-          "调度员"
+          "调度员",
+          "企业管理员"
         ]
       },
       "status": {

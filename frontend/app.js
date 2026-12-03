@@ -184,11 +184,9 @@ function renderMenu() {
     list.className = 'nav-group-items';
     if (collapsedGroups.has(group.id)) box.classList.add('collapsed');
     for (const p of items) list.append(navButton(p));
-    head.onclick = () => {
-      const collapsed = box.classList.toggle('collapsed');
-      head.setAttribute('aria-expanded', String(!collapsed));
-      if (collapsed) collapsedGroups.add(group.id); else collapsedGroups.delete(group.id);
-    };
+    // 固定导航：分组始终展开，不再因点击折叠导致菜单高度跳变。
+    head.setAttribute('aria-disabled', 'true');
+    head.tabIndex = -1;
     box.append(head, list);
     nav.append(box);
   }

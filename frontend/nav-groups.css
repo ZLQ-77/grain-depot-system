@@ -208,3 +208,50 @@ body .page-content input::placeholder { color: #5f7a86; }
 
 /* 分页控件：即使只有一页也保留禁用态箭头，保持功能完整 */
 body .pager button:disabled { opacity: .35; cursor: not-allowed; }
+
+/* ---------- 5. 固定侧边栏：宽度与菜单布局不再随窗口/折叠变化 ---------- */
+/* 宽度锁定为 226px，覆盖 dark-console.css 在 1150px 处缩到 212px 的规则 */
+body.theme-dark:not(.gis-command-mode) > aside {
+  width: 226px !important;
+  padding: 24px 16px 20px !important;
+}
+/* 导航区：始终单列 flex、去掉首尾渐隐遮罩，避免菜单忽隐忽现 */
+body.theme-dark:not(.gis-command-mode) > aside > nav {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  padding: 2px 2px 20px 0 !important;
+}
+/* 分组内部始终竖排，覆盖 950/600px 断点把菜单改成网格的规则 */
+body.theme-dark:not(.gis-command-mode) > aside .nav-group-items {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 5px !important;
+  margin-top: 7px !important;
+}
+/* 分组头禁用折叠交互：隐藏箭头、鼠标不变手型、始终展开 */
+body.theme-dark:not(.gis-command-mode) > aside .nav-group-arrow { display: none !important; }
+body.theme-dark:not(.gis-command-mode) > aside .nav-group-head { cursor: default !important; }
+body.theme-dark:not(.gis-command-mode) > aside .nav-group-head:hover {
+  color: #6f97a6 !important;
+  background: transparent !important;
+}
+body.theme-dark:not(.gis-command-mode) > aside .nav-group.collapsed .nav-group-items { display: flex !important; }
+/* 菜单项固定高度，选中态只改配色不改尺寸 */
+body.theme-dark:not(.gis-command-mode) > aside .nav-group-items button {
+  min-height: 40px !important;
+  padding: 9px 10px 9px 14px !important;
+  font-size: 13px !important;
+}
+/* 主内容区左边距同步，避免侧栏与主区错位 */
+body.theme-dark:not(.gis-command-mode) main { margin-left: 226px !important; }
+@media (max-width: 950px) {
+  body.theme-dark:not(.gis-command-mode) > aside { position: fixed !important; width: 226px !important; padding: 24px 16px 20px !important; }
+  body.theme-dark:not(.gis-command-mode) main { margin-left: 226px !important; }
+  body.theme-dark:not(.gis-command-mode) > aside > nav { display: flex !important; flex-direction: column !important; }
+  body.theme-dark:not(.gis-command-mode) > aside .nav-group-items { display: flex !important; flex-direction: column !important; }
+}

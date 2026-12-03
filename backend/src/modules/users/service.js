@@ -54,15 +54,15 @@ export async function createUser(repository,body) {
 export async function updateUser(repository,id,body,actor,{onBefore}={}) {
   writable(repository);
   const upgraded=await repository.hasFoundation?.();
-  if(String(actor.user_id)===id && ((body.status&&body.status!=='正常') || (body.role && body.role!=='系统管理员')))
-    throw new HttpError(409,'不能停用自己的账号或取消自己的系统管理员角色');
+  if(String(actor.user_id)===id && ((body.status&&body.status!=='正常') || (body.role && body.role!==actor.role)))
+    throw new HttpError(409,'不能停用自己的账号或更改自己的角色');
   const connection=await repository.pool.getConnection();
   try {
     await connection.beginTransaction();
     // 统一锁定管理员，防止并发互相停用后系统失去所有管理员。
-    const [admins]=await connection.query("SELECT user_id, role, status FROM t_user WHERE role = '系统管理员' ORDER BY user_id FOR UPDATE");
+    const [admins]=await connection.query("SELECT user_id, role, status FROM t_user WHERE role IN ('系统管理员','企业管理员') ORDER BY user_id FOR UPDATE");
     if(!admins.some(user=>String(user.user_id)===String(actor.user_id) && user.status==='正常'))
-      throw new HttpError(403,'当前账号已失去系统管理员权限，请重新登录');
+      throw new HttpError(403,'当前账号已失去全局管理员权限，请重新登录');
     const [rows]=await connection.execute('SELECT '+columns+' FROM t_user WHERE user_id = ? FOR UPDATE',[id]);
     if(!rows.length) throw new HttpError(404,'用户不存在');
     if(rows[0].status==='待审核'&&body.status&&body.status!=='待审核'&&await hasRegistration(connection)){const [requests]=await connection.execute("SELECT user_id FROM t_user_registration WHERE user_id=? AND review_status='pending'",[id]);if(requests.length)throw new HttpError(409,'请使用岗位申请审核入口确认角色与范围');}

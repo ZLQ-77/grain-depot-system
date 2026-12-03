@@ -16,7 +16,7 @@ export async function render(root, ctx) {
     e.preventDefault(); state.page = 1; await load();
   } }, [
     field('关键词', 'keyword', { attrs: { placeholder: '用户名/姓名' } }),
-    field('角色', 'role', { tag: 'select', options: [['', '全部'], ['系统管理员', '系统管理员'], ['粮库管理员', '粮库管理员'], ['调度员', '调度员']] }),
+    field('角色', 'role', { tag: 'select', options: [['', '全部'], ['系统管理员', '系统管理员'], ['粮库管理员', '粮库管理员'], ['调度员', '调度员'], ['企业管理员', '企业管理员']] }),
     field('状态', 'status', { tag: 'select', options: [['', '全部'], ['正常', '正常'], ['停用', '停用'], ['待审核','待审核']] }),
     h('button', { type: 'submit', text: '查询' })
   ]);
@@ -48,7 +48,7 @@ export async function render(root, ctx) {
     field('用户名 *', 'username', { attrs: { required: true, pattern: '(?:[A-Za-z0-9_]|-){3,50}' } }),
     field('密码（新增必填，编辑可留空）', 'password', { attrs: { type: 'password', minlength: 8, maxlength: 128 } }),
     field('姓名', 'real_name', { attrs: { maxlength: 50 } }),
-    field('角色 *', 'role', { tag: 'select', options: [['调度员', '调度员'], ['粮库管理员', '粮库管理员'], ['系统管理员', '系统管理员']], attrs: { required: true } }),
+    field('角色 *', 'role', { tag: 'select', options: [['调度员', '调度员'], ['粮库管理员', '粮库管理员'], ['系统管理员', '系统管理员'], ['企业管理员', '企业管理员']], attrs: { required: true } }),
     field('电话', 'phone', { attrs: { maxlength: 30 } }),
     field('状态', 'status', { tag: 'select', options: [['正常', '正常'], ['停用', '停用'], ['待审核','待审核']] }),
     h('button', { type: 'submit', text: '保存', disabled:ctx.mode==='demo' }),
