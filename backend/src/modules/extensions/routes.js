@@ -12,6 +12,7 @@ import { normalizeRow } from '../../data/writer.js';
 import { saveThresholdAndReevaluate } from '../collection/service.js';
 import { validateQuote, assertNoDuplicate, approveQuote, toPriceView } from '../market-price/service.js';
 import { config } from '../../config.js';
+import { compareQuotes, marketOverview } from '../market-price/assessment.js';
 
 function asId(value) { return String(value); }
 
@@ -26,6 +27,11 @@ function findRoute(snapshot, id) {
 }
 function findMaterial(snapshot, id) {
   return (snapshot.materials || []).find(row => asId(row.material_id) === asId(id));
+}
+
+function scopedPrices(snapshot, query) {
+  return (snapshot.prices || []).filter(row => (!query.depot_id || row.depot_id == null || asId(row.depot_id) === query.depot_id)
+    && (!query.material_id || asId(row.material_id) === query.material_id));
 }
 
 // 外部API失败降级：不伪造实时值；能读到上一次成功的缓存就带上，否则明确不可用。
@@ -124,7 +130,7 @@ export function extensionRoutes(repository, maintenanceGate, auditOperation = as
     }),
     'get /market/prices': asyncRoute(async (req, res) => {
       const snapshot = await repository.getSnapshot();
-      let rows = snapshot.prices || [];
+      let rows = scopedPrices(snapshot, req.query);
       // 默认只展示已审核的公开市场参考价；管理员可带 audit_status=all 查看待审核/驳回记录。
       // 缺 audit_status 的旧记录一律不进入默认展示，避免未审核数据被当成正式报价。
       const statusFilter = String(req.query.audit_status || '');
@@ -132,12 +138,15 @@ export function extensionRoutes(repository, maintenanceGate, auditOperation = as
       rows = statusFilter === 'all'
         ? rows
         : rows.filter(row => String(row.audit_status) === (statusFilter || 'approved'));
-      if (req.query.depot_id) rows = rows.filter(row => row.depot_id==null || asId(row.depot_id) === asId(req.query.depot_id));
-      if (req.query.material_id) rows = rows.filter(row => asId(row.material_id) === asId(req.query.material_id));
       const page = Math.max(1, Number(req.query.page || 1));
       const pageSize = Math.min(100, Number(req.query.page_size || 20));
-      const views = rows.map(row => toPriceView(row, findMaterial(snapshot, row.material_id)));
-      ok(res, { items: views.slice((page - 1) * pageSize, page * pageSize), total: views.length, page, page_size: pageSize, data_mode: repository.mode });
+      rows = rows.slice().sort(statusFilter === 'pending' ? (left, right) => compareQuotes(right, left) : compareQuotes);
+      const items = rows.slice((page - 1) * pageSize, page * pageSize).map(row => toPriceView(row, findMaterial(snapshot, row.material_id)));
+      ok(res, { items, total: rows.length, page, page_size: pageSize, data_mode: repository.mode });
+    }),
+    'get /market/overview': asyncRoute(async (req, res) => {
+      const snapshot = await repository.getSnapshot();
+      ok(res, { ...marketOverview(scopedPrices(snapshot, req.query), snapshot.materials || []), data_mode: repository.mode });
     }),
     // 管理员录入公开报价：待审核，保存完整出处口径。
     'post /market/prices':asyncRoute(async(req,res)=>ok(res,await createQuote(repository,req.body))),

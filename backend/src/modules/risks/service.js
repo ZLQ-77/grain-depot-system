@@ -3,7 +3,7 @@ import {isLegacyDepotTemperatureAlarm} from '../alarms/service.js';
 // 收拢四类风险：仓房温湿度（alarms）、天气、路况、粮价；统一字段给5号页面、6号大屏/报表用。
 // 1号约定：risk_id、kind、depot_id、warehouse_id可空、severity、status、triggered_at、updated_at、source、message、advice、依据。
 import { HttpError } from '../../shared/http.js';
-import { PRICE_FRESH_MS } from '../market-price/service.js';
+import { assessPrice, groupApprovedQuotes } from '../market-price/assessment.js';
 
 export const RISK_KINDS = Object.freeze(['temperature', 'humidity', 'stock', 'weather', 'traffic', 'price']);
 
@@ -99,33 +99,18 @@ export function evaluatePriceRisk({
   depotId, materialName, changeRate, price, baseline, baselineTime, collectTime,
   grade, unit, source, now = isoNow()
 }) {
-  const configured = Number(process.env.PRICE_ALERT_RATE);
-  const threshold = Number.isFinite(configured) && configured > 0 ? configured : 0.05;
+  const {status, threshold, severity} = assessPrice({changeRate,price,baseline,baselineTime,collectTime,now});
+  if (status !== 'active') return null;
   const rate = Number(changeRate);
   const current = Number(price);
   const base = Number(baseline);
 
-  // 无可比基准、基准为零或缺失、无效价格：不计算涨跌幅。
-  if (!Number.isFinite(current) || current <= 0) return null;
-  if (!Number.isFinite(base) || base <= 0) return null;
-  if (!Number.isFinite(rate)) return null;
-
-  // 数据过期判断：报价采集时间或基准时间超过有效期则不计入风险。
-  const collectMs = collectTime ? Date.parse(collectTime) : NaN;
-  const baselineMs = baselineTime ? Date.parse(baselineTime) : NaN;
-  const nowMs = Date.parse(now);
-  if (!Number.isFinite(collectMs) || !Number.isFinite(nowMs) || collectMs > nowMs || nowMs - collectMs > PRICE_FRESH_MS) return null;
-  if (Number.isFinite(baselineMs) && Number.isFinite(nowMs) && nowMs - baselineMs > PRICE_FRESH_MS * 2) return null;
-  // 基准晚于当前报价说明基准口径不对，不计算。
-  if (Number.isFinite(collectMs) && Number.isFinite(baselineMs) && baselineMs >= collectMs) return null;
-
-  if (Math.abs(rate) < threshold) return null;
   const up = rate > 0;
   return {
     kind: 'price',
     depot_id: depotId==null?null:String(depotId),
     scope:depotId==null?'national':'depot',
-    severity: Math.abs(rate) >= threshold * 2 ? 'high' : 'medium',
+    severity,
     status: 'active',
     source: '公开市场参考价',
     message: materialName + '公开市场参考价较上一有效报价' + (up ? '上涨' : '下跌') + (Math.abs(rate) * 100).toFixed(2) + '%',
@@ -150,12 +135,9 @@ export function listRisks(snapshot, query = {}) {
   // 价格风险：对每条粮价记录按涨跌阈值动态评估，不落库也能反映最新行情。
   // 门禁收紧（组长2026-12-02）：未经审核的数据绝不因风险视图动态计算而触发正式预警；
   // 展示与预警都只认 audit_status === 'approved'，缺字段/待审核/驳回一律不进入。
-  const materials = snapshot.materials || [];
-  const latestPrices=new Map();
-  for(const price of snapshot.prices||[]){if(price.audit_status!=='approved')continue;const key=price.comparable_key||[price.material_id,price.grade,price.unit,price.source,price.price_type,price.region].join('|');const previous=latestPrices.get(key);if(!previous||String(price.quote_date||price.collect_time)>String(previous.quote_date||previous.collect_time)||(String(price.quote_date||price.collect_time)===String(previous.quote_date||previous.collect_time)&&BigInt(price.price_id||0)>BigInt(previous.price_id||0)))latestPrices.set(key,price);}
-  for (const price of latestPrices.values()) {
-    if (String(price.audit_status) !== 'approved') continue;
-    const material = materials.find(item => String(item.material_id) === String(price.material_id));
+  const materials = new Map((snapshot.materials || []).map(item => [String(item.material_id),item]));
+  for (const [price] of groupApprovedQuotes(snapshot.prices || [], materials)) {
+    const material = materials.get(String(price.material_id));
     const comparable = priceComparability(price);
     // 基准时间：优先用记录自带字段，否则用该来源上一有效报价的时间。
     const baselineTime = price.baseline_time || price.baseline_collect_time || null;
@@ -166,7 +148,7 @@ export function listRisks(snapshot, query = {}) {
       price: price.price,
       baseline: price.baseline_price,
       baselineTime,
-      collectTime: price.quote_date?price.quote_date+'T00:00:00+08:00':price.collect_time,
+      collectTime: price.quote_date || price.collect_time,
       grade: comparable.grade,
       unit: comparable.unit,
       source: comparable.source,
