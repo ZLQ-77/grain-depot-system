@@ -4,7 +4,7 @@ import {allRows,warehouseRows} from './common.js';
 // 相同 request_id 的重复请求会回放原流水，不会重复扣库。
 // 名称字段由后端关联查询返回，直接使用。
 import { api } from '../../shared/api.js';
-import { h, field, table, pager, params, readForm, fail, options, fillOptions, toISO8601, nowLocal, newRequestId, fmtTime } from './common.js';
+import { h, field, table, pager, params, readForm, fail, options, fillOptions, toISO8601, nowLocal, newRequestId, fmtTime, flowTypeLabel } from './common.js';
 
 export async function render(root, ctx) {
   root.classList.add('stock-flow-page');
@@ -17,7 +17,7 @@ export async function render(root, ctx) {
   } }, [
     field('粮库', 'depot_id', { tag: 'select', options: [['', '全部']] }),
     field('品种', 'material_id', { tag: 'select', options: [['', '全部']] }),
-    field('类型', 'flow_type', { tag: 'select', options: [['', '全部'], ['in', '入库'], ['out', '出库']] }),
+    field('库存方向', 'flow_type', { tag: 'select', options: [['', '全部'], ['in', '增加'], ['out', '减少']] }),
     field('日期筛选依据', 'time_basis', { tag: 'select', options: [['effective', '库存生效时间'], ['business', '业务发生时间']] }),
     field('开始时间（北京时间）', 'start_time', { attrs: { type: 'datetime-local' } }),
     field('结束时间（北京时间，不含）', 'end_time', { attrs: { type: 'datetime-local' } }),
@@ -109,13 +109,13 @@ export async function render(root, ctx) {
         material_name: mn[String(r.material_id)] || r.material_id,
         operation_time_text: fmtTime(r.operation_time),
         effective_time_text: fmtTime(r.created_at),
-        flow_type_text: r.flow_type === 'in' ? '入库' : '出库'
+        flow_type_text: flowTypeLabel(r)
       }));
       // 流水接口不返回仓房名，用库存组合映射补齐该列。
       const columns = [
         ['request_id', '请求号'], ['depot_name', '粮库'],
         ...(hasWarehouse ? [['warehouse_name', '仓房']] : []),
-        ['material_name', '品种'], ['flow_type_text', '类型'], ['quantity', '数量/吨'],
+        ['material_name', '品种'], ['flow_type_text', '业务类型'], ['quantity', '数量/吨'],
         ['before_stock', '变更前'], ['after_stock', '变更后'],
         ['operator_name', '经办人'], ['operation_time_text', '业务发生时间'], ['effective_time_text', '库存生效时间（北京时间）'], ['remark', '备注']
       ];

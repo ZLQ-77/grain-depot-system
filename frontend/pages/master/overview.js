@@ -1,5 +1,5 @@
 import { api } from '../../shared/api.js';
-import { h } from './common.js';
+import { h, flowTypeLabel } from './common.js';
 import {time} from '../gis/model.js';
 const cities={'420100':'湖北省武汉市','420500':'湖北省宜昌市','420600':'湖北省襄阳市'};
 const rateOf=(stock,capacity)=>Number(capacity)>0?(Number(stock)/Number(capacity)*100).toFixed(1):'—';
@@ -145,7 +145,7 @@ export async function render(container, ctx) {
     if(flowsRes.status==='fulfilled'){
       const flows=flowsRes.value.items||[];
       flowBody.replaceChildren(...flows.map(f=>h('tr',{},...[
-        time(f.operation_time),f.flow_id,depotNames[f.depot_id]||'粮库 '+f.depot_id,materialNames[f.material_id]||'品种 '+f.material_id,f.flow_type==='in'?'入库':'出库',fmtNum(f.quantity),f.operator_name||'未登记'
+        time(f.operation_time),f.flow_id,depotNames[f.depot_id]||'粮库 '+f.depot_id,materialNames[f.material_id]||'品种 '+f.material_id,flowTypeLabel(f),fmtNum(f.quantity),f.operator_name||'未登记'
       ].map(text=>h('td',{text:String(text??'—')})))));
       if(!flows.length)flowBody.append(h('tr',{},h('td',{colspan:'7',class:'ov-empty',text:'暂无出入库流水，可通过上方入口登记作业。'})));
     }else flowBody.append(h('tr',{},h('td',{colspan:'7',class:'ov-empty',text:'流水暂时读取失败，请刷新重试。'})));

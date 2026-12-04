@@ -116,6 +116,13 @@ test('2号：盘存调账与调拨全流程，库存与流水一致', async () =
     const [adjustRef] = await admin.execute(
       "SELECT COUNT(*) AS n FROM t_business_flow_ref WHERE business_type='stocktake' AND business_id=? AND phase='adjustment'", [stocktakeId]);
     assert.equal(Number(adjustRef[0].n), 1, '盘存与流水必须一一对应');
+    // 流水必须保留（否则库存账断链），但列表要带出业务类别，前端才能显示成盘亏调整而不是出库。
+    const flowList = await call('keeper', 'GET', '/stock-flows?page_size=100');
+    assert.equal(flowList.status, 200);
+    const listed = flowList.data.data.items.find(item => item.request_id === `STK-${stocktakeId}-ADJ`);
+    assert.ok(listed, '盘亏调整流水必须仍可在流水中查到');
+    assert.equal(listed.business_type, 'stocktake', '列表需带出业务类别供前端区分显示');
+    assert.equal(listed.flow_type, 'out', '库存方向仍为减少');
     assert.equal((await call('keeper', 'POST', `/stocktakes/${stocktakeId}/confirm`)).status, 409, '同一单不得反复调账');
 
     /* ---------- 确认前账面变化必须拒绝 ---------- */

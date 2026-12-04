@@ -150,6 +150,22 @@ export function fmtTime(value) {
   return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hourCycle: 'h23' });
 }
 
+// 流水业务类型：盘盈盘亏、内部调拨都不是真实采购/销售出入库，
+// 按后端带出的 t_business_flow_ref 关联区分显示；无关联时退回出入库。
+const FLOW_TYPE_LABEL = {
+  adjust_in: '盘盈调整', adjust_out: '盘亏调整',
+  transfer_in: '调拨入库', transfer_out: '调拨出库',
+  external_in: '入库', external_out: '出库'
+};
+export function flowTypeLabel(row) {
+  const type = row && row.business_type;
+  let key;
+  if (type === 'stocktake') key = row.flow_type === 'in' ? 'adjust_in' : 'adjust_out';
+  else if (type === 'transfer') key = (row.business_phase === 'receipt' || row.flow_type === 'in') ? 'transfer_in' : 'transfer_out';
+  else key = row.flow_type === 'in' ? 'external_in' : 'external_out';
+  return FLOW_TYPE_LABEL[key] || (row && row.flow_type === 'in' ? '入库' : '出库');
+}
+
 // 统一错误提示：把状态码翻译成可展示的中文。
 export function fail(ctx, error) {
   if (error.status === 409) {
