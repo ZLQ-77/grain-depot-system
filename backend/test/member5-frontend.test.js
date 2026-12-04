@@ -14,7 +14,7 @@ import { createOpenApi } from '../src/contracts/index.js';
 
 test('5号菜单入口唯一、可加载，备份入口不向非管理员开放', async () => {
   const pages = [...collection, ...logistics];
-  assert.equal(pages.length, 8);
+  assert.equal(pages.length, 7);
   assert.equal(new Set(pages.map(page => page.id)).size, pages.length);
   for (const page of pages) {
     const url = new URL('../../frontend' + page.file, import.meta.url);
