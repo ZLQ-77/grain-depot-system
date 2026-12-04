@@ -124,10 +124,11 @@ export async function renderLocations(root, ctx) {
   const plates = new Map(vehicles);
   return show(root, ctx, {
     path: '/collections/locations', title: '录入车辆定位',
-    description: '按车辆和时间查询定位记录。录入经纬度、速度和运输状态，时间留空时使用服务器当前时间。',
+    description: '手工录入会标记为人工补录；有关联运输任务时会归入该任务。运行中的模拟需先暂停。时间留空时用服务器当前时间。',
     filters: [choice('vehicle_id', '车辆', vehicles), keyword, ...timeFilters],
     fields: [choice('vehicle_id', '车辆', vehicles, true), number('longitude', '经度', -180, 180), number('latitude', '纬度', -90, 90), number('speed', '速度（km/h）', 0, 300, false), choice('transport_status', '运输状态', choices(['空闲', '运输中', '已到达']), true), time('update_time', '定位时间')],
-    columns: [['plate', '车牌号'], ['longitude', '经度'], ['latitude', '纬度'], ['speed', '速度（km/h）'], ['transport_status', '运输状态'], ['updated', '定位时间']],
-    row: row => ({ ...row, plate: plates.get(String(row.vehicle_id)) ?? row.vehicle_id, updated: displayTime(row.update_time) })
+    columns: [['plate', '车牌号'], ['source', '定位来源'], ['task_id', '运输任务'], ['longitude', '经度'], ['latitude', '纬度'], ['speed', '速度（km/h）'], ['transport_status', '运输状态'], ['updated', '定位时间']],
+    row: row => ({ ...row, plate: plates.get(String(row.vehicle_id)) ?? row.vehicle_id, updated: displayTime(row.update_time),
+      source: ({MANUAL:'人工补录',GPS_SIMULATOR:'模拟定位',GPS_DEVICE:'设备来源'})[row.source_type]||'历史来源未核实' })
   });
 }

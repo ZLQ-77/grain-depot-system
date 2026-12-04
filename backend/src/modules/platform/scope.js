@@ -19,6 +19,11 @@ export function depotScope(repository){
   if(req.body?.warehouse_id){const [rows]=await repository.pool.execute('SELECT depot_id FROM t_warehouse WHERE warehouse_id=?',[req.body.warehouse_id]);if(!rows.length)throw new HttpError(404,'仓房不存在');if(req.body.depot_id&&String(req.body.depot_id)!==String(rows[0].depot_id))throw new HttpError(400,'仓房不属于所选粮库');}
   if((endpoint==='/depots'&&req.method==='POST')||(endpoint==='/depots/{id}'&&req.method==='DELETE'))throw new HttpError(409,'本项目固定管理武汉、宜昌、襄阳三个粮库，请维护现有点位');
   if(req.user.role!=='粮库管理员')return next();
+  if(endpoint.startsWith('/gps/')||endpoint.startsWith('/transport-tasks'))return next();
+  if(endpoint==='/gis/overview'||endpoint.startsWith('/collections/locations')){
+    const depotId=req.user.depot_id;
+    return scopeContext.run({depotId:config.allDepotsVisible?undefined:depotId,restrictTracking:true,trackingDepotId:depotId},()=>next());
+  }
   if(config.allDepotsVisible && req.method==='GET')return next();
   const depotId=req.user.depot_id;
   if(req.body?.warehouse_id){const [warehouses]=await repository.pool.execute('SELECT depot_id FROM t_warehouse WHERE warehouse_id=?',[req.body.warehouse_id]);if(warehouses.length&&String(warehouses[0].depot_id)!==depotId)throw new HttpError(403,'不能操作其他粮库仓房');}

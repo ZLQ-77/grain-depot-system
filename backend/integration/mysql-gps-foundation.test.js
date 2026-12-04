@@ -55,8 +55,11 @@ test('006独立MySQL：增量保留、幂等、唯一与复合外键、范围隔
   const caps=await (await fetch(base+'/api/gps/capabilities',{headers})).json();assert.equal(caps.data.schema_ready,true);assert.equal(caps.data.worker_registered,false);
   const manual={vehicle_id:'1',longitude:114.3,latitude:30.5,speed:30,transport_status:'运输中'};
   const rejected=await fetch(base+'/api/collections/locations',{method:'POST',headers,body:JSON.stringify({...manual,source_type:'GPS_DEVICE'})});assert.equal(rejected.status,400);
+  const whileRunning=await fetch(base+'/api/collections/locations',{method:'POST',headers,body:JSON.stringify(manual)});assert.equal(whileRunning.status,409);
+  const paused=await fetch(base+'/api/gps/simulations/100/pause',{method:'POST',headers});assert.equal(paused.status,200);
   const resultManual=await fetch(base+'/api/collections/locations',{method:'POST',headers,body:JSON.stringify(manual)});assert.equal(resultManual.status,200);const savedManual=(await resultManual.json()).data;
   const [[storedManual]]=await db.execute('SELECT source_type,received_at FROM t_vehicle_location WHERE location_id=?',[savedManual.location_id]);assert.equal(storedManual.source_type,'MANUAL');assert.ok(storedManual.received_at);
+  await db.query("UPDATE t_gps_simulation SET status='running' WHERE simulation_id=100");
   const store=createBackupStore(repository,folder);const saved=await store.create({user_id:'100',username:'gps_tester'});const bundle=await store.load(saved.backup_id);
   assert.ok(bundle.payload.tables.some(t=>t.name==='t_gps_simulation'&&t.rows.length===1));assert.ok(bundle.payload.tables.some(t=>t.name==='t_vehicle_tracking_alarm'));
   await db.query("UPDATE t_gps_simulation SET progress_m=12345 WHERE simulation_id=100");

@@ -143,6 +143,8 @@ export async function render(root, ctx) {
         page: state.page, page_size: 20
       });
       const data = await api('/transfers?' + q);
+      const taskList=ctx.can('gps:read')?await api('/transport-tasks?page_size=100').catch(()=>null):null;
+      const tasks=new Map((taskList?.items||[]).map(task=>[String(task.transfer_id),task]));
       transitBox.textContent = `当前筛选范围内在途调拨合计：${data.summary?.in_transit_quantity ?? 0} 吨`;
       const rows = data.items.map(r => ({
         ...r,
@@ -153,6 +155,9 @@ export async function render(root, ctx) {
         source_text: `${r.source_depot_name || ''} / ${r.source_warehouse_name || '未分仓房'}`,
         target_text: `${r.target_depot_name || ''} / ${r.target_warehouse_name || r.target_warehouse_id}`,
         __op: h('span', { class: 'row-actions' },
+          tasks.has(String(r.transfer_id))?h('button',{type:'button',onclick:()=>ctx.openPage?.('gis',{task_id:tasks.get(String(r.transfer_id)).task_id})},'定位并追踪车辆'):
+            taskList&&r.status==='draft'&&r.source_depot_id!==r.target_depot_id&&ctx.can('transport:assign')?
+              actionButton(r.transfer_id,'assign','绑定车辆与路线',()=>showAssignment(r)):null,
           r.status === 'draft' && ctx.can('transfer:dispatch')
             ? actionButton(r.transfer_id, 'dispatch', '发运', async () => {
                 if (!confirm(`确认发运调拨单 ${r.transfer_id}？发运后扣减来源库存并形成在途。`)) return;
@@ -193,6 +198,29 @@ export async function render(root, ctx) {
     } catch (error) { fail(ctx, error); }
   }
 
-  root.append(filter, form, transitBox, listBox, pagerBox);
+  const assignment=h('section');
+  async function showAssignment(transfer){
+    const [vehicles,routes]=await Promise.all([allRows('/vehicles'),allRows('/routes')]);
+    const compatibleRoutes=routes.filter(row=>row.route_status==='正常'&&
+      ((row.start_depot_id===transfer.source_depot_id&&row.end_depot_id===transfer.target_depot_id)||
+       (row.end_depot_id===transfer.source_depot_id&&row.start_depot_id===transfer.target_depot_id)));
+    const eligible=vehicles.filter(row=>Number(row.capacity)>=Number(transfer.quantity)&&['空闲','运输中'].includes(row.status));
+    const request_id=newRequestId();
+    const bind=h('form',{class:'edit-form',onsubmit:async event=>{
+      event.preventDefault();if(submit.disabled)return;submit.disabled=true;
+      try{await api('/transport-tasks',{method:'POST',body:{...readForm(bind),transfer_id:transfer.transfer_id,request_id}});
+        assignment.replaceChildren();ctx.notice('车辆与路线已绑定；需点击发运，库存才会发生变动。');await load();}
+      catch(error){fail(ctx,error);}finally{submit.disabled=false;}
+    }});
+    const submit=h('button',{type:'submit',disabled:!eligible.length||!compatibleRoutes.length},'确认绑定');
+    bind.append(field('车辆','vehicle_id',{tag:'select',attrs:{required:true},options:[['','请选择车辆'],...eligible.map(row=>[row.vehicle_id,`${row.plate_no} · 额定 ${row.capacity} 吨`])]}),
+      field('已登记路线','route_id',{tag:'select',attrs:{required:true},options:[['','请选择路线'],...compatibleRoutes.map(row=>[row.route_id,row.route_name])]}),submit,
+      h('button',{type:'button',onclick:()=>assignment.replaceChildren()},'取消绑定'));
+    assignment.replaceChildren(h('h3',{text:`绑定调拨单 ${transfer.transfer_id} · ${transfer.source_depot_name} → ${transfer.target_depot_name}`}),
+      ...(!eligible.length||!compatibleRoutes.length?[h('p',{class:'hint',text:'没有满足载重的车辆或可用登记路线，请先维护资料。'})]:[]),bind);
+    assignment.scrollIntoView({block:'nearest'});
+  }
+
+  root.append(filter, form, assignment, transitBox, listBox, pagerBox);
   await Promise.all([load(), refreshSourceInventories()]);
 }

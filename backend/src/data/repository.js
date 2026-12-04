@@ -1,4 +1,4 @@
-import {scopedSnapshot} from '../modules/platform/scope.js';
+import {scopedSnapshot,scopeContext} from '../modules/platform/scope.js';
 import mysql from 'mysql2/promise';
 import { config } from '../config.js';
 import { demoSnapshot, demoUsers } from './demo.js';
@@ -147,6 +147,15 @@ export function createRepository(mode = config.mode) {
           snapshot[key] = rows.map(normalize);
         }
         await connection.commit();
+        const tracking=scopeContext.getStore();
+        if(tracking?.restrictTracking&&snapshot.locations){
+          const byTask=new Set();
+          if(existing.has('t_transport_task')&&tracking.trackingDepotId){
+            const [tasks]=await connection.execute('SELECT task_id FROM t_transport_task WHERE source_depot_id=? OR target_depot_id=?',[tracking.trackingDepotId,tracking.trackingDepotId]);
+            for(const task of tasks)byTask.add(String(task.task_id));
+          }
+          snapshot.locations=snapshot.locations.filter(row=>row.task_id==null||byTask.has(String(row.task_id)));
+        }
         return scopedSnapshot(snapshot);
       } catch (error) { await connection.rollback(); throw error; }
       finally { connection.release(); }

@@ -1,15 +1,20 @@
 import {Router} from 'express';
-import {asyncRoute,HttpError} from '../../shared/http.js';
-import {apiDefinitions} from '../../contracts/definitions.js';
+import {asyncRoute,ok} from '../../shared/http.js';
 import {requireGpsSchema} from '../gps/schema.js';
+import {journey} from '../gps/service.js';
+import {config} from '../../config.js';
+import {assignTask,getTask,listTasks} from './service.js';
 export function transportRoutes(repository){
  const router=Router();
- for(const endpoint of apiDefinitions.filter(e=>e.path.startsWith('/transport-tasks'))){
-  const route=endpoint.path.replace(/\{(\w+)\}/g,':$1');
-  router[endpoint.method](route,asyncRoute(async()=>{
-   await requireGpsSchema(repository);
-   throw new HttpError(501,'车辆与调拨关联接口待2号实现',{owner:'2号',reason:'TRANSPORT_HANDLER_NOT_IMPLEMENTED'});
-  }));
- }
+ const ready=handler=>asyncRoute(async(req,res)=>{await requireGpsSchema(repository);return handler(req,res);});
+ router.get('/transport-tasks',ready(async(req,res)=>ok(res,await listTasks(repository,req.user,req.query))));
+ router.post('/transport-tasks',ready(async(req,res)=>{
+  const {task,replayed}=await assignTask(repository,req.user,req.body);
+  res.set('Idempotency-Replayed',String(replayed));ok(res,task);
+ }));
+ router.get('/transport-tasks/:id',ready(async(req,res)=>{
+  const task=await getTask(repository,req.user,req.params.id);
+  ok(res,{...task,...await journey(repository,task,config.gps,{includeGeometry:req.query.geometry==='1',roadEstimate:req.query.road_estimate==='1'})});
+ }));
  return router;
 }

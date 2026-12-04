@@ -204,6 +204,10 @@ body .gis-command .gis-map-actions button:last-child{white-space:nowrap}
 .gis-transfer-list .gis-logistics-item strong{color:#f0f8f7;font-size:12px}
 .gis-transfer-list .gis-logistics-item p{font-size:11px;color:#bcd3d8}
 .gis-transfer-list .gis-logistics-item small{color:#87a6b2;font-size:10px}
+.gis-tracking-actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.gis-tracking-actions button,.gis-sim-form button{font-size:12px;min-height:30px}
+.gis-tracked-vehicle .gis-symbol-core{outline:3px solid #ffbd61;outline-offset:3px}
+body .gis-command .gis-directory-routes .gis-logistics-item{padding:6px 9px;gap:4px}
 .gis-transfer-list button.gis-secondary{margin-top:6px}
 .gis-transfer-line{pointer-events:stroke}
 .gis-alarm-item.is-stale{opacity:.7}

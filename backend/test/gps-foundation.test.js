@@ -90,7 +90,7 @@ test('GPS能力接口真实反映尚未接入；demo写503、无权限403',async
  const tokens={};for(const username of ['admin','keeper','dispatcher']){const r=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password:'GrainDemo123!'})});assert.equal(r.status,200);tokens[username]=(await r.json()).data.token;}
  for(const username of Object.keys(tokens)){
   const headers={Authorization:'Bearer '+tokens[username],'Content-Type':'application/json'};
-  const caps=await (await fetch(base+'/api/gps/capabilities',{headers})).json();assert.equal(caps.data.schema_ready,false);assert.equal(caps.data.worker_registered,false);assert.ok(caps.data.endpoints.some(e=>e.path==='/gps/simulations'&&e.state==='scaffold'));
+  const caps=await (await fetch(base+'/api/gps/capabilities',{headers})).json();assert.equal(caps.data.schema_ready,false);assert.equal(caps.data.worker_registered,false);assert.ok(caps.data.endpoints.some(e=>e.path==='/gps/simulations'&&e.state==='implemented'));
   assert.equal((await fetch(base+'/api/gps/simulations',{method:'POST',headers,body:JSON.stringify({task_id:'1',request_id:'gps-test-001'})})).status,username==='dispatcher'?503:403);
  }
 });

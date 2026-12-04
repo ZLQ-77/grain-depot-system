@@ -1,4 +1,14 @@
-// 3号实现此工厂，返回 { async tick({repository,settings,now_ms,signal}), reset?() }。
-// tick必须从数据库读取进度并锁行，按累计距离/模拟时间插值，禁止在此修改库存。
-// 当前不注册虚假worker；capabilities明确显示worker_registered=false。
-export function createGpsWorker(){return null;}
+import { advanceSimulation,sweepStale } from './service.js';
+
+export function createGpsWorker(){
+ return {async tick({repository,settings,now_ms,signal}){
+  const [rows]=await repository.pool.execute("SELECT simulation_id FROM t_gps_simulation WHERE status='running' ORDER BY simulation_id");
+  const errors=[];
+  for(const row of rows){
+   if(signal.aborted)return;
+   try{await advanceSimulation(repository,row.simulation_id,settings,now_ms,signal);}catch(error){errors.push(error);}
+  }
+  if(!signal.aborted)await sweepStale(repository,settings,now_ms,signal);
+  if(errors.length)throw errors[0];
+ }};
+}

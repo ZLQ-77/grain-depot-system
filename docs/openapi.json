@@ -15185,7 +15185,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -15313,7 +15313,7 @@
         },
         "x-owner": "2号",
         "x-permission": "gps:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       },
       "post": {
         "summary": "给调拨单关联车辆与路线（不改变库存）",
@@ -15326,7 +15326,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -15437,7 +15437,7 @@
         },
         "x-owner": "2号",
         "x-permission": "transport:assign",
-        "x-implementation": "scaffold",
+        "x-implementation": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -15452,7 +15452,7 @@
     },
     "/api/transport-tasks/{id}": {
       "get": {
-        "summary": "查询车辆运输任务详情",
+        "summary": "查询车辆运输任务详情及剩余行程",
         "operationId": "get_transport_tasks__id_",
         "security": [
           {
@@ -15467,11 +15467,33 @@
             "schema": {
               "$ref": "#/components/schemas/Id"
             }
+          },
+          {
+            "name": "geometry",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          },
+          {
+            "name": "road_estimate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -15492,7 +15514,7 @@
                       "type": "string"
                     },
                     "data": {
-                      "$ref": "#/components/schemas/TransportTask"
+                      "$ref": "#/components/schemas/TransportTaskDetail"
                     }
                   }
                 }
@@ -15582,7 +15604,7 @@
         },
         "x-owner": "2号",
         "x-permission": "gps:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     },
     "/api/gps/simulations": {
@@ -15640,7 +15662,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -15768,7 +15790,7 @@
         },
         "x-owner": "3号",
         "x-permission": "gps:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       },
       "post": {
         "summary": "显式启动在途调拨模拟（不自动发运或收货）",
@@ -15781,7 +15803,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -15892,7 +15914,7 @@
         },
         "x-owner": "3号",
         "x-permission": "gps:simulate",
-        "x-implementation": "scaffold",
+        "x-implementation": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -15926,7 +15948,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -16037,7 +16059,7 @@
         },
         "x-owner": "3号",
         "x-permission": "gps:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     },
     "/api/gps/simulations/{id}/pause": {
@@ -16061,7 +16083,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -16172,7 +16194,7 @@
         },
         "x-owner": "3号",
         "x-permission": "gps:simulate",
-        "x-implementation": "scaffold",
+        "x-implementation": "implemented",
         "requestBody": {
           "required": false,
           "content": {
@@ -16206,7 +16228,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -16317,13 +16339,13 @@
         },
         "x-owner": "3号",
         "x-permission": "gps:simulate",
-        "x-implementation": "scaffold",
+        "x-implementation": "implemented",
         "requestBody": {
           "required": false,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GpsSimulationAction"
+                "$ref": "#/components/schemas/GpsSimulationResume"
               }
             }
           }
@@ -16351,7 +16373,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -16462,7 +16484,7 @@
         },
         "x-owner": "3号",
         "x-permission": "gps:simulate",
-        "x-implementation": "scaffold",
+        "x-implementation": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -16551,11 +16573,33 @@
             "schema": {
               "$ref": "#/components/schemas/Timestamp"
             }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ascending"
+              ]
+            }
+          },
+          {
+            "name": "latest_simulation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -16683,7 +16727,7 @@
         },
         "x-owner": "3号",
         "x-permission": "gps:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     },
     "/api/gps/alarms": {
@@ -16759,7 +16803,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -16887,7 +16931,7 @@
         },
         "x-owner": "3号",
         "x-permission": "gps:read",
-        "x-implementation": "scaffold"
+        "x-implementation": "implemented"
       }
     },
     "/api/gps/alarms/{id}/process": {
@@ -16911,7 +16955,7 @@
         ],
         "responses": {
           "200": {
-            "description": "目标成功响应统一200，新增POST和幂等重放亦如此（业务待实现）",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
@@ -17022,7 +17066,7 @@
         },
         "x-owner": "3号",
         "x-permission": "gps:simulate",
-        "x-implementation": "scaffold",
+        "x-implementation": "implemented",
         "requestBody": {
           "required": true,
           "content": {
@@ -19769,6 +19813,214 @@
           },
           "updated_at": {
             "$ref": "#/components/schemas/Timestamp"
+          },
+          "driver_name": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "route_name": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "route_status": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "material_name": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "source_depot_name": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "target_depot_name": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "transfer_status": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "close_reason": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "closed_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "nullable": true
+          },
+          "capacity": {
+            "type": "number",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "number",
+            "nullable": true
+          },
+          "target_longitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "target_latitude": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": []
+      },
+      "TransportTaskDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "task_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "transfer_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "vehicle_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "plate_no": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "route_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "source_depot_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "target_depot_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "assigned",
+              "in_transit",
+              "arrived",
+              "closed",
+              "cancelled"
+            ]
+          },
+          "created_by": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "driver_name": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "route_name": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "route_status": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "material_name": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "source_depot_name": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "target_depot_name": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "transfer_status": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "close_reason": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "closed_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "nullable": true
+          },
+          "capacity": {
+            "type": "number",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "number",
+            "nullable": true
+          },
+          "target_longitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "target_latitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "current_location": {
+            "$ref": "#/components/schemas/GpsLocation",
+            "nullable": true
+          },
+          "simulation": {
+            "$ref": "#/components/schemas/GpsSimulation",
+            "nullable": true
+          },
+          "location_stale": {
+            "type": "boolean"
+          },
+          "remaining_m": {
+            "type": "number",
+            "nullable": true
+          },
+          "remaining_seconds": {
+            "type": "number",
+            "nullable": true
+          },
+          "demo_remaining_seconds": {
+            "type": "number",
+            "nullable": true
+          },
+          "distance_source": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "journey_note": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "estimated_arrival_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "nullable": true
+          },
+          "calculated_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "nullable": true
           }
         },
         "required": []
@@ -19806,6 +20058,16 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {},
+        "required": []
+      },
+      "GpsSimulationResume": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "switch_to_simulation": {
+            "type": "boolean"
+          }
+        },
         "required": []
       },
       "GpsSimulationStop": {
@@ -20053,6 +20315,23 @@
               "confirmed",
               "handled"
             ]
+          },
+          "processed_by": {
+            "$ref": "#/components/schemas/Id",
+            "nullable": true
+          },
+          "processed_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "nullable": true
+          },
+          "process_note": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "recovered_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "nullable": true
           }
         },
         "required": []
@@ -20113,6 +20392,12 @@
             "items": {
               "type": "object"
             }
+          },
+          "default_speed_kmh": {
+            "type": "integer"
+          },
+          "stale_after_seconds": {
+            "type": "integer"
           }
         },
         "required": []

@@ -2,6 +2,10 @@ import { Router } from 'express';
 import { resourceRoutes } from '../resources.js';
 import { asyncRoute, HttpError, ok } from '../../shared/http.js';
 import { recordIotSample, recordIotBatch, validateCollectTime } from './service.js';
+import { manualLocation } from '../gps/service.js';
+import { hasTrackingTable } from '../transport/service.js';
+import { requireGpsSchema } from '../gps/schema.js';
+import { config } from '../../config.js';
 
 export function collectionRoutes(repository, auth) {
   const router = Router();
@@ -49,6 +53,10 @@ export function collectionRoutes(repository, auth) {
       transport_status:req.body.transport_status, update_time:req.body.update_time || new Date().toISOString()
     };
     validateCollectTime(record.update_time, Date.now(), '定位时间');
+    if(repository.pool&&await hasTrackingTable(repository.pool,'t_transport_task')){
+      await requireGpsSchema(repository);
+      return ok(res,await manualLocation(repository,req.user,record,config.gps));
+    }
     // 老库仍可补录；006升级后由服务端标注来源，客户端不能伪装GPS设备。
     if(repository.pool){
       const [columns]=await repository.pool.execute("SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='t_vehicle_location' AND column_name IN ('source_type','coordinate_system','received_at')");

@@ -26,7 +26,7 @@ export function createGpsRuntime({repository,maintenanceGate,settings,onError=()
  async function afterRestore(){
   suspended=true;ready=false;if(timer)clearInterval(timer);timer=null;
   try{
-   await requireGpsSchema(repository);
+   await requireGpsSchema(repository,{force:true});
    // 只暂停演示，不改运输单状态、库存或历史轨迹。暂停任务仍占用active_task_id。
    const [result]=await repository.pool.execute("UPDATE t_gps_simulation SET status='paused',last_tick_at=NULL,updated_at=NOW(),stop_reason=? WHERE status='running'",['数据库还原后暂停，等待人工确认']);
    await worker?.reset?.();return {gps_simulations_paused:result.affectedRows};
