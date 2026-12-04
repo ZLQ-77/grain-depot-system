@@ -1,3 +1,4 @@
+import {upgradeTransportFleet} from './transport-fleet-upgrade.js';
 import {upgradeVehicleFleet,seedDepotVehicles} from './vehicle-fleet-upgrade.js';
 import {upgradeGps} from './gps-upgrade.js';
 import {upgradeRegistration} from './registration-upgrade.js';
@@ -22,6 +23,7 @@ try {
   await upgradeRegistration(connection);
   await upgradeGps(connection,{backup:false});
   await upgradeVehicleFleet(connection,{backup:false});
+  await upgradeTransportFleet(connection,{backup:false});
   console.log('003盘存作废与调拨取消审计字段:',operations.applied?'已完成':operations.reason);
 } catch(error) {
   console.error('迁移失败:',error.code || error.message);

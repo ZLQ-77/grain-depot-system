@@ -19,7 +19,8 @@
     "test:mysql": "node backend/scripts/run-tests.js backend/integration",
     "open": "node backend/scripts/launch.js",
     "db:gps:migrate": "node backend/scripts/migrate-gps.js",
-    "db:vehicles:setup": "node backend/scripts/setup-vehicles.js"
+    "db:vehicles:setup": "node backend/scripts/setup-vehicles.js",
+    "db:transport:migrate": "node backend/scripts/migrate-transport.js"
   },
   "dependencies": {
     "express": "^4.21.2",

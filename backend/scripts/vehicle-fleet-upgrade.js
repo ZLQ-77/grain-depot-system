@@ -29,20 +29,22 @@ export async function upgradeVehicleFleet(connection,{backup=true,log=console.lo
  }finally{await connection.execute('SELECT RELEASE_LOCK(?)',[lock]);}
 }
 // 显式配置课程演示车辆，保留原车辆、定位和业务单据，不伪造真实车牌/电话/GPS。
-export async function seedDepotVehicles(connection,{log=console.log}={}){
+export async function seedDepotVehicles(connection,{log=console.log,perCapacity=15}={}){
+ if(!Number.isInteger(perCapacity)||perCapacity<1||perCapacity>25)throw new Error("每档车型数量应为1至25辆");
  await verifyVehicleFleet(connection);let added=0;
  await connection.beginTransaction();
  try{
   for(const [depotId,prefix,city]of [[1,'鄂A','武汉'],[2,'鄂E','宜昌'],[3,'鄂F','襄阳']]){
    const [[depot]]=await connection.execute('SELECT depot_id FROM t_grain_depot WHERE depot_id=? FOR UPDATE',[depotId]);if(!depot)throw new Error('缺少粮库：'+city);
-   for(const [slot,capacity]of [[1,30],[2,40]]){
-    const plate=prefix+'·演示0'+slot;
+   for(let slot=1;slot<=perCapacity*2;slot++){
+    const capacity=slot%2?30:40;
+    const plate=prefix+'·演示'+String(slot).padStart(2,'0');
     const [[existing]]=await connection.execute('SELECT vehicle_id FROM t_vehicle WHERE plate_no=?',[plate]);
     if(existing){const [[home]]=await connection.execute('SELECT depot_id FROM t_vehicle_depot WHERE vehicle_id=?',[existing.vehicle_id]);if(!home||String(home.depot_id)!==String(depotId))throw new Error('演示车牌已被其他资料占用，请负责人核对：'+plate);continue;}
     const [row]=await connection.execute("INSERT INTO t_vehicle(plate_no,vehicle_type,capacity,driver_name,driver_phone,status) VALUES(?,?,?,?,'','空闲')",[plate,'散粮运输车（演示）',capacity,city+'演示驾驶员'+slot]);
     await connection.execute('INSERT INTO t_vehicle_depot(vehicle_id,depot_id,current_depot_id,updated_at) VALUES(?,?,?,NOW())',[row.insertId,depotId,depotId]);added++;
    }
   }
-  await connection.commit();log('三库演示车辆配置完成，新增'+added+'辆（每库30吨、40吨各一辆）');return {added};
+  await connection.commit();log('三库演示车辆配置完成，新增'+added+'辆（每库30吨、40吨各'+perCapacity+'辆）');return {added};
  }catch(error){await connection.rollback();throw error;}
 }

@@ -1,3 +1,4 @@
+import {upgradeTransportFleet} from './transport-fleet-upgrade.js';
 import {upgradeVehicleFleet,seedDepotVehicles} from './vehicle-fleet-upgrade.js';
 import {upgradeGps} from './gps-upgrade.js';
 import {upgradeRegistration} from './registration-upgrade.js';
@@ -36,6 +37,7 @@ try {
   await upgradeRegistration(connection);
   await upgradeGps(connection,{backup:false});
   await upgradeVehicleFleet(connection,{backup:false});
+  await upgradeTransportFleet(connection,{backup:false});
   await seedDepotVehicles(connection);
   console.log('初始化完成：企业、三点位、多仓房及扩展业务表，admin/keeper/dispatcher 密码取自本地 SEED_PASSWORD。');
 } catch (error) {

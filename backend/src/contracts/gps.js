@@ -8,10 +8,13 @@ export function addGpsContracts(schemas,definitions){
  const simStates={type:'string',enum:['running','paused','completed','stopped','failed']};
  const sources={type:'string',enum:['LEGACY','MANUAL','GPS_SIMULATOR','GPS_DEVICE']};
  const point={type:'array',minItems:2,maxItems:2,items:{type:'number'},description:'WGS84 [经度,纬度]，交给Leaflet时交换顺序'};
+ schemas.TransportPlanWrite=object({transfer_id:id,route_id:id,request_id:request,groups:{type:'array',minItems:1,maxItems:10,items:object({vehicle_type:{type:'string',minLength:1,maxLength:50},capacity:{$ref:'#/components/schemas/PositiveQuantity'},count:{type:'integer',minimum:1,maximum:50}},['vehicle_type','capacity','count'])}},['transfer_id','route_id','request_id','groups']);
+ schemas.TransportPlan=object({plan_id:id,transfer_id:id,vehicle_count:{type:'integer'},total_capacity:{type:'number'},quantity:{$ref:'#/components/schemas/PositiveQuantity'},replayed:{type:'boolean'},tasks:{type:'array',items:{$ref:'#/components/schemas/TransportTask'}}});
  schemas.TransportTaskWrite=object({transfer_id:id,vehicle_id:id,route_id:id,request_id:request},['transfer_id','vehicle_id','route_id','request_id']);
  schemas.TransportTask=object({task_id:id,transfer_id:id,vehicle_id:id,plate_no:str(30),route_id:id,source_depot_id:id,target_depot_id:id,status:states,created_by:id,created_at:ts,updated_at:ts,
   ...Object.fromEntries(['driver_name','route_name','route_status','material_name','source_depot_name','target_depot_name','transfer_status','close_reason'].map(key=>[key,{...str(),nullable:true}])),closed_at:{...ts,nullable:true},
-  ...Object.fromEntries(['capacity','quantity','target_longitude','target_latitude'].map(key=>[key,{type:'number',nullable:true}]))});
+  ...Object.fromEntries(['capacity','quantity','transfer_quantity','target_longitude','target_latitude'].map(key=>[key,{type:'number',nullable:true}]))});
+ schemas.TransportTask.properties.plan_id={...id,nullable:true};
  schemas.TransportTaskDetail=object({...schemas.TransportTask.properties,current_location:{$ref:'#/components/schemas/GpsLocation',nullable:true},simulation:{$ref:'#/components/schemas/GpsSimulation',nullable:true},location_stale:{type:'boolean'},
   ...Object.fromEntries(['remaining_m','remaining_seconds','demo_remaining_seconds'].map(key=>[key,{type:'number',nullable:true}])),
   distance_source:{...str(),nullable:true},journey_note:str(),estimated_arrival_at:{...ts,nullable:true},calculated_at:{...ts,nullable:true}});
@@ -30,6 +33,7 @@ export function addGpsContracts(schemas,definitions){
  const flag={type:'string',enum:['1']};
  const add=(method,path,owner,summary,permission,extra={})=>definitions.push({method,path,owner,summary,permission,state:'implemented',...extra});
  add('get','/gps/capabilities','1号','定位模拟配置及实际就绪状态','gps:read',{state:'implemented',response:'GpsCapabilities'});
+ add('post','/transport-plans','1号','按车型载重和数量安排车队，分配每车载量，不改变库存','transport:assign',{body:'TransportPlanWrite',response:'TransportPlan'});
  add('get','/transport-tasks','2号','查询权限范围内的车辆运输任务','gps:read',{query:{...pagination,transfer_id:id,vehicle_id:id,depot_id:id,status:states},list:true,response:'TransportTask'});
  add('post','/transport-tasks','2号','给调拨单关联车辆与路线（不改变库存）','transport:assign',{body:'TransportTaskWrite',response:'TransportTask'});
  add('get','/transport-tasks/{id}','2号','查询车辆运输任务详情及剩余行程','gps:read',{query:{geometry:flag,road_estimate:flag},response:'TransportTaskDetail'});

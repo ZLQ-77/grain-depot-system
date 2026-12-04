@@ -14,6 +14,8 @@ export function validTimestamp(value) {
 }
 function valid(value, rawSchema) {
   const schema=resolve(rawSchema);
+  if(schema.type==='array')return Array.isArray(value)&&(schema.minItems===undefined||value.length>=schema.minItems)&&(schema.maxItems===undefined||value.length<=schema.maxItems)&&value.every(item=>!schema.items||valid(item,schema.items));
+  if(schema.type==='object')return value!==null&&typeof value==='object'&&!Array.isArray(value)&&(schema.required||[]).every(name=>Object.hasOwn(value,name))&&Object.entries(value).every(([name,v])=>schema.properties?.[name]?valid(v,schema.properties[name]):schema.additionalProperties!==false);
   if (schema.oneOf) return schema.oneOf.some(option=>valid(value,option)) && (!rawSchema.$ref?.endsWith('/PositiveQuantity') || Number(value)>0);
   if(schema.type==='boolean' && typeof value!=='boolean') return false;
   if(schema.type==='string' && typeof value!=='string') return false;

@@ -2,7 +2,7 @@
 // 发运扣来源库存并写out流水，收货增目标库存并写in流水，两端在同一事务内完成。
 import {hasVehicleDepot} from '../logistics/fleet.js';
 import { HttpError } from '../../shared/http.js';
-import { taskForTransfer, checkTaskResources, closeTask } from '../transport/service.js';
+import { tasksForTransfer, checkTaskResources, closeTask } from '../transport/service.js';
 import { withTransaction, quantity, normalizeRow, isDuplicate, toDbDateTime } from '../../data/writer.js';
 import { applyStockAlarm, currentThreshold } from './stock-alarm.js';
 import { lockInventory, assertCapacity, applyStockDelta, writeFlow, linkBusinessFlow, round2 } from './inventory-core.js';
@@ -222,10 +222,11 @@ export async function dispatchTransfer(repository, transferId, user) {
     const [[source]] = await connection.execute('SELECT depot_id FROM t_grain_inventory WHERE inventory_id=?',[record.source_inventory_id]);
     const [[target]] = await connection.execute('SELECT depot_id FROM t_warehouse WHERE warehouse_id=?',[record.target_warehouse_id]);
     if (!source || !target) throw new HttpError(404, '调出库存或调入仓房不存在');
-    const task=await taskForTransfer(connection,transferId,{requireBinding:String(source.depot_id)!==String(target.depot_id)});
-    if(task){
+    const tasks=await tasksForTransfer(connection,transferId,{requireBinding:String(source.depot_id)!==String(target.depot_id)});
+    if(tasks.length&&tasks.some(t=>t.assigned_quantity!=null)&&Math.abs(tasks.reduce((n,t)=>n+Number(t.assigned_quantity),0)-Number(record.quantity))>.00001)throw new HttpError(409,'车辆配载合计与调拨数量不一致，请检查配载');
+    for(const task of tasks){
       if(task.status!=='assigned')throw new HttpError(409,'运输任务状态不允许发运');
-      await checkTaskResources(connection,task,record.quantity);
+      await checkTaskResources(connection,task,task.assigned_quantity??record.quantity);
     }
     await lockTransferDepots(connection,source.depot_id,target.depot_id);
     const { inventory, depot, warehouse } = await lockInventory(connection, record.source_inventory_id);
@@ -247,7 +248,7 @@ export async function dispatchTransfer(repository, transferId, user) {
       `UPDATE t_transfer SET status='in_transit',dispatched_by=?,dispatched_at=NOW()
        WHERE transfer_id=? AND status='draft'`, [user.user_id, transferId]);
     if (!updated.affectedRows) throw new HttpError(409, '调拨单状态已变化，请刷新后重试');
-    if(task){
+    for(const task of tasks){
       await connection.execute("UPDATE t_transport_task SET status='in_transit',updated_at=NOW() WHERE task_id=?",[task.task_id]);
       if(await hasVehicleDepot(connection)){
         await connection.execute('UPDATE t_vehicle_depot SET current_depot_id=NULL,updated_at=NOW() WHERE vehicle_id=?',[task.vehicle_id]);
@@ -272,7 +273,7 @@ export async function receiveTransfer(repository, transferId, user) {
     if (!records.length) throw new HttpError(404, '调拨单不存在');
     const record = records[0];
     if (record.status !== 'in_transit') throw new HttpError(409, statusMessage[record.status] || '调拨单状态不允许收货');
-    const task=await taskForTransfer(connection,transferId);
+    const tasks=await tasksForTransfer(connection,transferId);
 
     const [sources] = await connection.execute(
       'SELECT material_id FROM t_grain_inventory WHERE inventory_id=?', [record.source_inventory_id]);
@@ -329,7 +330,7 @@ export async function receiveTransfer(repository, transferId, user) {
       `UPDATE t_transfer SET status='received',received_by=?,received_at=NOW()
        WHERE transfer_id=? AND status='in_transit'`, [user.user_id, transferId]);
     if (!updated.affectedRows) throw new HttpError(409, '调拨单状态已变化，请刷新后重试');
-    if(task)await closeTask(connection,task,'closed','调拨已人工确认收货');
+    for(const task of tasks)await closeTask(connection,task,'closed','调拨已人工确认收货');
 
     await applyStockAlarm(connection, {
       inventoryId: target.inventory_id, depotId: warehouse.depot_id, stockQuantity: change.afterStock,
@@ -347,13 +348,13 @@ export async function cancelTransfer(repository, transferId, body, user) {
       'SELECT * FROM t_transfer WHERE transfer_id=? FOR UPDATE', [transferId]);
     if (!records.length) throw new HttpError(404, '调拨单不存在');
     if (records[0].status !== 'draft') throw new HttpError(409, statusMessage[records[0].status] || '仅草稿调拨单可取消');
-    const task=await taskForTransfer(connection,transferId);
+    const tasks=await tasksForTransfer(connection,transferId);
     const [updated] = await connection.execute(
       `UPDATE t_transfer SET status='cancelled',cancelled_by=?,cancelled_at=NOW(),cancel_reason=?
        WHERE transfer_id=? AND status='draft'`,
       [user.user_id, body?.reason ?? null, transferId]);
     if (!updated.affectedRows) throw new HttpError(409, '调拨单状态已变化，请刷新后重试');
-    if(task)await closeTask(connection,task,'cancelled','调拨草稿已取消');
+    for(const task of tasks)await closeTask(connection,task,'cancelled','调拨草稿已取消');
     const [rows] = await connection.execute(transferSelect + ' WHERE t.transfer_id=?', [transferId]);
     return normalizeRow(rows[0]);
   });

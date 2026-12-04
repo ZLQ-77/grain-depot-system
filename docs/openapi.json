@@ -15155,6 +15155,142 @@
         "x-implementation": "implemented"
       }
     },
+    "/api/transport-plans": {
+      "post": {
+        "summary": "按车型载重和数量安排车队，分配每车载量，不改变库存",
+        "operationId": "post_transport_plans",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "enum": [
+                        0
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TransportPlan"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "字段、格式或边界错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录或会话失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "角色无权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "对象不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "库存不足、重复编码、请求ID冲突或关联删除冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "导出超过10000条上限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "MySQL模式下业务尚未实现",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "demo模式只读禁止写入（data.reason=DEMO_READ_ONLY），或数据库暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-owner": "1号",
+        "x-permission": "transport:assign",
+        "x-implementation": "implemented",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransportPlanWrite"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/transport-tasks": {
       "get": {
         "summary": "查询权限范围内的车辆运输任务",
@@ -19827,6 +19963,90 @@
           "action"
         ]
       },
+      "TransportPlanWrite": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "transfer_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "route_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "request_id": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "groups": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "vehicle_type": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 50
+                },
+                "capacity": {
+                  "$ref": "#/components/schemas/PositiveQuantity"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50
+                }
+              },
+              "required": [
+                "vehicle_type",
+                "capacity",
+                "count"
+              ]
+            }
+          }
+        },
+        "required": [
+          "transfer_id",
+          "route_id",
+          "request_id",
+          "groups"
+        ]
+      },
+      "TransportPlan": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "plan_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "transfer_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "vehicle_count": {
+            "type": "integer"
+          },
+          "total_capacity": {
+            "type": "number"
+          },
+          "quantity": {
+            "$ref": "#/components/schemas/PositiveQuantity"
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransportTask"
+            }
+          }
+        },
+        "required": []
+      },
       "TransportTaskWrite": {
         "type": "object",
         "additionalProperties": false,
@@ -19951,12 +20171,20 @@
             "type": "number",
             "nullable": true
           },
+          "transfer_quantity": {
+            "type": "number",
+            "nullable": true
+          },
           "target_longitude": {
             "type": "number",
             "nullable": true
           },
           "target_latitude": {
             "type": "number",
+            "nullable": true
+          },
+          "plan_id": {
+            "$ref": "#/components/schemas/Id",
             "nullable": true
           }
         },
@@ -20059,12 +20287,20 @@
             "type": "number",
             "nullable": true
           },
+          "transfer_quantity": {
+            "type": "number",
+            "nullable": true
+          },
           "target_longitude": {
             "type": "number",
             "nullable": true
           },
           "target_latitude": {
             "type": "number",
+            "nullable": true
+          },
+          "plan_id": {
+            "$ref": "#/components/schemas/Id",
             "nullable": true
           },
           "current_location": {

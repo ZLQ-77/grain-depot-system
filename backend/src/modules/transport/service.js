@@ -1,3 +1,4 @@
+import {hasFleetPlan,assignPlan,attachTaskLoads} from './plan.js';
 import {hasVehicleDepot,activeVehicleTask} from '../logistics/fleet.js';
 import { createHash } from 'node:crypto';
 import { HttpError } from '../../shared/http.js';
@@ -31,14 +32,14 @@ export async function listTasks(repository,user,query) {
   for (const key of ['transfer_id','vehicle_id','status']) if(query[key]) {conditions.push(`t.${key}=?`);params.push(query[key]);}
   if(query.depot_id){conditions.push('(t.source_depot_id=? OR t.target_depot_id=?)');params.push(query.depot_id,query.depot_id);}
   const result = await paged(repository.pool,taskSelect,taskFrom,conditions,params,'t.task_id DESC',query);
-  return { ...result, items:normalizeRows(result.items) };
+  return { ...result, items:normalizeRows(await attachTaskLoads(repository.pool,result.items)) };
 }
 
 export async function getTask(repository,user,id) {
   const scope=trackingScope(user);
   const [[row]]=await repository.pool.execute(`${taskSelect} ${taskFrom} WHERE t.task_id=? AND ${scope.sql}`,[id,...scope.params]);
   if(!row)throw new HttpError(404,'运输任务不存在或无权访问');
-  return normalizeRow(row);
+  return normalizeRow((await attachTaskLoads(repository.pool,[row]))[0]);
 }
 
 export async function lockTransfer(connection,id) {
@@ -53,7 +54,8 @@ export async function lockTask(connection,id) {
   const transfer=await lockTransfer(connection,ref.transfer_id);
   const [[task]]=await connection.execute('SELECT * FROM t_transport_task WHERE task_id=? FOR UPDATE',[id]);
   if(!task)throw new HttpError(404,'运输任务不存在');
-  return {task,transfer};
+  const loaded=(await attachTaskLoads(connection,[{...task,quantity:transfer.quantity}]))[0];
+  return {task:loaded,transfer:{...transfer,transfer_quantity:transfer.quantity,quantity:loaded.quantity}};
 }
 
 export function assertTaskRoute(route,task) {
@@ -85,6 +87,10 @@ export async function checkTaskResources(connection,task,quantity) {
 }
 
 export async function assignTask(repository,user,body) {
+  if(await hasFleetPlan(repository.pool)){
+    const [[old]]=await repository.pool.execute('SELECT task_id,request_hash FROM t_transport_task WHERE request_id=?',[body.request_id]);
+    if(old){const hash=requestHash([String(user.user_id),body.transfer_id,body.vehicle_id,body.route_id]);if(old.request_hash!==hash)throw new HttpError(409,'该请求编号已用于另一运输关联');return {task:await getTask(repository,user,old.task_id),replayed:true};}
+    const plan=await assignPlan(repository,user,body,{vehicleId:body.vehicle_id});return {task:plan.tasks[0],replayed:plan.replayed};}
   const hash=requestHash([String(user.user_id),body.transfer_id,body.vehicle_id,body.route_id]);
   const replay=async connection=>{
     const [[row]]=await connection.execute('SELECT task_id,request_hash FROM t_transport_task WHERE request_id=?',[body.request_id]);
@@ -116,13 +122,15 @@ export async function assignTask(repository,user,body) {
   return {...result,task:await getTask(repository,user,result.id)};
 }
 
-export async function taskForTransfer(connection,transferId,{requireBinding=false}={}) {
+export async function tasksForTransfer(connection,transferId,{requireBinding=false}={}) {
   const [rows]=await connection.execute('SELECT version FROM t_foundation_migration WHERE version=?',[GPS_SCHEMA.version]);
-  if(!rows.length)return null;
-  const [[task]]=await connection.execute('SELECT * FROM t_transport_task WHERE transfer_id=? FOR UPDATE',[transferId]);
-  if(!task&&requireBinding)throw new HttpError(409,'跨库调拨发运前，请先绑定车辆与已登记路线');
-  return task || null;
+  if(!rows.length)return [];
+  const [tasks]=await connection.execute('SELECT * FROM t_transport_task WHERE transfer_id=? ORDER BY vehicle_id FOR UPDATE',[transferId]);
+  if(!tasks.length&&requireBinding)throw new HttpError(409,'跨库调拨发运前，请先安排车辆数量与已登记路线');
+  const loaded=await attachTaskLoads(connection,tasks);
+  return loaded.map((t,i)=>({...t,assigned_quantity:t.quantity??null}));
 }
+export async function taskForTransfer(connection,id,options){return (await tasksForTransfer(connection,id,options))[0]||null;}
 
 export async function hasTrackingTable(connection,table) {
   const [rows]=await connection.execute('SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?',[table]);

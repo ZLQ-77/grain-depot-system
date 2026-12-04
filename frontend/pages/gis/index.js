@@ -287,7 +287,7 @@ export async function render(root,ctx) {
     if(!tasks.length&&ctx.can('transport:assign'))transferList.append(h('button',{type:'button',class:'gis-secondary',onclick:()=>ctx.openPage?.('transfers')},'创建调拨并绑定车辆'));
     if(!transfers.length)transferList.append(h('p',{class:'gis-muted'},'当前筛选范围内暂无调拨单。'));
     for(const t of transfers){
-      const task=tasks.find(row=>String(row.transfer_id)===String(t.transfer_id));
+      const fleet=tasks.filter(row=>String(row.transfer_id)===String(t.transfer_id)),task=fleet[0];
       const sourceDepot=depots.find(d=>String(d.depot_id)===String(t.source_depot_id));
       const targetDepot=depots.find(d=>String(d.depot_id)===String(t.target_depot_id));
       const cross=String(t.source_depot_id)!==String(t.target_depot_id);
@@ -313,7 +313,8 @@ export async function render(root,ctx) {
           .addTo(transfersLayer);
       }
       if(line){line.on('click',()=>selectTransfer(t,false));transferLines.set(String(t.transfer_id),line);}
-      const buttons=task&&tracking?[h('button',{type:'button',class:'gis-secondary',onclick:()=>void tracking.select(task)},'定位并追踪车辆')]:line?[h('button',{type:'button',class:'gis-secondary','data-transfer':t.transfer_id,'aria-pressed':'false',onclick:()=>selectTransfer(t)},'高亮两端')]:[];
+      const buttons=task&&tracking?[h('p',{class:'gis-muted'},'已安排 '+fleet.length+' 辆车 · 合计配载 '+number(fleet.reduce((n,row)=>n+Number(row.quantity),0))+' 吨'),
+        h('select',{'aria-label':'选择需要追踪的运输车辆',onchange:event=>{const chosen=fleet.find(row=>String(row.task_id)===event.target.value);if(chosen)void tracking.select(chosen);}},h('option',{value:''},'选择车辆查看定位'),fleet.map(row=>h('option',{value:row.task_id},row.plate_no+' · 装载 '+number(row.quantity)+' 吨')))]:line?[h('button',{type:'button',class:'gis-secondary','data-transfer':t.transfer_id,'aria-pressed':'false',onclick:()=>selectTransfer(t)},'高亮两端')]:[];
       transferList.append(h('div',{class:'gis-logistics-item'},
         h('strong',{},label),chip(statusText,inTransit?'maintenance':t.status==='received'?'normal':'unknown'),
         h('p',{},detailText),
@@ -361,7 +362,9 @@ export async function render(root,ctx) {
           if(disposed||current!==request)return;
           trackingStatus=trackingSetupMessage(capabilities);
           if(capabilities.schema_ready&&capabilities.endpoints.some(item=>item.path==='/transport-tasks'&&item.method==='get'&&item.state==='implemented')){
-            const results=await Promise.all(['assigned','in_transit','arrived'].map(taskStatus=>ctx.api(`/transport-tasks?page_size=100&status=${taskStatus}`,{signal:controller.signal})));
+            const results=await Promise.all(['assigned','in_transit','arrived'].map(async taskStatus=>{
+              const items=[];for(let page=1;;page++){const result=await ctx.api('/transport-tasks?page_size=100&status='+taskStatus+'&page='+page,{signal:controller.signal});items.push(...result.items);if(!result.items.length||items.length>=result.total)break;}return {items};
+            }));
             if(disposed||current!==request)return;
             tasks=results.flatMap(result=>result.items);
             trackingStatus=trackingSetupMessage(capabilities,tasks.length);

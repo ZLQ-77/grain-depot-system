@@ -17,7 +17,12 @@ export async function verifyGpsStructure(connection){
    if(!row||normalizeGpsType(metadata(row,'column_type'))!==normalizeGpsType(c.type)||metadata(row,'is_nullable')!==(c.nullable?'YES':'NO')||(c.default!==undefined&&normalizeDefault(metadata(row,'column_default'))!==c.default)||(c.auto&&!String(metadata(row,'extra')).includes('auto_increment')))throw new Error('006列结构冲突: '+table.name+'.'+c.name);
   }
   const [indexes]=await connection.query('SHOW INDEX FROM '+table.name);
-  for(const expected of table.indexes){
+  for(const original of table.indexes){
+   let expected=original;
+   if(table.name==='t_transport_task'&&original.name==='uk_transport_transfer'&&!indexes.some(r=>metadata(r,'Key_name')===original.name)){
+    const [upgraded]=await connection.execute("SELECT version FROM t_foundation_migration WHERE version='008_transport_fleet'");
+    if(upgraded.length)expected={...original,name:'idx_transport_transfer',unique:false};
+   }
    const rows=indexes.filter(row=>metadata(row,'Key_name')===expected.name).sort((a,b)=>Number(metadata(a,'Seq_in_index'))-Number(metadata(b,'Seq_in_index')));
    if(rows.length!==expected.columns.length||rows.some(row=>Number(metadata(row,'Non_unique'))!==(expected.unique?0:1)||metadata(row,'Sub_part')!=null)||rows.map(row=>metadata(row,'Column_name')).join(',')!==expected.columns.join(','))throw new Error('006索引结构冲突: '+table.name+'.'+expected.name);
   }

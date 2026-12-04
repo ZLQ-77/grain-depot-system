@@ -13,7 +13,7 @@ test('三库车队：幂等配置、按库权限、超载占用拦截、发运�
   const migration={backup:false,log:()=>{}};await migrateDatabase(db,migration);await upgradeFoundation(db,migration);await upgradeOperations(db,migration);await upgradeGps(db,migration);
   const [legacy]=await db.query('SELECT * FROM t_vehicle ORDER BY vehicle_id');
   assert.equal((await upgradeVehicleFleet(db,migration)).applied,true);assert.equal((await upgradeVehicleFleet(db,migration)).applied,false);
-  assert.equal((await seedDepotVehicles(db,{log:()=>{}})).added,6);assert.equal((await seedDepotVehicles(db,{log:()=>{}})).added,0);
+  assert.equal((await seedDepotVehicles(db,{log:()=>{},perCapacity:1})).added,6);assert.equal((await seedDepotVehicles(db,{log:()=>{},perCapacity:1})).added,0);
   assert.deepEqual((await db.query('SELECT * FROM t_vehicle WHERE vehicle_id IN (1,2) ORDER BY vehicle_id'))[0],legacy);
   for(const [id,user,role]of [[11,'admin','企业管理员'],[12,'keeper','粮库管理员'],[13,'target','粮库管理员'],[14,'dispatcher','调度员']])await db.execute("INSERT INTO t_user(user_id,username,password,real_name,role,status,create_time) VALUES(?,?,?,?,?,'正常',NOW())",[id,user,hashPassword('TestPass123!'),user,role]);
   await db.query('INSERT INTO t_user_depot_access(user_id,depot_id) VALUES(12,1),(13,2)');await db.query('INSERT INTO t_user_dispatch_access(user_id,enabled) VALUES(14,1)');
