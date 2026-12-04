@@ -305,8 +305,12 @@ export async function listStockFlows(repository, query) {
   const { page, pageSize, offset } = pageParams(query);
   if (repository.mode !== 'mysql') return emptyPage(page, pageSize, repository.mode);
   const { clause, params } = flowFilter(query);
+  // 002起带出 t_business_flow_ref 的业务类别，供前端把盘盈盘亏、内部调拨
+  // 与真实出入库分开显示。流水本身必须保留，否则库存账断链、无法对账。
+  const foundation = await repository.hasFoundation?.() ? true : false;
   const [rows] = await repository.pool.execute(
-    flowSelect + clause + ` ORDER BY f.created_at DESC,f.flow_id DESC LIMIT ${pageSize} OFFSET ${offset}`, params);
+    (foundation ? flowReportSelect : flowSelect) + clause +
+    ` ORDER BY f.created_at DESC,f.flow_id DESC LIMIT ${pageSize} OFFSET ${offset}`, params);
   const [totals] = await repository.pool.execute(
     `SELECT COUNT(*) AS total FROM t_stock_flow f JOIN t_grain_inventory i ON i.inventory_id=f.inventory_id` + clause, params);
   return { items: normalizeRows(rows), total: Number(totals[0].total), page, page_size: pageSize };
