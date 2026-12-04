@@ -1,3 +1,4 @@
+import {decorateFleet} from '../modules/logistics/fleet.js';
 import {scopedSnapshot,scopeContext} from '../modules/platform/scope.js';
 import mysql from 'mysql2/promise';
 import { config } from '../config.js';
@@ -145,6 +146,11 @@ export function createRepository(mode = config.mode) {
           // 表名仅来自上面的固定白名单，不接受用户输入。
           const [rows] = await connection.query('SELECT * FROM ' + table);
           snapshot[key] = rows.map(normalize);
+        }
+        if(existing.has('t_vehicle_depot')){
+          const [homes]=await connection.query('SELECT * FROM t_vehicle_depot');
+          const [tasks]=existing.has('t_transport_task')?await connection.query('SELECT task_id,active_vehicle_id,source_depot_id,target_depot_id FROM t_transport_task WHERE active_vehicle_id IS NOT NULL'):[[]];
+          snapshot.vehicles=decorateFleet(snapshot.vehicles||[],homes,snapshot.depots||[],tasks);
         }
         await connection.commit();
         const tracking=scopeContext.getStore();

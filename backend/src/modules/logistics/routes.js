@@ -1,3 +1,4 @@
+import {hasVehicleDepot,checkVehicleOwner,activeVehicleTask} from './fleet.js';
 import { Router } from 'express';
 import { resourceRoutes } from '../resources.js';
 import { asyncRoute, HttpError, ok } from '../../shared/http.js';
@@ -6,7 +7,7 @@ import { externalTables, invalidateRouteSource } from '../risks/collector.js';
 
 export function logisticsRoutes(repository, auth) {
   const router = Router();
-  const roles = ['系统管理员','粮库管理员'];
+  const roles = ['系统管理员','粮库管理员','企业管理员'];
   const saveVehicle = async task => {
     try { return await task(); }
     catch (error) {
@@ -15,31 +16,55 @@ export function logisticsRoutes(repository, auth) {
     }
   };
 
-  // 车辆：新增、修改、删除；删除时若已有定位引用则拒绝，避免脏数据。
   const vehicleCreate = asyncRoute(async (req,res) => {
-    const record = {
-      vehicle_id:repository.nextId('vehicles','vehicle_id'), plate_no:req.body.plate_no,
-      vehicle_type:req.body.vehicle_type || '', capacity:req.body.capacity,
-      driver_name:req.body.driver_name || '', driver_phone:req.body.driver_phone || '', status:req.body.status || '空闲'
-    };
-    await saveVehicle(() => repository.insertRow('vehicles',record));
-    ok(res,record);
+    if(!(Number(req.body.capacity)>0))throw new HttpError(400,'车辆载重必须大于0');
+    const record={vehicle_id:repository.nextId('vehicles','vehicle_id'),plate_no:req.body.plate_no,vehicle_type:req.body.vehicle_type||'',capacity:req.body.capacity,driver_name:req.body.driver_name||'',driver_phone:req.body.driver_phone||'',status:req.body.status||'空闲'};
+    await saveVehicle(()=>withTransaction(repository,async connection=>{
+      const upgraded=await hasVehicleDepot(connection);
+      if(!upgraded&&(req.body.depot_id||req.body.current_depot_id))throw new HttpError(503,'请先执行 db:migrate 升级车辆归属');
+      const home=upgraded?await checkVehicleOwner(connection,req.user,null,req.body):null;
+      await connection.execute('INSERT INTO t_vehicle(vehicle_id,plate_no,vehicle_type,capacity,driver_name,driver_phone,status) VALUES(?,?,?,?,?,?,?)',Object.values(record));
+      if(home)await connection.execute('INSERT INTO t_vehicle_depot(vehicle_id,depot_id,current_depot_id,updated_by,updated_at) VALUES(?,?,?,?,NOW())',[record.vehicle_id,home.depotId,home.current,req.user.user_id]);
+    }));
+    const saved=(await repository.getSnapshot()).vehicles.find(v=>String(v.vehicle_id)===String(record.vehicle_id));ok(res,saved||record);
   });
-  const vehicleUpdate = asyncRoute(async (req,res) => {
-    const patch = {};
-    for (const field of ['plate_no','vehicle_type','capacity','driver_name','driver_phone','status'])
-      if (req.body[field] !== undefined) patch[field] = req.body[field];
-    const row = await saveVehicle(() => repository.updateRow('vehicles','vehicle_id',req.params.id,patch));
-    if (!row) throw new HttpError(404,'车辆不存在');
-    ok(res,row);
+  const vehicleUpdate=asyncRoute(async(req,res)=>{
+    if(!(Number(req.body.capacity)>0))throw new HttpError(400,'车辆载重必须大于0');
+    await saveVehicle(()=>withTransaction(repository,async connection=>{
+      const [[vehicle]]=await connection.execute('SELECT * FROM t_vehicle WHERE vehicle_id=? FOR UPDATE',[req.params.id]);if(!vehicle)throw new HttpError(404,'车辆不存在');
+      if(await activeVehicleTask(connection,req.params.id))throw new HttpError(409,'车辆已被运输任务占用，结束任务后再修改资料');
+      const upgraded=await hasVehicleDepot(connection);
+      if(!upgraded&&(req.body.depot_id||req.body.current_depot_id))throw new HttpError(503,'请先升级车辆归属');
+      const home=upgraded?await checkVehicleOwner(connection,req.user,req.params.id,req.body):null;
+      const patch=Object.fromEntries(['plate_no','vehicle_type','capacity','driver_name','driver_phone','status'].filter(k=>req.body[k]!==undefined).map(k=>[k,req.body[k]]));
+      const fields=Object.keys(patch);await connection.execute('UPDATE t_vehicle SET '+fields.map(k=>k+'=?').join(',')+' WHERE vehicle_id=?',[...Object.values(patch),req.params.id]);
+      if(home)await connection.execute('INSERT INTO t_vehicle_depot(vehicle_id,depot_id,current_depot_id,updated_by,updated_at) VALUES(?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE depot_id=VALUES(depot_id),current_depot_id=VALUES(current_depot_id),updated_by=VALUES(updated_by),updated_at=NOW()',[req.params.id,home.depotId,home.current,req.user.user_id]);
+    }));
+    const saved=(await repository.getSnapshot()).vehicles.find(v=>String(v.vehicle_id)===String(req.params.id));ok(res,saved);
   });
-  const vehicleRemove = asyncRoute(async (req,res) => {
-    const snapshot = await repository.getSnapshot();
-    if ((snapshot.locations || []).some(item => String(item.vehicle_id) === String(req.params.id)))
-      throw new HttpError(409,'该车辆存在定位记录，不能删除');
-    if (!(await repository.deleteRow('vehicles','vehicle_id',req.params.id))) throw new HttpError(404,'车辆不存在');
-    ok(res,null);
+  const vehicleRemove=asyncRoute(async(req,res)=>{
+    await withTransaction(repository,async connection=>{
+      const [[vehicle]]=await connection.execute('SELECT vehicle_id FROM t_vehicle WHERE vehicle_id=? FOR UPDATE',[req.params.id]);if(!vehicle)throw new HttpError(404,'车辆不存在');
+      if(await activeVehicleTask(connection,req.params.id))throw new HttpError(409,'车辆存在未结束运输任务，不能删除');
+      const [[location]]=await connection.execute('SELECT location_id FROM t_vehicle_location WHERE vehicle_id=? LIMIT 1',[req.params.id]);if(location)throw new HttpError(409,'车辆已有定位历史，请停用而不是删除');
+      if(await hasVehicleDepot(connection)){
+        const [[home]]=await connection.execute('SELECT depot_id FROM t_vehicle_depot WHERE vehicle_id=?',[req.params.id]);
+        if(req.user.role==='粮库管理员'&&String(home?.depot_id)!==String(req.user.depot_id))throw new HttpError(403,'不能删除其他粮库车辆');
+        await connection.execute('DELETE FROM t_vehicle_depot WHERE vehicle_id=?',[req.params.id]);
+      }
+      try{await connection.execute('DELETE FROM t_vehicle WHERE vehicle_id=?',[req.params.id]);}catch(error){if(error.code==='ER_ROW_IS_REFERENCED_2')throw new HttpError(409,'车辆存在运输历史，请停用而不是删除');throw error;}
+    });ok(res,null);
   });
+  router.get('/vehicles',asyncRoute(async(req,res)=>{
+    const page=Number(req.query.page||1),size=Number(req.query.page_size||20);
+    let rows=(await repository.getSnapshot()).vehicles||[];
+    for(const key of ['depot_id','current_depot_id','status'])if(req.query[key])rows=rows.filter(r=>String(r[key])===req.query[key]);
+    if(req.query.keyword)rows=rows.filter(r=>[r.plate_no,r.driver_name,r.depot_name].some(v=>String(v||'').includes(req.query.keyword)));
+    if(req.query.available_only==='1')rows=rows.filter(r=>r.available_for_assignment===true);
+    if(req.query.min_capacity)rows=rows.filter(r=>Number(r.capacity)>=Number(req.query.min_capacity));
+    rows.sort((a,b)=>String(a.vehicle_id).length-String(b.vehicle_id).length||String(a.vehicle_id).localeCompare(String(b.vehicle_id)));
+    ok(res,{items:rows.slice((page-1)*size,page*size),total:rows.length,page,page_size:size,data_mode:repository.mode});
+  }));
 
   // 路线：新增、修改、删除；起终点粮库必须存在且不同（不同由契约校验）。
   const checkDepots = async body => {

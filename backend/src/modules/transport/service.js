@@ -1,3 +1,4 @@
+import {hasVehicleDepot,activeVehicleTask} from '../logistics/fleet.js';
 import { createHash } from 'node:crypto';
 import { HttpError } from '../../shared/http.js';
 import { withTransaction, normalizeRow, normalizeRows, isDuplicate } from '../../data/writer.js';
@@ -69,7 +70,16 @@ export async function checkTaskResources(connection,task,quantity) {
   const [[route]]=await connection.execute('SELECT * FROM t_route WHERE route_id=? FOR UPDATE',[task.route_id]);
   assertTaskRoute(route,task);
   if(!vehicle)throw new HttpError(404,'车辆不存在');
-  if(!['空闲','运输中'].includes(vehicle.status))throw new HttpError(409,'车辆状态不可用');
+  const busy=await activeVehicleTask(connection,task.vehicle_id);
+  if(busy&&String(busy.task_id)!==String(task.task_id))throw new HttpError(409,'车辆已被其他运输任务占用');
+  const fleetUpgraded=await hasVehicleDepot(connection);
+  if(!(['空闲','已到达'].includes(vehicle.status)||((busy||!fleetUpgraded)&&vehicle.status==='运输中')))throw new HttpError(409,'车辆状态不可用');
+  if(fleetUpgraded){
+    const [[home]]=await connection.execute('SELECT depot_id,current_depot_id FROM t_vehicle_depot WHERE vehicle_id=? FOR UPDATE',[task.vehicle_id]);
+    if(!home)throw new HttpError(409,'车辆尚未配置所属粮库和当前驻库');
+    const underway=busy&&['in_transit','arrived'].includes(busy.status);
+    if(!underway&&String(home.current_depot_id)!==String(task.source_depot_id))throw new HttpError(409,'车辆当前不在调出粮库，请选择该库驻库车辆');
+  }
   if(!(Number(vehicle.capacity)>=Number(quantity)))throw new HttpError(409,'车辆额定载重不足');
   return {vehicle,route};
 }
@@ -120,6 +130,11 @@ export async function hasTrackingTable(connection,table) {
 }
 
 export async function closeTask(connection,task,status,reason) {
+  await connection.execute('SELECT vehicle_id FROM t_vehicle WHERE vehicle_id=? FOR UPDATE',[task.vehicle_id]);
+  if(status==='closed'&&await hasVehicleDepot(connection)){
+    await connection.execute('UPDATE t_vehicle_depot SET current_depot_id=?,updated_at=NOW() WHERE vehicle_id=?',[task.target_depot_id,task.vehicle_id]);
+    await connection.execute("UPDATE t_vehicle SET status='空闲' WHERE vehicle_id=?",[task.vehicle_id]);
+  }
   await connection.execute("UPDATE t_gps_simulation SET status='stopped',active_task_id=NULL,last_tick_at=NULL,updated_at=NOW(),stop_reason=? WHERE active_task_id=?",[reason,task.task_id]);
   await connection.execute("UPDATE t_vehicle_tracking_alarm SET status='recovered',active_key=NULL,recovered_at=NOW() WHERE task_id=? AND status='active'",[task.task_id]);
   await connection.execute('UPDATE t_transport_task SET status=?,active_vehicle_id=NULL,closed_at=NOW(),updated_at=NOW(),close_reason=? WHERE task_id=?',[status,reason,task.task_id]);

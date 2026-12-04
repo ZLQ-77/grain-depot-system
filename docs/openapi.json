@@ -2919,6 +2919,47 @@
                 "停用"
               ]
             }
+          },
+          {
+            "name": "depot_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "maxLength": 19,
+              "description": "正整数字符串，最大9223372036854775807"
+            }
+          },
+          {
+            "name": "current_depot_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "maxLength": 19,
+              "description": "正整数字符串，最大9223372036854775807"
+            }
+          },
+          {
+            "name": "available_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          },
+          {
+            "name": "min_capacity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Quantity"
+            }
           }
         ],
         "responses": {
@@ -3051,7 +3092,7 @@
         },
         "x-owner": "3号",
         "x-permission": "data:read",
-        "x-implementation": "readonly"
+        "x-implementation": "implemented"
       },
       "post": {
         "summary": "新增vehicles",
@@ -17477,7 +17518,7 @@
             "maxLength": 50
           },
           "capacity": {
-            "$ref": "#/components/schemas/Quantity"
+            "$ref": "#/components/schemas/PositiveQuantity"
           },
           "driver_name": {
             "type": "string",
@@ -17496,6 +17537,18 @@
               "已到达",
               "停用"
             ]
+          },
+          "depot_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "maxLength": 19,
+            "description": "正整数字符串，最大9223372036854775807"
+          },
+          "current_depot_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "maxLength": 19,
+            "description": "正整数字符串，最大9223372036854775807"
           }
         },
         "required": [
@@ -18409,6 +18462,38 @@
               "已到达",
               "停用"
             ]
+          },
+          "depot_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "maxLength": 19,
+            "description": "正整数字符串，最大9223372036854775807",
+            "nullable": true
+          },
+          "current_depot_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "maxLength": 19,
+            "description": "正整数字符串，最大9223372036854775807",
+            "nullable": true
+          },
+          "depot_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "current_depot_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "active_task_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "maxLength": 19,
+            "description": "正整数字符串，最大9223372036854775807",
+            "nullable": true
+          },
+          "available_for_assignment": {
+            "type": "boolean"
           }
         }
       },

@@ -1,3 +1,4 @@
+import {upgradeVehicleFleet,seedDepotVehicles} from './vehicle-fleet-upgrade.js';
 import {upgradeGps} from './gps-upgrade.js';
 import {upgradeRegistration} from './registration-upgrade.js';
 import './load-admin-env.js';
@@ -34,6 +35,8 @@ try {
   await upgradeMarket(connection);
   await upgradeRegistration(connection);
   await upgradeGps(connection,{backup:false});
+  await upgradeVehicleFleet(connection,{backup:false});
+  await seedDepotVehicles(connection);
   console.log('初始化完成：企业、三点位、多仓房及扩展业务表，admin/keeper/dispatcher 密码取自本地 SEED_PASSWORD。');
 } catch (error) {
   console.error('初始化失败：',error.code || error.message);

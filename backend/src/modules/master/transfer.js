@@ -1,5 +1,6 @@
 // 2号调拨：草稿→在途→收货，跨库与仓间共用一套流程。
 // 发运扣来源库存并写out流水，收货增目标库存并写in流水，两端在同一事务内完成。
+import {hasVehicleDepot} from '../logistics/fleet.js';
 import { HttpError } from '../../shared/http.js';
 import { taskForTransfer, checkTaskResources, closeTask } from '../transport/service.js';
 import { withTransaction, quantity, normalizeRow, isDuplicate, toDbDateTime } from '../../data/writer.js';
@@ -246,7 +247,13 @@ export async function dispatchTransfer(repository, transferId, user) {
       `UPDATE t_transfer SET status='in_transit',dispatched_by=?,dispatched_at=NOW()
        WHERE transfer_id=? AND status='draft'`, [user.user_id, transferId]);
     if (!updated.affectedRows) throw new HttpError(409, '调拨单状态已变化，请刷新后重试');
-    if(task)await connection.execute("UPDATE t_transport_task SET status='in_transit',updated_at=NOW() WHERE task_id=?",[task.task_id]);
+    if(task){
+      await connection.execute("UPDATE t_transport_task SET status='in_transit',updated_at=NOW() WHERE task_id=?",[task.task_id]);
+      if(await hasVehicleDepot(connection)){
+        await connection.execute('UPDATE t_vehicle_depot SET current_depot_id=NULL,updated_at=NOW() WHERE vehicle_id=?',[task.vehicle_id]);
+        await connection.execute("UPDATE t_vehicle SET status='运输中' WHERE vehicle_id=?",[task.vehicle_id]);
+      }
+    }
 
     await applyStockAlarm(connection, {
       inventoryId: record.source_inventory_id, depotId: depot.depot_id, stockQuantity: change.afterStock,

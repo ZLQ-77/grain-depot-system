@@ -1,3 +1,4 @@
+import {assignmentFleet} from './vehicle-assignment.js';
 // 调拨单：草稿 → 在途 → 收货。发运扣减调出仓库存，收货增加调入仓库存。
 // 列表同时显示调出与调入仓房，区分跨库调拨和库内仓间调拨。
 // 请求号失败重试沿用，成功后换新。
@@ -204,7 +205,7 @@ export async function render(root, ctx) {
     const compatibleRoutes=routes.filter(row=>row.route_status==='正常'&&
       ((row.start_depot_id===transfer.source_depot_id&&row.end_depot_id===transfer.target_depot_id)||
        (row.end_depot_id===transfer.source_depot_id&&row.start_depot_id===transfer.target_depot_id)));
-    const eligible=vehicles.filter(row=>Number(row.capacity)>=Number(transfer.quantity)&&['空闲','运输中'].includes(row.status));
+    const fleet=assignmentFleet(vehicles,transfer),eligible=fleet.eligible;
     const request_id=newRequestId();
     const bind=h('form',{class:'edit-form',onsubmit:async event=>{
       event.preventDefault();if(submit.disabled)return;submit.disabled=true;
@@ -213,11 +214,15 @@ export async function render(root, ctx) {
       catch(error){fail(ctx,error);}finally{submit.disabled=false;}
     }});
     const submit=h('button',{type:'submit',disabled:!eligible.length||!compatibleRoutes.length},'确认绑定');
-    bind.append(field('车辆','vehicle_id',{tag:'select',attrs:{required:true},options:[['','请选择车辆'],...eligible.map(row=>[row.vehicle_id,`${row.plate_no} · 额定 ${row.capacity} 吨`])]}),
+    bind.append(field('车辆','vehicle_id',{tag:'select',attrs:{required:true},options:[['','请选择车辆'],...fleet.options]}),
       field('已登记路线','route_id',{tag:'select',attrs:{required:true},options:[['','请选择路线'],...compatibleRoutes.map(row=>[row.route_id,row.route_name])]}),submit,
       h('button',{type:'button',onclick:()=>assignment.replaceChildren()},'取消绑定'));
+    const selectable=new Set(eligible.map(v=>String(v.vehicle_id)));
+    for(const option of bind.elements.vehicle_id.options)if(option.value&&!selectable.has(option.value))option.disabled=true;
     assignment.replaceChildren(h('h3',{text:`绑定调拨单 ${transfer.transfer_id} · ${transfer.source_depot_name} → ${transfer.target_depot_name}`}),
-      ...(!eligible.length||!compatibleRoutes.length?[h('p',{class:'hint',text:'没有满足载重的车辆或可用登记路线，请先维护资料。'})]:[]),bind);
+      ...(fleet.message?[h('p',{class:'hint',role:'status',text:fleet.message})]:[]),
+      ...(!compatibleRoutes.length?[h('p',{class:'hint',text:'起终点之间没有正常可用的登记路线，请检查路线资料及人工封闭状态。'})]:[]),bind,
+      h('button',{type:'button',class:'gis-secondary',onclick:()=>ctx.openPage?.('logistics-vehicles')},'查看车辆配置'));
     assignment.scrollIntoView({block:'nearest'});
   }
 

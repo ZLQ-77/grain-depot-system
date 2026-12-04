@@ -23,14 +23,14 @@ async function renderManagement(root, ctx, config) {
     ...config,
     columns: writable ? [...config.columns, ['actions', '操作']] : config.columns,
     row: row => ({ ...row, ...config.row?.(row), actions: writable ? h('div', { class: 'row-actions' },
-      h('button', { type: 'button', text: '编辑', onclick: () => {
+      h('button', { type: 'button', text: '编辑', disabled:!!row.active_task_id, title:row.active_task_id?'车辆已绑定运输任务，结束后可维护':'编辑车辆资料', onclick: () => {
         if (editor.pending() || deleting) return;
         editingId = row[config.id];
         editor.fill(row, true);
         editor.node.scrollIntoView({ block: 'nearest' });
         editor.form.elements.namedItem(config.fields[0].name).focus();
       } }),
-      h('button', { type: 'button', text: '删除', onclick: async event => {
+      h('button', { type: 'button', text: '删除', disabled:!!row.active_task_id, onclick: async event => {
         if (deleting || editor.pending() || !window.confirm(`确认删除「${row[config.name]}」？此操作不能撤销。`)) return;
         const button = event.currentTarget;
         deleting = true;
@@ -64,15 +64,17 @@ async function renderManagement(root, ctx, config) {
   await list.load();
 }
 
-export function render(root, ctx) {
+export async function render(root, ctx) {
+  const depots=await depotLookup(ctx);
   const statuses = choices(['空闲', '运输中', '已到达', '停用']);
   return renderManagement(root, ctx, {
-    path: '/vehicles', id: 'vehicle_id', name: 'plate_no', title: '新增车辆', defaults: { status: '空闲' },
-    description: '查询车牌、载重和运输状态。存在定位记录的车辆不能删除，可将车辆状态改为停用。',
-    filters: [keyword, choice('status', '车辆状态', statuses)],
-    fields: [text('plate_no', '车牌号', 30, true), text('vehicle_type', '车辆类型', 50), quantity('capacity', '载重（吨）', true),
+    path: '/vehicles', id: 'vehicle_id', name: 'plate_no', title: '新增车辆', defaults: { status: '空闲',depot_id:ctx.user?.depot_id||'',current_depot_id:ctx.user?.depot_id||'' },
+    description: '维护车辆所属粮库与登记驻库。发运后驻库显示在途，收货后转到目标粮库；登记驻库不是GPS定位。被任务占用的车辆需先结束任务。',
+    filters: [choice('depot_id','所属粮库',depots),choice('current_depot_id','当前驻库',depots),keyword, choice('status', '车辆状态', statuses)],
+    fields: [choice('depot_id','所属粮库',depots,true),choice('current_depot_id','当前驻库',depots,true),text('plate_no', '车牌号', 30, true), text('vehicle_type', '车辆类型', 50), quantity('capacity', '载重（吨）', true),
       text('driver_name', '司机姓名', 50), text('driver_phone', '司机电话', 30), choice('status', '车辆状态', statuses, true)],
-    columns: [['plate_no', '车牌号'], ['vehicle_type', '车辆类型'], ['capacity', '载重（吨）'], ['driver_name', '司机'], ['driver_phone', '联系电话'], ['status', '车辆状态']]
+    row: row=>({home_text:row.depot_name||'归属待配置',current_text:row.current_depot_name||(row.active_task_id?'运输任务中':'驻库待配置'),availability:row.active_task_id?'已占用：任务'+row.active_task_id:row.available_for_assignment?'可分配':'不可分配'}),
+    columns: [['home_text','所属粮库'],['current_text','当前驻库'],['availability','分配状态'],['plate_no', '车牌号'], ['vehicle_type', '车辆类型'], ['capacity', '载重（吨）'], ['driver_name', '司机'], ['driver_phone', '联系电话'], ['status', '车辆状态']]
   });
 }
 

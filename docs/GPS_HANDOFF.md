@@ -141,3 +141,14 @@ export function createGpsWorker({ repository, settings }) {
 ## 高德适配注意
 
 3号现有路况请求主要使用show_fields=cost,tmcs。实现道路折线时还需显式请求polyline，读取规划steps中的完整道路坐标；不要只依赖可能缺失的分段路况坐标。高德2.0字段以[官方路径规划文档](https://lbs.amap.com/api/webservice/guide/api/newroute)为准，成功状态但没有有效折线同样不能启动道路模拟。保持5分钟规划缓存；定位每3秒刷新不等于每3秒重新调用高德。
+
+
+## 007车辆配置补充
+
+车辆的depot_id表示所属粮库，current_depot_id表示登记驻库；收货后驻库转到目标粮库，归属不变，允许安排返程。GET /vehicles支持depot_id、current_depot_id、available_only=1、min_capacity查询，并返回归属/驻库名称、active_task_id及available_for_assignment。
+
+已有库运行npm.cmd run db:vehicles:setup配置演示车辆，默认每库30吨、40吨各一辆，保留旧车和业务记录；正式车辆请通过车辆管理维护。仓管维护本库所属车辆，调度员按调出库的当前驻库选未占用车辆。演示速度、演示车牌和额定载重不是对真实车队、道路条件或合法装载量的认证。
+
+如果调拨数量500吨，而可用单车最大40吨，绑定界面会列出车辆并禁用载重不足项，提示分批制单；不会自动修改原单数量或创建新运输单。需要按当前一单一车流程分批，不能选一辆40吨车运输500吨。
+
+本机2026-12-04配置新增6辆车，原5号500吨草稿、账号、库存、流水和定位均保留。166项单元/接口回归、11组独立MySQL集成回归通过；真实后端查询确认每库2辆可用，20吨武汉出库可选武汉两辆车，500吨被拦截。核对记录位于被忽略的.local-backups/vehicle-fleet-verification.json。

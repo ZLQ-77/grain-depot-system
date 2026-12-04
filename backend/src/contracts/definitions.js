@@ -3415,3 +3415,10 @@ schemas.User.properties.registration={type:'object',nullable:true,properties:{re
 apiDefinitions.find(e=>e.path==='/auth/register').summary='提交岗位注册申请，等待管理员审核';
 
 addGpsContracts(schemas,apiDefinitions);
+
+// 007 车辆归属与当前驻库，登记位置与GPS轨迹分开。
+schemas.VehicleWrite.properties.depot_id=schemas.Id;
+schemas.VehicleWrite.properties.current_depot_id=schemas.Id;
+schemas.VehicleWrite.properties.capacity={$ref:'#/components/schemas/PositiveQuantity'};
+for(const e of apiDefinitions)if(e.path==='/vehicles'&&e.method==='get'){e.query.depot_id=schemas.Id;e.query.current_depot_id=schemas.Id;e.query.available_only={type:'string',enum:['1']};e.query.min_capacity={$ref:'#/components/schemas/Quantity'};e.state='implemented';}
+Object.assign(schemas.Vehicle.properties||=( {} ),{depot_id:{...schemas.Id,nullable:true},current_depot_id:{...schemas.Id,nullable:true},depot_name:{type:'string',nullable:true},current_depot_name:{type:'string',nullable:true},active_task_id:{...schemas.Id,nullable:true},available_for_assignment:{type:'boolean'}});
