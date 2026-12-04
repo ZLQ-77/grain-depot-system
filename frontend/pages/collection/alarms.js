@@ -41,8 +41,8 @@ export async function render(root, ctx) {
   const requestedWarehouse = directory?.get(String(ctx.filters?.warehouse_id ?? ''));
   const list = listView(root, ctx, {
     path, warehouses: warehouseQuery ? directory : null,
-    defaultFilters: { ...initial, status: states.has(ctx.filters?.status) ? ctx.filters.status : 'active' },
-    description: `默认展示温度、湿度的全部活跃告警，可按类别或状态查看恢复历史。${requestedWarehouse && !warehouseQuery
+    defaultFilters: { ...initial, status: states.has(ctx.filters?.status) ? ctx.filters.status : '' },
+    description: `默认展示温度、湿度的全部告警（含活跃与已恢复），体现从触发到恢复的变化过程；可按类别或状态进一步筛选。${requestedWarehouse && !warehouseQuery
       ? `仓房「${requestedWarehouse.name}」的告警筛选待后端接入；以下仅为所属粮库的旧告警。`
       : warehouseQuery ? '' : '当前是旧粮库级告警；不会将其归到某个仓房。'}`,
     filters: [choice('kind', '告警类别', environmentalKinds), choice('depot_id', '粮库', depots),

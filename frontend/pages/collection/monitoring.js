@@ -1,6 +1,6 @@
 import { h, fail } from '../master/common.js';
 import { canWrite, choice, dataSections, depotLookup, displayTime, humidity, initialSelection, linkWarehouse,
-  listView, pendingPanel, temperature, text, warehouseDirectory, writeForm } from './ui.js';
+  listView, pendingPanel, temperature, text, warehouseDirectory, warehouseOptions, writeForm } from './ui.js';
 import { serverContract, supplemental, supports, warehousePath } from './capabilities.js';
 import { environmentalKinds, freshness, judgmentText, validityText } from './sample-status.js';
 
@@ -111,15 +111,24 @@ export async function render(root, ctx) {
     const readable = supports(contract, 'get', supplemental.monitoring, { permission: 'monitoring:read' });
     const list = listView(panel, ctx, {
       warehouses, defaultFilters: initial, description: '先选粮库，再选仓房。仓房结果只从仓房接口读取，不使用粮库数据代替。',
-      filters: [choice('depot_id', '粮库', depots), choice('warehouse_id', '仓房', [])],
+      filters: [choice('depot_id', '粮库', depots), choice('warehouse_id', '仓房', [], false, '该库全部仓房')],
       columns: [['warehouse', '仓房'], ...columns],
       describeResult: result => result.message,
-      fetchPage: async ({ warehouse_id }, page, page_size) => {
-        const items = readable && warehouse_id ? [await ctx.api(warehousePath(supplemental.monitoring, warehouse_id))] : [];
-        return { items: items.filter(Boolean).map(record => ({ ...record, warehouse_id })), page, page_size, total: items.filter(Boolean).length,
-          message: !readable ? '待联调：仓房监测接口尚未实现。' : !warehouse_id ? '请选择具体仓房后查询。'
-            : items[0]?.monitoring_state === 'not_ready' ? `监测未就绪：${(items[0].monitoring_reasons || []).join('、')}。请核查采集或阈值，不能据此判为安全。`
-            : items[0]?.monitoring_state === 'not_required' ? '仓房已退出使用且无库存，以下仅为历史记录。' : '' };
+      fetchPage: async ({ depot_id, warehouse_id }, page, page_size) => {
+        const targets = warehouse_id ? [warehouse_id]
+          : warehouseOptions(warehouses, depot_id).map(([id]) => id);
+        if (!readable) return { items: [], page, page_size, total: 0, message: '待联调：仓房监测接口尚未实现。' };
+        if (!targets.length) return { items: [], page, page_size, total: 0, message: '该粮库暂无仓房，或请先在上方选择粮库。' };
+        const settled = await Promise.all(targets.map(async id => {
+          try { return { ...(await ctx.api(warehousePath(supplemental.monitoring, id))), warehouse_id: id }; }
+          catch { return null; }
+        }));
+        const items = settled.filter(Boolean);
+        const notReady = items.filter(row => row.monitoring_state === 'not_ready');
+        const message = notReady.length
+          ? `${notReady.length} 个仓房监测未就绪（${notReady.map(row => warehouses.get(String(row.warehouse_id))?.name ?? row.warehouse_id).join('、')}），请核查采集或阈值，不能据此判为安全。`
+          : items.some(row => row.monitoring_state === 'not_required') ? '部分仓房已退出使用且无库存，以下仅为历史记录。' : '';
+        return { items, page, page_size, total: items.length, message };
       },
       row: record => ({ warehouse: warehouses.get(record.warehouse_id)?.name ?? record.warehouse_id, ...monitoringRow(record) })
     });
