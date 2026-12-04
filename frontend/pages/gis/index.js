@@ -247,7 +247,7 @@ export async function render(root,ctx) {
       const points=routePoints(route);
       if(points.length){
         const line=L.polyline(points,{color:route.route_status==='正常'?'#3fdbbb':/封闭|停用|中断/.test(route.route_status)?'#f07575':'#d0ad68',weight:3,opacity:.6,dashArray:route.route_status==='正常'?'7 7':'3 8',className:'gis-route'})
-          .bindPopup(h('div',{class:'gis-popup'},h('strong',{},route.route_name),h('p',{},route.route_status+' · 登记距离 '+number(route.distance_km)+' km'),h('small',{},'粮库间示意连线，不是导航道路'))).addTo(routesLayer);
+          .bindPopup(h('div',{class:'gis-popup'},h('strong',{},route.route_name),h('p',{},route.route_status+' · '+(route.distance_km==null?'道路里程待核实':'登记距离 '+number(route.distance_km)+' km')),h('small',{},'粮库间示意连线，不是导航道路'))).addTo(routesLayer);
         line.on('click',()=>selectRoute(route,false));routeLines.set(String(route.route_id),line);
       }
       routeList.append(h('div',{class:'gis-logistics-item'},h('strong',{},route.route_name),chip(route.route_status,route.route_status==='正常'?'normal':/封闭|停用|中断/.test(route.route_status)?'disabled':'maintenance'),
