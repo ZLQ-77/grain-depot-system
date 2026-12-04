@@ -1,3 +1,4 @@
+import {addGpsContracts} from './gps.js';
 // 单一接口约定；修改后执行 npm run contracts:build。
 export const schemas = {
   "Id": {
@@ -3412,3 +3413,5 @@ schemas.RegistrationReview={type:'object',additionalProperties:false,properties:
 apiDefinitions.push({method:'post',path:'/users/{id}/review',permission:'user:write',owner:'1号',summary:'审核岗位申请并分配实际权限',state:'implemented',body:'RegistrationReview'});
 schemas.User.properties.registration={type:'object',nullable:true,properties:{requested_role:{type:'string'},requested_depot_id:{...schemas.Id,nullable:true},requested_depot_name:{type:'string',nullable:true},request_note:{type:'string',nullable:true},review_status:{type:'string'},review_note:{type:'string',nullable:true}}};
 apiDefinitions.find(e=>e.path==='/auth/register').summary='提交岗位注册申请，等待管理员审核';
+
+addGpsContracts(schemas,apiDefinitions);

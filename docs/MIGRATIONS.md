@@ -79,3 +79,12 @@ MySQL5.5已实测；8.0元数据兼容已有处理，但本轮未实机复验。
 ### 005 岗位注册申请
 
 运行npm.cmd run db:migrate，会在自动备份后创建t_user_registration并核对列结构；新库db:init同样包含本次升级。原用户和业务记录不变。申请岗位与实际角色分开保存，管理员通过POST /api/users/{id}/review一次完成审核、所属粮库/调拨权限分配及审核记录。历史待审核账号无申请记录时仍走原管理员维护流程。
+
+
+## 006：车辆运输与定位模拟基础
+
+通过 npm.cmd run db:gps:migrate 独立升级，或由 db:migrate / db:init 顺序调用。独立升级前自动生成SQL备份；版本与校验值记录在 t_foundation_migration。新增 t_transport_task、t_gps_simulation、t_vehicle_tracking_alarm，并为 t_vehicle_location 增补来源与业务关联字段、唯一约束和复合外键。旧定位时间和原业务数据不覆盖，来源默认为LEGACY。
+
+SQL和结构JSON组成006校验内容，已执行后不要直接改写。迁移核对列类型/可空/默认值、索引唯一性/顺序/前缀、外键映射及InnoDB；大小写和整数显示宽度做兼容，unsigned与精度不忽略。DDL失败后检查部分结构再重试，不重建正式数据库。
+
+GPS开关默认关闭，业务接口仍由2、3号接入，详情见 [GPS_HANDOFF.md](GPS_HANDOFF.md)。升级前的可视化备份结构与升级后不同，不能直接覆盖恢复；保留自动生成的SQL用于新库恢复。

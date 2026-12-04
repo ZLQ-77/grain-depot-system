@@ -1,3 +1,4 @@
+import {upgradeGps} from './gps-upgrade.js';
 import {upgradeRegistration} from './registration-upgrade.js';
 import './load-admin-env.js';
 import {upgradeMarket} from './market-upgrade.js';
@@ -18,6 +19,7 @@ try {
   const operations=await upgradeOperations(connection,{log:()=>{}});
   await upgradeMarket(connection);
   await upgradeRegistration(connection);
+  await upgradeGps(connection,{backup:false});
   console.log('003盘存作废与调拨取消审计字段:',operations.applied?'已完成':operations.reason);
 } catch(error) {
   console.error('迁移失败:',error.code || error.message);

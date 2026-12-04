@@ -13,7 +13,7 @@ const monitoringView=(warehouse,snapshot)=>{
  const {stock_quantity,monitoring_state,monitoring_reasons}=buildWarehouseMonitoring({warehouse,threshold,snapshot});
  return {...warehouse,stock_quantity,monitoring_state,monitoring_reasons};
 };
-export function platformRoutes(repository,auth,gate,{backupDirectory=defaultBackupDirectory,store=createBackupStore(repository,backupDirectory),auditOperation=async()=>{}}={}){
+export function platformRoutes(repository,auth,gate,{backupDirectory=defaultBackupDirectory,store=createBackupStore(repository,backupDirectory),auditOperation=async()=>{},gpsRuntime}={}){
  const router=Router();
  const ready=handler=>asyncRoute(async(req,res)=>{
   if(!repository.pool)throw new HttpError(503,'演示模式只读，此功能需要MySQL',{reason:'DEMO_READ_ONLY'});
@@ -90,7 +90,8 @@ export function platformRoutes(repository,auth,gate,{backupDirectory=defaultBack
    const restored=await store.restore(req.params.backup_id,req.user);
    resetRiskSources(repository);
    auth.clearSessions();
-   return restored;
+   const gps=await gpsRuntime?.afterRestore();
+   return {...restored,...gps};
   });
   ok(res,result);
  }));

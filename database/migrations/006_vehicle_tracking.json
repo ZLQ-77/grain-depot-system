@@ -1,0 +1,626 @@
+{
+  "version": "006_vehicle_tracking",
+  "tables": [
+    {
+      "name": "t_transport_task",
+      "columns": [
+        {
+          "name": "task_id",
+          "type": "bigint",
+          "nullable": false,
+          "auto": true
+        },
+        {
+          "name": "transfer_id",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "vehicle_id",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "route_id",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "source_depot_id",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "target_depot_id",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "varchar(20)",
+          "nullable": false,
+          "default": "assigned"
+        },
+        {
+          "name": "active_vehicle_id",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "request_id",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "request_hash",
+          "type": "char(64)",
+          "nullable": false
+        },
+        {
+          "name": "created_by",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": false
+        },
+        {
+          "name": "closed_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "close_reason",
+          "type": "varchar(200)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "columns": [
+            "task_id"
+          ],
+          "unique": true
+        },
+        {
+          "name": "uk_transport_transfer",
+          "columns": [
+            "transfer_id"
+          ],
+          "unique": true
+        },
+        {
+          "name": "uk_transport_vehicle",
+          "columns": [
+            "active_vehicle_id"
+          ],
+          "unique": true
+        },
+        {
+          "name": "uk_transport_request",
+          "columns": [
+            "request_id"
+          ],
+          "unique": true
+        },
+        {
+          "name": "uk_transport_identity",
+          "columns": [
+            "task_id",
+            "vehicle_id",
+            "transfer_id"
+          ],
+          "unique": true
+        },
+        {
+          "name": "idx_transport_scope",
+          "columns": [
+            "source_depot_id",
+            "target_depot_id",
+            "status"
+          ],
+          "unique": false
+        }
+      ],
+      "fks": [
+        {
+          "name": "fk_transport_transfer",
+          "columns": [
+            "transfer_id"
+          ],
+          "table": "t_transfer",
+          "referenced": [
+            "transfer_id"
+          ]
+        },
+        {
+          "name": "fk_transport_vehicle",
+          "columns": [
+            "vehicle_id"
+          ],
+          "table": "t_vehicle",
+          "referenced": [
+            "vehicle_id"
+          ]
+        },
+        {
+          "name": "fk_transport_route",
+          "columns": [
+            "route_id"
+          ],
+          "table": "t_route",
+          "referenced": [
+            "route_id"
+          ]
+        },
+        {
+          "name": "fk_transport_source",
+          "columns": [
+            "source_depot_id"
+          ],
+          "table": "t_grain_depot",
+          "referenced": [
+            "depot_id"
+          ]
+        },
+        {
+          "name": "fk_transport_target",
+          "columns": [
+            "target_depot_id"
+          ],
+          "table": "t_grain_depot",
+          "referenced": [
+            "depot_id"
+          ]
+        },
+        {
+          "name": "fk_transport_creator",
+          "columns": [
+            "created_by"
+          ],
+          "table": "t_user",
+          "referenced": [
+            "user_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "t_gps_simulation",
+      "columns": [
+        {
+          "name": "simulation_id",
+          "type": "bigint",
+          "nullable": false,
+          "auto": true
+        },
+        {
+          "name": "task_id",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "active_task_id",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "varchar(20)",
+          "nullable": false,
+          "default": "paused"
+        },
+        {
+          "name": "geometry_wgs84",
+          "type": "longtext",
+          "nullable": false
+        },
+        {
+          "name": "geometry_source",
+          "type": "varchar(40)",
+          "nullable": false
+        },
+        {
+          "name": "planned_at",
+          "type": "datetime",
+          "nullable": false
+        },
+        {
+          "name": "planned_distance_km",
+          "type": "decimal(12,3)",
+          "nullable": false
+        },
+        {
+          "name": "planned_duration_sec",
+          "type": "int unsigned",
+          "nullable": false
+        },
+        {
+          "name": "progress_m",
+          "type": "decimal(14,3)",
+          "nullable": false,
+          "default": "0.000"
+        },
+        {
+          "name": "time_scale",
+          "type": "smallint unsigned",
+          "nullable": false,
+          "default": "60"
+        },
+        {
+          "name": "speed_kmh",
+          "type": "decimal(6,2)",
+          "nullable": false,
+          "default": "60.00"
+        },
+        {
+          "name": "sequence_no",
+          "type": "bigint unsigned",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "last_tick_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "simulated_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "request_id",
+          "type": "varchar(64)",
+          "nullable": false
+        },
+        {
+          "name": "request_hash",
+          "type": "char(64)",
+          "nullable": false
+        },
+        {
+          "name": "created_by",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime",
+          "nullable": false
+        },
+        {
+          "name": "stop_reason",
+          "type": "varchar(200)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "columns": [
+            "simulation_id"
+          ],
+          "unique": true
+        },
+        {
+          "name": "uk_gps_active_task",
+          "columns": [
+            "active_task_id"
+          ],
+          "unique": true
+        },
+        {
+          "name": "uk_gps_request",
+          "columns": [
+            "request_id"
+          ],
+          "unique": true
+        },
+        {
+          "name": "uk_gps_simulation_task",
+          "columns": [
+            "simulation_id",
+            "task_id"
+          ],
+          "unique": true
+        },
+        {
+          "name": "idx_gps_simulation_status",
+          "columns": [
+            "status",
+            "simulation_id"
+          ],
+          "unique": false
+        }
+      ],
+      "fks": [
+        {
+          "name": "fk_gps_simulation_task",
+          "columns": [
+            "task_id"
+          ],
+          "table": "t_transport_task",
+          "referenced": [
+            "task_id"
+          ]
+        },
+        {
+          "name": "fk_gps_simulation_creator",
+          "columns": [
+            "created_by"
+          ],
+          "table": "t_user",
+          "referenced": [
+            "user_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "t_vehicle_tracking_alarm",
+      "columns": [
+        {
+          "name": "alarm_id",
+          "type": "bigint",
+          "nullable": false,
+          "auto": true
+        },
+        {
+          "name": "task_id",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "simulation_id",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "vehicle_id",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "varchar(30)",
+          "nullable": false
+        },
+        {
+          "name": "source_type",
+          "type": "varchar(20)",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "varchar(20)",
+          "nullable": false,
+          "default": "active"
+        },
+        {
+          "name": "active_key",
+          "type": "varchar(100)",
+          "nullable": true
+        },
+        {
+          "name": "threshold_snapshot",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "evidence",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "triggered_at",
+          "type": "datetime",
+          "nullable": false
+        },
+        {
+          "name": "last_seen_at",
+          "type": "datetime",
+          "nullable": false
+        },
+        {
+          "name": "recovered_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "process_status",
+          "type": "varchar(20)",
+          "nullable": false,
+          "default": "pending"
+        },
+        {
+          "name": "processed_by",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "processed_at",
+          "type": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "process_note",
+          "type": "varchar(200)",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "columns": [
+            "alarm_id"
+          ],
+          "unique": true
+        },
+        {
+          "name": "uk_tracking_alarm_active",
+          "columns": [
+            "active_key"
+          ],
+          "unique": true
+        },
+        {
+          "name": "idx_tracking_alarm_task",
+          "columns": [
+            "task_id",
+            "status",
+            "alarm_id"
+          ],
+          "unique": false
+        }
+      ],
+      "fks": [
+        {
+          "name": "fk_tracking_alarm_task",
+          "columns": [
+            "task_id"
+          ],
+          "table": "t_transport_task",
+          "referenced": [
+            "task_id"
+          ]
+        },
+        {
+          "name": "fk_tracking_alarm_simulation",
+          "columns": [
+            "simulation_id",
+            "task_id"
+          ],
+          "table": "t_gps_simulation",
+          "referenced": [
+            "simulation_id",
+            "task_id"
+          ]
+        },
+        {
+          "name": "fk_tracking_alarm_vehicle",
+          "columns": [
+            "vehicle_id"
+          ],
+          "table": "t_vehicle",
+          "referenced": [
+            "vehicle_id"
+          ]
+        },
+        {
+          "name": "fk_tracking_alarm_processor",
+          "columns": [
+            "processed_by"
+          ],
+          "table": "t_user",
+          "referenced": [
+            "user_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "t_vehicle_location",
+      "extension": true,
+      "columns": [
+        {
+          "name": "task_id",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "transfer_id",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "simulation_id",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "source_type",
+          "type": "varchar(20)",
+          "nullable": false,
+          "default": "LEGACY"
+        },
+        {
+          "name": "coordinate_system",
+          "type": "varchar(10)",
+          "nullable": false,
+          "default": "WGS84"
+        },
+        {
+          "name": "sequence_no",
+          "type": "bigint unsigned",
+          "nullable": true
+        },
+        {
+          "name": "received_at",
+          "type": "datetime",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "uk_location_sim_sequence",
+          "columns": [
+            "simulation_id",
+            "sequence_no"
+          ],
+          "unique": true
+        },
+        {
+          "name": "idx_location_task_time",
+          "columns": [
+            "task_id",
+            "update_time",
+            "location_id"
+          ],
+          "unique": false
+        }
+      ],
+      "fks": [
+        {
+          "name": "fk_location_transport",
+          "columns": [
+            "task_id",
+            "vehicle_id",
+            "transfer_id"
+          ],
+          "table": "t_transport_task",
+          "referenced": [
+            "task_id",
+            "vehicle_id",
+            "transfer_id"
+          ]
+        },
+        {
+          "name": "fk_location_simulation",
+          "columns": [
+            "simulation_id",
+            "task_id"
+          ],
+          "table": "t_gps_simulation",
+          "referenced": [
+            "simulation_id",
+            "task_id"
+          ]
+        }
+      ]
+    }
+  ]
+}
