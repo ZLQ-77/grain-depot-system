@@ -12,7 +12,7 @@ export const tables = Object.freeze({
 export const foundationTables={enterprises:'t_enterprise',warehouses:'t_warehouse',warehouseThresholds:'t_warehouse_environment_threshold'};
 // 3号：003迁移新增的外部数据与统一风险表；demo模式用state内存副本，mysql模式走真实表。
 export const riskTables={prices:'t_market_price',externalSnapshots:'t_external_snapshot',risks:'t_risk_event'};
-const dateColumns = new Set(['quote_date','baseline_time','audit_time','enter_time','updated_at','collect_time', 'update_time', 'triggered_at', 'last_seen_at', 'last_sample_time', 'recovered_at']);
+const dateColumns = new Set(['quote_date','baseline_time','audit_time','enter_time','updated_at','collect_time', 'received_at', 'update_time', 'triggered_at', 'last_seen_at', 'last_sample_time', 'recovered_at']);
 function dbValue(column, value) {
   return dateColumns.has(column) && typeof value === 'string' && /T.*(?:Z|[+-]\d{2}:\d{2})$/.test(value)
     ? toDbDateTime(value) : value ?? null;

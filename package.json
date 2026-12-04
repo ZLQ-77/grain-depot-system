@@ -17,7 +17,8 @@
     "db:migrate": "node backend/scripts/migrate-db.js",
     "contracts:build": "node backend/scripts/build-contracts.js",
     "test:mysql": "node backend/scripts/run-tests.js backend/integration",
-    "open": "node backend/scripts/launch.js"
+    "open": "node backend/scripts/launch.js",
+    "db:gps:migrate": "node backend/scripts/migrate-gps.js"
   },
   "dependencies": {
     "express": "^4.21.2",

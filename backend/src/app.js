@@ -1,3 +1,6 @@
+import {gpsRoutes} from './modules/gps/routes.js';
+import {transportRoutes} from './modules/transport/routes.js';
+import {createGpsRuntime} from './modules/gps/runtime.js';
 import {platformRoutes,defaultBackupDirectory} from './modules/platform/routes.js';
 import {createBackupStore} from './modules/platform/backups.js';
 import {createMaintenanceGate} from './modules/platform/maintenance.js';
@@ -38,6 +41,7 @@ export function createApp(repository = createRepository(), platformOptions = {})
     next();
   });
   const gate=platformOptions.maintenanceGate ?? createMaintenanceGate();
+  const gpsRuntime=platformOptions.gpsRuntime ?? createGpsRuntime({repository,maintenanceGate:gate,settings:config.gps});
   const store=createBackupStore(repository,platformOptions.backupDirectory??defaultBackupDirectory);
   const auditOperation=async(event,actor,details)=>{
     try { await store.audit(event,actor,{...details,result:'success'}); }
@@ -54,9 +58,11 @@ export function createApp(repository = createRepository(), platformOptions = {})
   app.use('/api',auth.requireAuth);
   app.use('/api',contractGuard(auth,{dataMode:repository.mode}));
   app.use('/api',depotScope(repository));
-  app.use('/api',platformRoutes(repository,auth,gate,{...platformOptions,store,auditOperation}));
+  app.use('/api',platformRoutes(repository,auth,gate,{...platformOptions,gpsRuntime,store,auditOperation}));
   app.get('/api/meta/permissions',(req,res)=>ok(res,{role:req.user.role,permissions:req.user.permissions}));
   app.get('/api/openapi.json',(_req,res)=>res.json(createOpenApi()));
+  app.use('/api/gps',gpsRoutes(repository,gpsRuntime));
+  app.use('/api',transportRoutes(repository));
   app.use('/api/gis',gisRoutes(repository));
   app.use('/api',masterRoutes(repository,auth));
   app.use('/api/collections',collectionRoutes(repository,auth));

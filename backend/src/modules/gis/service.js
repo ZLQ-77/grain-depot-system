@@ -51,7 +51,23 @@ export function buildOverview(snapshot, query = {}, now = Date.now()) {
     return { ...vehicle, latest_location:location, is_stale:stale,
       coordinate_valid:!!location && validCoordinate(location), location_message:!location ? '暂无定位数据' : stale ? '定位已超过24小时' : '最近定位' };
   });
-  const routes = snapshot.routes.filter(row => selectedIds.has(row.start_depot_id) && selectedIds.has(row.end_depot_id)).map(row => {
+  // 基础联系网络独立于运输任务；已登记路线（含反向及封闭状态）优先。
+  const networkRoutes = snapshot.routes.filter(row => selectedIds.has(row.start_depot_id) && selectedIds.has(row.end_depot_id));
+  const pairKey = (a,b) => JSON.stringify([String(a),String(b)].sort());
+  const registeredPairs = new Set(networkRoutes.map(row => pairKey(row.start_depot_id,row.end_depot_id)));
+  for (let i=0;i<depots.length;i++) {
+    for (let j=i+1;j<depots.length;j++) {
+      const start=depots[i],end=depots[j],key=pairKey(start.depot_id,end.depot_id);
+      if (registeredPairs.has(key)) continue;
+      networkRoutes.push({route_id:'schematic:'+key,
+        route_name:start.depot_name+'—'+end.depot_name,
+        start_depot_id:start.depot_id,end_depot_id:end.depot_id,
+        route_status:'待登记',distance_km:null,is_schematic_connection:true,
+        remark:'粮库间示意连接，运输路线及道路里程待登记'});
+      registeredPairs.add(key);
+    }
+  }
+  const routes = networkRoutes.map(row => {
     const start = coordinates.get(row.start_depot_id);
     const end = coordinates.get(row.end_depot_id);
     return { ...row, geometry_type:'schematic', coordinates:start && end && validCoordinate(start) && validCoordinate(end)

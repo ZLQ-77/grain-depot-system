@@ -49,6 +49,14 @@ export function collectionRoutes(repository, auth) {
       transport_status:req.body.transport_status, update_time:req.body.update_time || new Date().toISOString()
     };
     validateCollectTime(record.update_time, Date.now(), '定位时间');
+    // 老库仍可补录；006升级后由服务端标注来源，客户端不能伪装GPS设备。
+    if(repository.pool){
+      const [columns]=await repository.pool.execute("SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='t_vehicle_location' AND column_name IN ('source_type','coordinate_system','received_at')");
+      const names=new Set(columns.map(row=>row.column_name??row.COLUMN_NAME));
+      if(names.has('source_type'))record.source_type='MANUAL';
+      if(names.has('coordinate_system'))record.coordinate_system='WGS84';
+      if(names.has('received_at'))record.received_at=new Date().toISOString();
+    }
     await repository.insertRow('locations',record);
     ok(res,record);
   });
@@ -84,6 +92,6 @@ export function collectionRoutes(repository, auth) {
     ['weather','weather','weather_id',createWeather],
     ['iot','iot','iot_id',createIot],
     ['locations','locations','location_id',createLocation]
-  ]) router.use('/'+path, resourceRoutes(repository,{owner:'3号',key,idKey,allowRoles:auth.allowRoles,roles,appendOnly:true,create}));
+  ]) router.use('/'+path, resourceRoutes(repository,{owner:'3号',key,idKey,allowRoles:auth.allowRoles,roles:key==='locations'?[...roles,'企业管理员']:roles,appendOnly:true,create}));
   return router;
 }

@@ -1,3 +1,4 @@
+import {readGpsConfig} from './modules/gps/config.js';
 import dotenv from 'dotenv';
 import { fileURLToPath } from 'node:url';
 dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)) });
@@ -17,3 +18,5 @@ export const config = {
 config.allDepotsVisible = process.env.ALL_DEPOTS_VISIBLE === 'true';
 if (!['demo', 'mysql'].includes(config.mode)) throw new Error('DATA_MODE 仅允许 demo 或 mysql');
 if (!/^[a-zA-Z0-9_]+$/.test(config.db.database)) throw new Error('DB_NAME 仅允许字母数字下划线');
+
+config.gps = readGpsConfig();

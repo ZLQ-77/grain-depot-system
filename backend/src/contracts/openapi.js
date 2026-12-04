@@ -25,7 +25,7 @@ export function createOpenApi() {
       summary:endpoint.summary,operationId:endpoint.method+endpoint.path.replace(/[^a-zA-Z0-9]/g,'_'),
       security:endpoint.permission ? [{bearerAuth:[]}] : [],parameters,responses,
       'x-owner':endpoint.owner,'x-permission':endpoint.permission,'x-implementation':endpoint.state,
-      ...(endpoint.body?{requestBody:{required:true,content:{'application/json':{schema:{$ref:'#/components/schemas/'+endpoint.body}}}}}:{})
+      ...(endpoint.body?{requestBody:{required:!endpoint.bodyOptional,content:{'application/json':{schema:{$ref:'#/components/schemas/'+endpoint.body}}}}}:{})
     };
   }
   return {openapi:'3.0.3',info:{title:'Grain Shield 最终开发接口约定',version:'1.0.0',
