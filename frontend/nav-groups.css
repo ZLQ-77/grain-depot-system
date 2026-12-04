@@ -255,3 +255,57 @@ body.theme-dark:not(.gis-command-mode) main { margin-left: 226px !important; }
   body.theme-dark:not(.gis-command-mode) > aside > nav { display: flex !important; flex-direction: column !important; }
   body.theme-dark:not(.gis-command-mode) > aside .nav-group-items { display: flex !important; flex-direction: column !important; }
 }
+
+/* ---------- 6. GIS 指挥模式：侧栏与其他页面保持一致的分组样式 ---------- */
+/* GIS 页会给 body 加 gis-command-mode，上面各节因 :not 限定全部失效，
+   侧栏退回旧样式（分组字变大折行、箭头出现、菜单撑出横向滚动条）。此处统一回来。 */
+body.gis-command-mode > aside > nav {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  padding: 2px 2px 20px 0 !important;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(90, 200, 180, .38) transparent;
+}
+body.gis-command-mode > aside .nav-group-head {
+  width: 100% !important;
+  min-height: 22px !important;
+  padding: 3px 8px 5px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-bottom: 1px solid rgba(110, 150, 170, .18) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: #6f97a6 !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  letter-spacing: 2px !important;
+  line-height: 1.6 !important;
+  text-align: left !important;
+  text-transform: uppercase !important;
+  white-space: nowrap !important;
+  box-shadow: none !important;
+  cursor: default !important;
+}
+body.gis-command-mode > aside .nav-group-arrow { display: none !important; }
+body.gis-command-mode > aside .nav-group.collapsed .nav-group-items { display: flex !important; }
+body.gis-command-mode > aside .nav-group-items {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 5px !important;
+  margin-top: 7px !important;
+}
+body.gis-command-mode > aside .nav-group-items button {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  width: 100% !important;
+  min-height: 38px !important;
+  padding: 9px 10px 9px 12px !important;
+  font-size: 12px !important;
+  white-space: nowrap !important;
+  box-sizing: border-box !important;
+}
+body.gis-command-mode > aside .nav-icon svg { width: 16px !important; height: 16px !important; }

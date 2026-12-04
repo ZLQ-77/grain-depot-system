@@ -153,7 +153,8 @@ export async function render(root,ctx) {
       const line=routeLines.get(String(route.route_id));if(!line)continue;
       const chosen=String(route.route_id)===selectedRouteId;
       const related=String(route.start_depot_id)===selectedId||String(route.end_depot_id)===selectedId;
-      line.setStyle({color:route.route_status==='正常'?'#95abb7':'#f07575',weight:chosen?3:2,opacity:chosen?.8:route.route_status==='正常'?(related?.45:.25):.8});
+      const restricted=!route.is_schematic_connection&&route.route_status!=='正常';
+      line.setStyle({color:restricted?'#f07575':'#95abb7',weight:chosen?3:2,opacity:(chosen||restricted) ? 0.8 : related ? 0.45 : 0.25});
       line.getElement()?.classList.toggle('is-route-selected',chosen);
       if(chosen)line.bringToFront();
     }
@@ -263,12 +264,15 @@ export async function render(root,ctx) {
     if(!vehicles.length)vehicleList.append(h('p',{class:'gis-muted'},'暂无车辆数据'));
     for(const route of routes){
       const points=routePoints(route);
+      const schematic=route.is_schematic_connection===true;
+      const restricted=!schematic&&route.route_status!=='正常';
       if(points.length){
-        const line=L.polyline(points,{color:route.route_status==='正常'?'#3fdbbb':/封闭|停用|中断/.test(route.route_status)?'#f07575':'#d0ad68',weight:3,opacity:.6,dashArray:route.route_status==='正常'?'7 7':'3 8',className:'gis-route'})
-          .bindPopup(h('div',{class:'gis-popup'},h('strong',{},route.route_name),route.route_status!=='正常'?h('p',{},route.route_status):null,h('small',{},'粮库间业务联系，不是导航道路'))).addTo(routesLayer);
+        const line=L.polyline(points,{color:restricted?'#f07575':'#95abb7',weight:2,opacity:restricted ? 0.8 : 0.25,dashArray:restricted?'3 8':'7 7',className:'gis-route'})
+          .bindPopup(h('div',{class:'gis-popup'},h('strong',{},route.route_name),schematic?h('p',{},'未登记运输路线'):restricted?h('p',{},route.route_status):null,
+            h('small',{},'粮库间业务联系，不是导航道路'))).addTo(routesLayer);
         line.on('click',()=>selectRoute(route,false));routeLines.set(String(route.route_id),line);
       }
-      routeList.append(h('div',{class:'gis-logistics-item'},h('strong',{},route.route_name),route.route_status==='正常'?null:chip(route.route_status,'disabled')));
+      routeList.append(h('div',{class:'gis-logistics-item'},h('strong',{},route.route_name),schematic?chip('待登记'):restricted?chip(route.route_status,'disabled'):null));
     }
     if(!routes.length)routeList.append(h('p',{class:'gis-muted'},'当前范围内暂无运输路线'));
     // 调拨运输（业务单据）：与运输路线（基础资料）分开展示。
