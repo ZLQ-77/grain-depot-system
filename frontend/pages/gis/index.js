@@ -1,6 +1,7 @@
 import { h } from '../master/common.js';
 import { latLng, routePoints, depotTone, locationState, number, time, utilization, overallUtilization, inventoryShares } from './model.js';
 import { createTracking, sourceLabel } from './tracking.js';
+import { trackingSetupMessage, vehicleSetupMessage } from './tracking-setup.js';
 
 export const pages = [{id:'gis',label:'储备与运输地图',view:'gis:read',file:'/pages/gis/index.js'}];
 let libraryPromise;
@@ -249,8 +250,10 @@ export async function render(root,ctx) {
       const point=vehicle.coordinate_valid===false?null:latLng(vehicle.latest_location),location=vehicle.latest_location,stale=vehicle.is_stale,label=locationState(vehicle);
       const task=tasks.find(row=>String(row.vehicle_id)===String(vehicle.vehicle_id)&&['assigned','in_transit','arrived'].includes(row.status));
       const info=h('div',{},h('strong',{},vehicle.plate_no),chip(label,stale||!point?'stale':'vehicle'),h('p',{},sourceLabel[location?.source_type]||'来源未核实'),h('small',{},'最后定位：'+time(location?.update_time)));
+      const setupMessage=vehicleSetupMessage(task,location);
+      if(setupMessage)info.append(h('p',{class:'gis-muted'},setupMessage));
       if(point){
-        const popup=h('div',{class:'gis-popup'},h('strong',{},vehicle.plate_no),h('p',{},sourceLabel[location.source_type]||'历史来源未核实'),h('p',{},label),h('p',{},'额定载重 '+(vehicle.capacity==null?'待登记':number(vehicle.capacity)+'吨')),h('p',{},'上报速度 '+number(location.speed)+' km/h'),h('p',{},time(location.update_time)));
+        const popup=h('div',{class:'gis-popup'},h('strong',{},vehicle.plate_no),h('p',{},sourceLabel[location.source_type]||'历史来源未核实'),h('p',{},label),h('p',{},'额定载重 '+(vehicle.capacity==null?'待登记':number(vehicle.capacity)+'吨')),h('p',{},'上报速度 '+number(location.speed)+' km/h'),h('p',{},time(location.update_time)),...(setupMessage?[h('p',{class:'gis-muted'},setupMessage)]:[]));
         const marker=L.marker(point,{icon:icon('vehicle',stale?'stale':'vehicle'),title:vehicle.plate_no,alt:vehicle.plate_no}).bindPopup(popup).bindTooltip(h('span',{},vehicle.plate_no+' · '+(vehicle.status||label)),{direction:'top'});
         const vehicleId=String(vehicle.vehicle_id);
         vehicleMarkers.set(vehicleId,marker);
@@ -281,6 +284,7 @@ export async function render(root,ctx) {
       h('strong',{},'在途量 '+(transitTotal===null?'暂不可用':number(transitTotal)+' 吨')),
       h('small',{},'在途与在库分开统计；示意连线非导航路径，不显示未关联车辆的位置')));
     if(trackingStatus)transferList.append(h('p',{class:'gis-muted',role:'status'},trackingStatus));
+    if(!tasks.length&&ctx.can('transport:assign'))transferList.append(h('button',{type:'button',class:'gis-secondary',onclick:()=>ctx.openPage?.('transfers')},'创建调拨并绑定车辆'));
     if(!transfers.length)transferList.append(h('p',{class:'gis-muted'},'当前筛选范围内暂无调拨单。'));
     for(const t of transfers){
       const task=tasks.find(row=>String(row.transfer_id)===String(t.transfer_id));
@@ -355,11 +359,12 @@ export async function render(root,ctx) {
         try{
           const capabilities=await ctx.api('/gps/capabilities',{signal:controller.signal});
           if(disposed||current!==request)return;
-          trackingStatus=capabilities.schema_ready?'':capabilities.message;
+          trackingStatus=trackingSetupMessage(capabilities);
           if(capabilities.schema_ready&&capabilities.endpoints.some(item=>item.path==='/transport-tasks'&&item.method==='get'&&item.state==='implemented')){
             const results=await Promise.all(['assigned','in_transit','arrived'].map(taskStatus=>ctx.api(`/transport-tasks?page_size=100&status=${taskStatus}`,{signal:controller.signal})));
             if(disposed||current!==request)return;
             tasks=results.flatMap(result=>result.items);
+            trackingStatus=trackingSetupMessage(capabilities,tasks.length);
             tracking??=createTracking({L,map,ctx,detail,heading:detailHeading,signal:controller.signal,icon,capabilities,highlightVehicle,focusDepot:()=>{
               const depot=snapshot?.depots.find(row=>String(row.depot_id)===selectedId)||snapshot?.depots[0];
               if(depot)showDepot(depot);else{tracking.clear();detailHeading.textContent='粮库详情';detail.replaceChildren(h('p',{},'当前筛选无粮库。'));}
