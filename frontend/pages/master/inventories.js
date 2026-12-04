@@ -2,6 +2,7 @@ import {allRows,warehouseRows} from './common.js';
 // 库存按"仓房 + 品种"唯一确定，单位为吨。
 // 无修改/删除接口：数量只能由出入库流水改变，这里仅支持管理员建档（初始为零）。
 // storage_capacity 是后端算出的已占用库容，不可编辑；仓房上限取 total_capacity。
+// 不展示 available_quantity：系统没有预留/冻结机制，该列与 stock_quantity 恒等，属冗余信息。
 import { api } from '../../shared/api.js';
 import { h, field, table, pager, params, readForm, fail, options, fmtTime } from './common.js';
 
@@ -111,7 +112,7 @@ export async function render(root, ctx) {
         ['depot_name', '粮库'],
         ...(hasWarehouse ? [['warehouse_name', '仓房']] : []),
         ['material_name', '品种'], ['stock_quantity', '库存/吨'],
-        ['available_quantity', '可用/吨'], ['storage_capacity', '已占库容/吨'],
+        ['storage_capacity', '已占库容/吨'],
         ['update_time_text', '更新时间（北京时间）'], ['remark', '备注']
       ];
       listBox.replaceChildren(table(columns, rows));
