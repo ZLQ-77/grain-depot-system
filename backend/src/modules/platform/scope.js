@@ -16,7 +16,7 @@ export function depotScope(repository){
  return asyncRoute(async(req,res,next)=>{
   if(!await repository.hasFoundation?.())return next();
   const endpoint=req.apiContract?.path||'';
-  // 先校验仓房与粮库关系，再执行业务；旧接口可继续用默认1号仓。
+  // 先校验仓房与粮库关系，再执行业务；旧接口沿用默认仓房。
   if(req.body?.warehouse_id){const [rows]=await repository.pool.execute('SELECT depot_id FROM t_warehouse WHERE warehouse_id=?',[req.body.warehouse_id]);if(!rows.length)throw new HttpError(404,'仓房不存在');if(req.body.depot_id&&String(req.body.depot_id)!==String(rows[0].depot_id))throw new HttpError(400,'仓房不属于所选粮库');}
   if((endpoint==='/depots'&&req.method==='POST')||(endpoint==='/depots/{id}'&&req.method==='DELETE'))throw new HttpError(409,'本项目固定管理武汉、宜昌、襄阳三个粮库，请维护现有点位');
   if(req.user.role!=='粮库管理员')return next();

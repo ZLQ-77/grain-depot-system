@@ -1,4 +1,4 @@
-// 2号库存内核：统一加锁顺序（粮库→仓房→库存）、容量校验、库存变动与流水写入。
+// 库存内核：统一加锁顺序（粮库→仓房→库存）、容量校验、库存变动与流水写入。
 // 出入库、盘存调账、调拨发运/收货都走这里，保证“库存变了就一定有对应流水”。
 import { HttpError } from '../../shared/http.js';
 import { isDuplicate, normalizeRow } from '../../data/writer.js';
@@ -10,7 +10,7 @@ export const flowSelect = `SELECT f.flow_id,f.inventory_id,i.depot_id,i.material
   JOIN t_grain_inventory i ON i.inventory_id=f.inventory_id
   LEFT JOIN t_user u ON u.user_id=f.operator_user_id`;
 
-// 6号报表专用：带 t_business_flow_ref 真实关联，用于区分对外出入库与内部调拨/盘存调整。
+// 报表专用：带 t_business_flow_ref 关联，用于区分对外出入库与内部调拨/盘存调整。
 // 不改动 flowSelect 本体的001旧库兼容性；只有报表查询才要求002的关联表。
 export const flowReportSelect = `SELECT f.flow_id,f.inventory_id,i.depot_id,i.material_id,i.warehouse_id,
   f.flow_type,f.quantity,f.before_stock,f.after_stock,f.before_available,f.after_available,f.operation_time,
@@ -64,7 +64,7 @@ export async function assertCapacity(connection, { depot, warehouse, addQuantity
   }
 }
 
-// storage_capacity是已占用库容，按最终口径随库存赋值，不做独立增减。
+// storage_capacity 为已占用库容，随库存赋值，不做独立增减。
 export async function applyStockDelta(connection, { inventory, delta }) {
   const beforeStock = round2(inventory.stock_quantity);
   const beforeAvailable = round2(inventory.available_quantity);

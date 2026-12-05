@@ -27,7 +27,7 @@ export function createGpsRuntime({repository,maintenanceGate,settings,onError=()
   suspended=true;ready=false;if(timer)clearInterval(timer);timer=null;
   try{
    await requireGpsSchema(repository,{force:true});
-   // 只暂停演示，不改运输单状态、库存或历史轨迹。暂停任务仍占用active_task_id。
+   // 暂停只影响模拟任务，不改运输单状态、库存或历史轨迹；任务仍占用 active_task_id。
    const [result]=await repository.pool.execute("UPDATE t_gps_simulation SET status='paused',last_tick_at=NULL,updated_at=NOW(),stop_reason=? WHERE status='running'",['数据库还原后暂停，等待人工确认']);
    await worker?.reset?.();return {gps_simulations_paused:result.affectedRows};
   }catch(error){if(error.details?.reason==='GPS_SCHEMA_NOT_READY'||error.details?.reason==='GPS_MYSQL_REQUIRED')return {gps_simulations_paused:0};return {gps_warning:'数据已还原，定位模拟已停止；暂停标记写入失败，请负责人检查任务'};}

@@ -1,4 +1,4 @@
-// 公共请求入口：4/5/6号统一复用。path可传 /gis/overview 或 /api/gis/overview。
+// 公共请求入口，所有页面共用。path 可传 /gis/overview 或 /api/gis/overview。
 export function setToken(token) {
   if(token) sessionStorage.setItem('grain_token',token);
   else sessionStorage.removeItem('grain_token');

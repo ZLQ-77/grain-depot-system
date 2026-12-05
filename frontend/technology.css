@@ -515,7 +515,7 @@ body.theme-dark .gis-route[stroke="#3f7c59"]{stroke:var(--cyan)!important}
 body.theme-dark .gis-route[stroke="#9b8052"]{stroke:var(--amber)!important}
 body.theme-dark .gis-route.is-route-selected{stroke-width:4px!important;filter:drop-shadow(0 0 5px rgba(53,208,192,.6))}
 
-/* ---------- 业务页专项：保留原有网格口径 ---------- */
+/* ---------- 业务页专项：保留原有网格布局 ---------- */
 body .stock-flow-page .filters{grid-template-columns:repeat(3,minmax(0,1fr))}
 body .users-page td:nth-child(5){white-space:normal;min-width:220px;max-width:360px;font-size:12px;line-height:1.8}
 noscript{display:block;margin:20px;padding:16px;background:rgba(224,101,94,.12);color:#f0928c;border-radius:8px}

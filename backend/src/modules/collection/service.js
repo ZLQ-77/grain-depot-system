@@ -1,4 +1,4 @@
-// 3号：采集写入统一入口。
+// 采集写入统一入口。
 // 高优先级整改：
 // 1) mysql 模式把「采集记录 + 温度告警 + 湿度告警」放进同一事务，任一步失败全部回滚；
 // 2) 告警统一走共用入口 syncAlarm（不再由采集模块自行逐条写告警表）；
@@ -68,7 +68,7 @@ export async function recordIotSample(repository, record, { now = Date.now(), sn
   });
 }
 
-// 保存阈值 + 用最新有效样本重算告警，放在同一个事务（组长第4条口径）。
+// 保存阈值与重算告警放在同一事务，避免数据不一致。
 // MySQL：阈值 upsert 与两条 syncAlarm 共用 connection，任一失败整批回滚。
 // demo：内存 state 顺序写入（本身不可部分失败），行为保持一致。
 export async function saveThresholdAndReevaluate(repository, record, { existing = false, now = Date.now() } = {}) {

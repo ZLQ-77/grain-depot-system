@@ -17,7 +17,7 @@ import {upgradeFoundation} from '../scripts/foundation-lib.js';
 import {upgradeOperations} from '../scripts/operations-lib.js';
 import {upgradeMarket} from '../scripts/market-upgrade.js';
 
-test('1号：三点位多仓迁移、旧库存保留、权限隔离、仓房容量与备份还原',async()=>{
+test('基础迁移：三点位多仓、旧库存保留、权限隔离、仓房容量与备份还原',async()=>{
  const {database,connectionLimit,...options}=config.db;
  const db=await mysql.createConnection({...options,multipleStatements:true});
  const name='grain_foundation_'+Date.now()+'_'+randomBytes(4).toString('hex');

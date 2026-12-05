@@ -1,4 +1,4 @@
-// 2号盘存：制单时快照账面数，确认时重读并锁库存，差额通过出入库流水调账。
+// 盘存：制单时快照账面数，确认时重读并锁库存，差额通过出入库流水调账。
 // 差额为0不写流水；差额不为0必须写流水并挂到 t_business_flow_ref，保证库存与流水一致。
 import { HttpError } from '../../shared/http.js';
 import { withTransaction, quantity, normalizeRow, isDuplicate, toDbDateTime } from '../../data/writer.js';

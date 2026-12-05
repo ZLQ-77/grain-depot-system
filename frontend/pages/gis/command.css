@@ -191,7 +191,7 @@ body .gis-command .gis-directory{display:flex;flex-direction:column;overflow-y:a
 body .gis-command .gis-directory> *{flex-shrink:0}
 body .gis-command .gis-directory>.gis-depot-list{flex:0 0 auto;min-height:min-content;max-height:none;overflow:visible;align-content:start}
 body .gis-command .gis-directory>.gis-directory-routes{flex:0 0 auto}
-/* 6号：调拨运输展示 + 全屏大屏入口 */
+/* 调拨运输展示 + 全屏大屏入口 */
 .gis-chip.transit{background:#4a3524;color:#f3b26a}
 body .gis-command .gis-map-actions button:last-child{white-space:nowrap}
 .gis-directory-transfers{margin-top:12px;border-top:1px solid #1e4a5e;padding-top:12px}

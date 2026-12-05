@@ -5,7 +5,7 @@ import { createApp } from '../src/app.js';
 import { createRepository } from '../src/data/repository.js';
 import { createOpenApi } from '../src/contracts/index.js';
 
-// demo模式只读：2号写接口统一503并提示切换MySQL，读接口返回空集合而不是伪造成501。
+// demo 模式只读：写接口返回 503 并提示切换 MySQL，读接口返回空集合。
 test('2号模块：demo模式写入503、只读查询返回空、状态与文档同步', async t => {
   const repository = createRepository('demo');
   const server = createApp(repository).listen(0, '127.0.0.1');

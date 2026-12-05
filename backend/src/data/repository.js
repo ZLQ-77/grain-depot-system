@@ -11,7 +11,7 @@ export const tables = Object.freeze({
   envThresholds:'t_environment_threshold', alarms:'t_alarm_event'
 });
 export const foundationTables={enterprises:'t_enterprise',warehouses:'t_warehouse',warehouseThresholds:'t_warehouse_environment_threshold'};
-// 3号：003迁移新增的外部数据与统一风险表；demo模式用state内存副本，mysql模式走真实表。
+// 外部数据与统一风险表：demo 模式用内存副本，mysql 模式走真实表。
 export const riskTables={prices:'t_market_price',externalSnapshots:'t_external_snapshot',risks:'t_risk_event'};
 const dateColumns = new Set(['quote_date','baseline_time','audit_time','enter_time','updated_at','collect_time', 'received_at', 'update_time', 'triggered_at', 'last_seen_at', 'last_sample_time', 'recovered_at']);
 function dbValue(column, value) {
@@ -27,10 +27,10 @@ export function createRepository(mode = config.mode) {
   const pool = mode === 'mysql' ? mysql.createPool(config.db) : null;
   // demo 模式也要可写，因此保留一份可变副本；mysql 模式仍以数据库为准。
   const state = structuredClone(demoSnapshot);
-  // 3号：003新增表在demo快照里默认补齐空集合，保证新接口在demo模式返回空数据而不是报错。
+  // demo 快照中补齐新增表的空集合，保证接口返回空数据而非报错。
   for (const key of ['warehouses', 'warehouseThresholds', 'enterprises', 'prices', 'externalSnapshots', 'risks'])
     if (!Array.isArray(state[key])) state[key] = [];
-  // demo模式补一组三点位仓房与价格样本，便于无数据库时演示新接口（明确标注模拟来源）。
+  // demo 模式补一组三点位仓房与价格样本，便于无数据库时验证接口。
   if (mode !== 'mysql' && !state.warehouses.length) {
     state.enterprises = [{ enterprise_id: '1', enterprise_name: '示例民营粮油企业', enterprise_type: '民营粮油企业' }];
     state.warehouses = [
@@ -43,8 +43,8 @@ export function createRepository(mode = config.mode) {
       { threshold_id: '1', warehouse_id: '1', temperature_min: 10, temperature_max: 25, humidity_min: 40, humidity_max: 70, updated_by: '1', update_time: state.depots[0]?.update_time },
       { threshold_id: '2', warehouse_id: '3', temperature_min: 10, temperature_max: 28, humidity_min: 40, humidity_max: 68, updated_by: '1', update_time: state.depots[1]?.update_time }
     ];
-    // 价格基准时间=采集时间前一天，明确标注为演示样本（来源不是真实行情，不可冒充实时数据）。
-    // 组长口径：公开市场参考价，必须带原文出处/地区/等级/价格类型，涨跌幅基于同序列上一有效报价。
+    // 价格基准时间取采集时间前一天，样本数据标记为演示来源。
+    // 公开市场参考价须带原文出处、地区、等级与价格类型；涨跌幅基于同序列上一有效报价。
     const dayBefore = iso => new Date(Date.parse(iso) - 24 * 3600 * 1000).toISOString();
     const quoteDate = iso => String(iso || '').slice(0, 10);
     const demoPrice = (id, depotId, materialId, price, base, rate, material, region, iso) => ({

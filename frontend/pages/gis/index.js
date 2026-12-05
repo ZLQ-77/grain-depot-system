@@ -279,7 +279,7 @@ export async function render(root,ctx) {
     }
     if(!routes.length)routeList.append(h('p',{class:'gis-muted'},'当前范围内暂无运输路线'));
     // 调拨运输（业务单据）：与运输路线（基础资料）分开展示。
-    // 跨库按两端粮库坐标画示意虚线；仓间在同一粮库点位画小环；在途用橙色；不虚构车辆/车牌/ETA。
+    // 跨库按两端粮库坐标画示意虚线；仓间在同一粮库点位画小环；在途用橙色。仅展示已有数据。
     transferList.append(h('div',{class:'gis-transit-summary'},
       h('strong',{},'在途量 '+(transitTotal===null?'暂不可用':number(transitTotal)+' 吨')),
       h('small',{},'在途与在库分开统计；示意连线非导航路径，不显示未关联车辆的位置')));

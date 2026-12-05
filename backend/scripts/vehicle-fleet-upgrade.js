@@ -28,7 +28,7 @@ export async function upgradeVehicleFleet(connection,{backup=true,log=console.lo
   log('007车辆归属及驻库结构已就绪'+(saved?'；备份：'+saved:''));return {applied:true,backup:saved};
  }finally{await connection.execute('SELECT RELEASE_LOCK(?)',[lock]);}
 }
-// 显式配置课程演示车辆，保留原车辆、定位和业务单据，不伪造真实车牌/电话/GPS。
+// 初始化演示车辆数据，保留原有车辆、定位与业务单据。
 export async function seedDepotVehicles(connection,{log=console.log,perCapacity=15}={}){
  if(!Number.isInteger(perCapacity)||perCapacity<1||perCapacity>25)throw new Error("每档车型数量应为1至25辆");
  await verifyVehicleFleet(connection);let added=0;

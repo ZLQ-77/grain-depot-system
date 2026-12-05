@@ -1,4 +1,4 @@
-// 3号：粮价按组长口径改为"公开报价＋审核录入"，不再宣称实时API接入。
+// 粮价采用公开报价审核录入，不接入实时行情接口。
 // 关键规则：
 // - 页面标注"公开市场参考价"，不称"实时粮价"。
 // - 保存原文链接、报价日期、地区、品种等级、价格类型、单位；来源可追溯。
@@ -24,7 +24,7 @@ export function comparableKey(price) {
     str(price.price_type), str(price.region)].join('|');
 }
 
-// 录入校验：必填完整口径；等级/价格类型显式录入，不从品种名推断。
+// 录入校验：必填字段完整；等级与价格类型显式录入，不从品种名推断。
 export function validateQuote(body, materials = []) {
   const fields = {};
   const material = materials.find(row => String(row.material_id) === String(body.material_id));
@@ -61,9 +61,9 @@ export function validateQuote(body, materials = []) {
   };
 }
 
-// 查重键（组长2026-12-02调整）：来源文档＋报价日期＋品种＋等级＋地区＋价格类型＋单位。
+// 查重键：来源文档＋报价日期＋品种＋等级＋地区＋价格类型＋单位。
 // 同一份周报可能含多个品种/等级/地区报价，应允许逐项录入；只有这七项全相同才算重复。
-// 全国参考价仍保持全国口径（region='全国'→depot_id=null），不复制为三地本地报价。
+// 全国参考价保持全国范围（region='全国'→depot_id=null），不复制为三地本地报价。
 export function dedupKey(row) {
   return [str(row.source_url), str(row.quote_date).slice(0, 10), str(row.material_id || row.grain_type),
     str(row.grade), str(row.region), str(row.price_type), str(row.unit)].join('|');

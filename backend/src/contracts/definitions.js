@@ -2684,7 +2684,7 @@ export const apiDefinitions = [
 schemas.Register = {"type":"object","additionalProperties":false,"properties":{"username":{"type":"string","pattern":"^[A-Za-z0-9_-]{3,50}$"},"real_name":{"type":"string","minLength":1,"maxLength":50},"phone":{"type":"string","maxLength":30},"password":{"type":"string","minLength":8,"maxLength":128,"pattern":"^(?=.*[A-Za-z])(?=.*[0-9]).+$"},"confirm_password":{"type":"string","minLength":8,"maxLength":128}},"required":["username","real_name","password","confirm_password"]};
 apiDefinitions.push({"method":"post","path":"/auth/register","permission":null,"owner":"1号","summary":"注册普通只读账号（调度员）","state":"implemented","body":"Register"});
 
-// 002基础工程：已实现与待成员接手接口明确区分，不将脚手架伪装成功。
+// 已实现接口与待开发接口分开标注，避免把脚手架误认为可用接口。
 Object.assign(schemas,{
   "WarehouseCreate": {
     "type": "object",
@@ -3337,7 +3337,7 @@ schemas.User.properties.dispatch_enabled={type:'boolean',nullable:true};
 
 apiDefinitions.find(e=>e.method==='get'&&e.path==='/inventories').query.warehouse_id=schemas.Id;
 
-// 仓房粮情接口交给3号，明确不复用旧的粮库级阈值键。
+// 仓房粮情接口使用独立阈值键，不复用旧的粮库级配置。
 const legacyIot=schemas[apiDefinitions.find(e=>e.method==='post'&&e.path==='/collections/iot').body];
 schemas.WarehouseIotCreate={...legacyIot,properties:Object.fromEntries(Object.entries(legacyIot.properties).filter(([k])=>k!=='depot_id')),required:(legacyIot.required||[]).filter(k=>k!=='depot_id')};
 apiDefinitions.push(

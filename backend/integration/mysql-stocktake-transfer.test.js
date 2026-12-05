@@ -1,4 +1,4 @@
-// 2号盘存/调拨集成测试：真实MySQL临时库，验证调账、调拨守恒、在途、越权与幂等。
+// 盘存/调拨集成测试：真实 MySQL 临时库，验证调账、调拨守恒、在途、越权与幂等。
 // 运行：npm run test:mysql（仅创建并清理本次临时库，不碰正式库）
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ import { migrateDatabase } from '../scripts/migration-lib.js';
 import { upgradeFoundation } from '../scripts/foundation-lib.js';
 import { upgradeOperations } from '../scripts/operations-lib.js';
 
-test('2号：盘存调账与调拨全流程，库存与流水一致', async () => {
+test('盘存调账与调拨全流程：库存与流水一致', async () => {
   const { database, connectionLimit, ...options } = config.db;
   const admin = await mysql.createConnection({ ...options, multipleStatements: true });
   const name = 'grain_flow_' + Date.now() + '_' + randomBytes(4).toString('hex');

@@ -1,7 +1,7 @@
 import {isLegacyDepotTemperatureAlarm} from '../alarms/service.js';
-// 3号：统一风险视图。
-// 收拢四类风险：仓房温湿度（alarms）、天气、路况、粮价；统一字段给5号页面、6号大屏/报表用。
-// 1号约定：risk_id、kind、depot_id、warehouse_id可空、severity、status、triggered_at、updated_at、source、message、advice、依据。
+// 统一风险视图。
+// 收拢四类风险：仓房温湿度、天气、路况、粮价，统一字段供页面与报表使用。
+// 风险字段：risk_id、kind、depot_id、warehouse_id（可空）、severity、status、triggered_at、updated_at、source、message、advice、依据。
 import { HttpError } from '../../shared/http.js';
 import { assessPrice, groupApprovedQuotes } from '../market-price/assessment.js';
 
@@ -33,7 +33,7 @@ function normalizeAlarm(alarm) {
     source: alarm.source || 'warehouse_iot',
     message: alarm.message || defaultMessage(alarm.kind),
     advice: alarm.advice || defaultAdvice(alarm.kind),
-    // 仓房口径优先：标注告警口径与迁移来源；历史归档事件明确标记，不伪装成正常。
+    // 优先使用仓房级告警：标注迁移来源，历史归档事件明确标记。
     measurement_scope: alarm.warehouse_id != null ? 'warehouse' : 'legacy_depot',
     migrated_from: alarm.migrated_from || null,
     archive_status: alarm.archive_status || null,
@@ -78,8 +78,8 @@ function riskFromSnapshot(record, depotId) {
   };
 }
 
-// 粮价预警规则（组长口径）：
-// - 阈值为项目默认业务参数（默认5%），可由环境变量 PRICE_ALERT_RATE 覆盖，不宣称是老师规定或行业标准。
+// 粮价预警规则：
+// - 阈值为业务参数（默认 5%），可由环境变量 PRICE_ALERT_RATE 覆盖。
 // - 只比较"同品种、同等级、同单位、同来源"的可比价格；以上一有效报价为基准并显示基准时间。
 // - 无可比基准、基准为零、数据过期时不计算涨跌幅，不产生价格风险。
 // - 建议措辞中性：提示关注采购成本、结合库存评估，不下买卖指令、不自动交易。
@@ -133,7 +133,7 @@ export function listRisks(snapshot, query = {}) {
     if (normalized) risks.push(normalized);
   }
   // 价格风险：对每条粮价记录按涨跌阈值动态评估，不落库也能反映最新行情。
-  // 门禁收紧（组长2026-12-02）：未经审核的数据绝不因风险视图动态计算而触发正式预警；
+  // 未经审核的数据不参与正式预警判定；
   // 展示与预警都只认 audit_status === 'approved'，缺字段/待审核/驳回一律不进入。
   const materials = new Map((snapshot.materials || []).map(item => [String(item.material_id),item]));
   for (const [price] of groupApprovedQuotes(snapshot.prices || [], materials)) {

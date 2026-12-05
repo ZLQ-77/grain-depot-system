@@ -1,4 +1,4 @@
-// 6号：所有 /export 共用的CSV导出器（BOM、转义、公式注入防护、条数上限）。
+// 所有 /export 共用的 CSV 导出器（BOM、转义、公式注入防护、条数上限）。
 import { HttpError } from '../../shared/http.js';
 import { toDbDateTime } from '../../data/writer.js';
 

@@ -1,4 +1,4 @@
-// 3号：高德路径规划2.0适配层 + 粮价审核录入专项测试（组长2026-12-02口径）。
+// 路径规划适配层 + 粮价审核录入专项测试。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeTraffic, manualTraffic, clearTrafficCache, fetchTraffic, unavailable, parseAmapPolyline } from '../src/modules/external/service.js';

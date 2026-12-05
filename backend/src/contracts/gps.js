@@ -1,4 +1,4 @@
-// 1号冻结字段；2号实现transport-tasks，3号实现gps模拟、位置及告警。
+// 接口契约：运输任务、定位模拟、位置与告警。
 export function addGpsContracts(schemas,definitions){
  const id={$ref:'#/components/schemas/Id'},ts={$ref:'#/components/schemas/Timestamp'};
  const object=(properties,required=[])=>({type:'object',additionalProperties:false,properties,required});

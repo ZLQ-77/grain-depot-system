@@ -1,4 +1,4 @@
-// 2号业务集成测试：真实MySQL临时库，验证主数据、出入库事务、幂等、阈值与库存告警。
+// 业务集成测试：真实 MySQL 临时库，验证主数据、出入库事务、幂等、阈值与库存告警。
 // 运行：npm run test:mysql（需本地MySQL凭据，仅创建并清理本次临时库）
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ import { hashPassword } from '../src/shared/password.js';
 import { migrateDatabase } from '../scripts/migration-lib.js';
 import { queryStockFlows, queryInventoryRows, queryInventoryThresholds } from '../src/modules/master/service.js';
 
-test('2号：出入库同事务、幂等、库存不足、库容、最低阈值与告警恢复', async () => {
+test('出入库事务：同事务、幂等、库存不足、库容、最低阈值与告警恢复', async () => {
   const { database, connectionLimit, ...options } = config.db;
   const admin = await mysql.createConnection({ ...options, multipleStatements: true });
   const name = 'grain_master_' + Date.now() + '_' + randomBytes(4).toString('hex');
@@ -150,7 +150,7 @@ test('2号：出入库同事务、幂等、库存不足、库容、最低阈值�
     assert.ok(nearby.data.data.items.some(row=>row.flow_id===latestFlow.flow_id));
     assert.equal((await call('admin', 'GET', '/stock-flows/999999')).status, 404);
 
-    // 6号复用的不分页查询：流水全量、库存行含名称与阈值、阈值全量
+    // 不分页查询：流水全量、库存行含名称与阈值、阈值全量
     assert.equal((await queryStockFlows(repository, { depot_id: '1' })).length, 4);
     const reportRows = await queryInventoryRows(repository, { depot_id: '1' });
     assert.equal(reportRows.length, 2);

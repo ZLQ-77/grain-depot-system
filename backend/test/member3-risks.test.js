@@ -1,4 +1,4 @@
-// 3号：仓房粮情、统一风险与外部数据降级的专项测试。
+// 仓房粮情、统一风险与外部数据降级的专项测试。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluateWarehouseSample, buildWarehouseMonitoring, reevaluateWarehouseLatest } from '../src/modules/warehouse-monitoring/service.js';
@@ -105,7 +105,7 @@ test('粮价无可比基准、基准为零或数据过期时不计算涨跌幅',
     depotId: '1', materialName: '小麦', changeRate: 0.5, price: 2680, baseline: 2000,
     collectTime: oldTime, now: '2026-12-02T08:00:00.000Z'
   }), null);
-  // 基准时间晚于当前报价，口径不对
+  // 基准时间晚于当前报价，无法比较
   assert.equal(evaluatePriceRisk({
     depotId: '1', materialName: '小麦', changeRate: 0.5, price: 2680, baseline: 2000,
     collectTime: '2026-12-01T08:00:00.000Z', baselineTime: '2026-12-02T08:00:00.000Z',

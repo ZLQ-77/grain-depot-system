@@ -31,7 +31,7 @@ function finiteNonnegative(value) {
   if (value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) || Number(value) < 0) return null;
   return Number(value);
 }
-// 吨数口径：当前库存 / 额定总库容。未知值不伪装成0%，超过100%保留真实比例。
+// 库容占比按当前库存 / 额定总库容计算；未知值留空，超过 100% 保留真实比例。
 export function utilization(depot) {
   const capacity=finiteNonnegative(depot?.total_capacity), stock=finiteNonnegative(depot?.stock_quantity);
   if(capacity===null || capacity===0 || stock===null || !Array.isArray(depot?.inventory) || !depot.inventory.length) return null;

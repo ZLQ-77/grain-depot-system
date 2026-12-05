@@ -1,4 +1,4 @@
-// 2号一致性回归：并发幂等、容量双向约束、发运前预检查、事务回滚、作废审计与列表筛选。
+// 一致性回归测试：并发幂等、容量双向约束、发运前预检查、事务回滚、作废审计与列表筛选。
 // 运行：npm run test:mysql（仅创建并清理本次临时库）
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ import { migrateDatabase } from '../scripts/migration-lib.js';
 import { upgradeFoundation } from '../scripts/foundation-lib.js';
 import { upgradeOperations } from '../scripts/operations-lib.js';
 
-test('2号：并发幂等、容量双向、预检查、回滚与作废审计', async () => {
+test('一致性：并发幂等、容量双向、预检查、回滚与作废审计', async () => {
   const { database, connectionLimit, ...options } = config.db;
   const admin = await mysql.createConnection({ ...options, multipleStatements: true });
   const name = 'grain_consistency_' + Date.now() + '_' + randomBytes(4).toString('hex');

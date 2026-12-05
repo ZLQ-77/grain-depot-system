@@ -100,7 +100,7 @@ export async function upgradeFoundation(connection,{backup=true,log=console.log}
    await connection.execute('INSERT INTO t_foundation_migration VALUES(?,?,NOW())',[FOUNDATION_VERSION+'_data',checksum]);
    await connection.commit();
   }catch(e){await connection.rollback();throw e;}
-  // DDL隐式提交：中断时结构可能部分保留，重跑会继续；不宣称DDL整体回滚。
+  // DDL 隐式提交：中断时结构可能部分保留，重跑会继续；不保证整体回滚。
   await finalize();
   await connection.execute('INSERT INTO t_foundation_migration VALUES(?,?,NOW())',[FOUNDATION_VERSION,checksum]);
   log('已完成多库多仓升级，原库存及流水编号保持不变。');

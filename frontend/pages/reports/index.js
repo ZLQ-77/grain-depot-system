@@ -1,6 +1,6 @@
-// 6号：统计报表页面，挂进1号的动态页面框架（app.js 已预留 ./pages/reports/index.js）。
+// 统计报表页面，通过 app.js 的动态页面框架加载。
 // 三类报表（库存/流水/告警）共用同一套：筛选表单 + summary + 表格 + 分页 + CSV 导出。
-// 筛选口径与后端完全一致，CSV 用同一份筛选参数，只去掉 page/page_size。
+// 筛选条件与后端保持一致，CSV 复用同一组参数，仅去掉 page/page_size。
 import { api } from '../../shared/api.js';
 import { h, field, table, pager, params, readForm, options, toISO8601, fmtTime, fail } from '../master/common.js';
 
@@ -161,7 +161,7 @@ export async function render(root, ctx) {
       ? h('p', { class: 'hint', role: 'status', text: warehouseFilter.message }) : null].filter(Boolean));
   }
 
-  // 收集筛选参数，供查询与导出共用（唯一口径）
+  // 收集筛选参数，供查询与导出共用。
   function currentQuery() {
     const form = filterBox.querySelector('form');
     const v = readForm(form);

@@ -1,4 +1,4 @@
-// 2号业务层：主数据维护、零余额库存组合、出入库事务、流水查询、最低库存阈值与库存告警。
+// 业务层：主数据维护、零余额库存组合、出入库事务、流水查询、最低库存阈值与库存告警。
 import { HttpError } from '../../shared/http.js';
 import { withTransaction, requireMysql, toDbDateTime, normalizeRow, normalizeRows, quantity, isDuplicate, isForeignKey } from '../../data/writer.js';
 import { applyStockAlarm, currentThreshold } from './stock-alarm.js';
@@ -275,7 +275,7 @@ export async function createStockFlow(repository, body, user) {
   }
 }
 
-/* ---------------- 流水查询（6号报表复用） ---------------- */
+/* ---------------- 流水查询 ---------------- */
 
 function flowFilter(filters) {
   const where = [];
@@ -289,7 +289,7 @@ function flowFilter(filters) {
   return { clause: where.length ? ' WHERE ' + where.join(' AND ') : '', params };
 }
 
-// 不带分页的全量查询，供6号统计与CSV导出复用，避免重复实现筛选口径。
+// 不带分页的全量查询，供统计与 CSV 导出复用。
 // 用 flowReportSelect 带出 t_business_flow_ref 的真实业务类别，request_id 不再作为财务统计依据。
 // 002之前的老库没有 t_business_flow_ref，此时退回 flowSelect，保证旧库流水导出不因缺表500。
 export async function queryStockFlows(repository, filters = {}) {
@@ -353,7 +353,7 @@ export async function listInventoryThresholds(repository, query) {
   return { items: rows.map(thresholdView), total: Number(totals[0].total), page, page_size: pageSize };
 }
 
-// 不分页的阈值全量查询，供6号库存报表统计 low_inventory_count 与CSV导出复用。
+// 不分页的阈值全量查询，供库存报表统计 low_inventory_count 与 CSV 导出复用。
 export async function queryInventoryThresholds(repository, filters = {}) {
   if (repository.mode !== 'mysql') return [];
   const where = [];
@@ -366,7 +366,7 @@ export async function queryInventoryThresholds(repository, filters = {}) {
   return rows.map(thresholdView);
 }
 
-// 库存行+粮库/品种名称+最低阈值，一次JOIN到位，供6号库存报表与导出直接使用。
+// 库存行+粮库/品种名称+最低阈值，一次 JOIN 到位，供报表与导出直接使用。
 const inventoryReportSelect = `SELECT i.inventory_id,i.depot_id,d.depot_code,d.depot_name,
   i.material_id,m.material_code,m.material_name,i.warehouse_id,w.warehouse_code,w.warehouse_name,
   i.stock_quantity,i.available_quantity,i.storage_capacity,i.update_time,t.min_quantity

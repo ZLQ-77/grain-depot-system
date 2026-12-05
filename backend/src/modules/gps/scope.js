@@ -1,5 +1,5 @@
 import {HttpError} from '../../shared/http.js';
-// GPS查询独立执行按库隔离，不因ALL_DEPOTS_VISIBLE演示开关放开定位轨迹。
+// GPS 查询独立按库隔离，不受 ALL_DEPOTS_VISIBLE 开关影响。
 export function trackingScope(user,alias='t'){
  if(!/^[a-z][a-z0-9_]*$/i.test(alias))throw new Error('非法SQL别名');
  if(!user)throw new HttpError(401,'请先登录');

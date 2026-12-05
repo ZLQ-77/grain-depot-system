@@ -34,7 +34,7 @@ function scopedPrices(snapshot, query) {
     && (!query.material_id || asId(row.material_id) === query.material_id));
 }
 
-// 外部API失败降级：不伪造实时值；能读到上一次成功的缓存就带上，否则明确不可用。
+// 外部 API 失败时降级：优先返回上次成功的缓存，无缓存则标记不可用。
 function fallback(kind, key, error, snapshot) {
   const cached = (snapshot.externalSnapshots || [])
     .filter(row => row.kind === kind && Number(row.available) === 1 && (!key.depot_id || asId(row.depot_id) === asId(key.depot_id))
@@ -54,7 +54,7 @@ export function extensionRoutes(repository, maintenanceGate, auditOperation = as
   const tracked = handler => asyncRoute((req, res) => maintenanceGate
     ? maintenanceGate.runBackground(() => handler(req, res), { rejectDuringRestore: true }) : handler(req, res));
   const implemented = {
-    // ---- 旧粮库级接口（兼容，1号明确不作为仓房级配置）----
+    // ---- 旧粮库级接口（兼容，不作为仓房级配置）----
     'get /monitoring/thresholds': asyncRoute(async (req, res) => {
       const snapshot = await repository.getSnapshot();
       const page = Number(req.query.page || 1);
@@ -95,7 +95,7 @@ export function extensionRoutes(repository, maintenanceGate, auditOperation = as
       ok(res, findAlarm(snapshot, req.params.id));
     }),
 
-    // ---- 3号新接口：外部真实数据 ----
+    // ---- 外部数据接口 ----
     'get /external/weather': tracked(async (req, res) => {
       const snapshot = await repository.getSnapshot();
       const depots = req.query.depot_id
@@ -148,11 +148,11 @@ export function extensionRoutes(repository, maintenanceGate, auditOperation = as
       const snapshot = await repository.getSnapshot();
       ok(res, { ...marketOverview(scopedPrices(snapshot, req.query), snapshot.materials || []), data_mode: repository.mode });
     }),
-    // 管理员录入公开报价：待审核，保存完整出处口径。
+    // 管理员录入公开报价：待审核，保存完整出处信息。
     'post /market/prices':asyncRoute(async(req,res)=>ok(res,await createQuote(repository,req.body))),
     'put /market/prices/:id/audit':asyncRoute(async(req,res)=>ok(res,await auditQuote(repository,req.params.id,req.body,req.user))),
 
-    // ---- 3号新接口：统一风险 ----
+    // ---- 统一风险接口 ----
     'get /risks': tracked(async (req, res) => {
       const snapshot = await repository.getSnapshot();
       const persist=mayPersistObservation(req);
@@ -161,7 +161,7 @@ export function extensionRoutes(repository, maintenanceGate, auditOperation = as
       ok(res, { ...listRisks(updated, req.query),source_status:riskSourceStatus(repository,updated), data_mode: repository.mode });
     }),
 
-    // ---- 3号新接口：仓房级粮情监测 ----
+    // ---- 仓房级粮情监测接口 ----
     'get /warehouses/:id/monitoring': asyncRoute(async (req, res) => {
       const snapshot = await repository.getSnapshot();
       const warehouse = findWarehouse(snapshot, req.params.id);

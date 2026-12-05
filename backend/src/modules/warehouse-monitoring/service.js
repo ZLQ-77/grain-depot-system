@@ -1,5 +1,5 @@
-// 3号：仓房级粮情监测。
-// 严格按1号约定：使用t_warehouse_environment_threshold；活跃键 temperature:warehouse:<id> / humidity:warehouse:<id>，
+// 仓房级粮情监测。
+// 使用 t_warehouse_environment_threshold；活跃键 temperature:warehouse:<id> / humidity:warehouse:<id>，
 // 不复用旧depot级告警；阈值严格超出才告警，等于阈值算正常。
 import { HttpError } from '../../shared/http.js';
 import { parseTime } from '../gis/service.js';

@@ -1,15 +1,15 @@
-// 3号：外部数据接入（组长2026-12-02调研口径）。
+// 外部数据接入。
 // 天气：Open-Meteo 公开API，无需key，真实坐标请求。
 // 路况：高德路径规划2.0（v5/direction/driving），内部路线→起终点粮库坐标→真实规划+分段路况→统一字段。
 //       百度道路实时路况为备选（仅留适配位，未取得AK前不接入）。
 //       关键约束：普通驾车规划≠货车导航（未考虑限高限重）；失败不默认畅通；不覆盖人工临时封闭。
-// 粮价：本轮不接实时API，采用"公开报价＋审核录入"，字段与来源在 market-price/service.js。
+// 粮价采用公开报价审核录入，字段定义见 market-price/service.js。
 // 统一约定：返回来源、更新时间、可用/失败状态；失败时available=false，绝不伪造实时值。
 import { HttpError } from '../../shared/http.js';
 import { convertPointString, gcj02ToWgs84, wgs84ToGcj02 } from '../../shared/coordinates.js';
 
 const REQUEST_TIMEOUT_MS = 4000;
-const TRAFFIC_CACHE_MS = 5 * 60 * 1000; // 组长建议：每条路线缓存5分钟
+const TRAFFIC_CACHE_MS = 5 * 60 * 1000; // 路线缓存 5 分钟
 const REFRESH_MIN_INTERVAL_MS = 30 * 1000; // 强制刷新最小间隔，避免绕过缓存耗尽 Key 额度
 
 // 内存缓存：route_id -> { value, cachedAt }。仅缓存在进程内，重启失效。
@@ -261,8 +261,8 @@ export async function fetchTrafficBaidu() {
   throw error;
 }
 
-// 粮价：本轮按组长口径改为"公开报价＋审核录入"，不再请求实时API。
-// 保留导出仅为兼容旧 import；调用即抛出明确不可用，避免任何伪装实时数据。
+// 粮价采用公开报价审核录入，不调用实时行情接口。
+// 保留导出以兼容旧引用；调用时抛出不可用错误。
 export async function fetchPrices() {
   const error = new Error('粮价本轮采用公开报价审核录入，不再调用实时API；请使用录入/审核接口');
   error.external = true;

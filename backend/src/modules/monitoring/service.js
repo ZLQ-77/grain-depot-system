@@ -113,7 +113,7 @@ function latestIotFor(snapshot, depotId, now = Date.now()) {
   return latest;
 }
 
-// 仓房口径优先（组长第6条）：粮库状态由所属仓房汇总，不再用旧粮库级温湿度采样/告警判定当前异常。
+// 粮库状态由所属仓房汇总，不再用旧的粮库级温湿度采样判定当前异常。
 // 汇总规则：任一仓房 high>low>stale>no_data，取最严重者；无仓房时退回旧粮库级视图（兼容历史数据）。
 function summarizeWarehouses(snapshot, depotId, now) {
   const warehouses = (snapshot.warehouses || []).filter(w => String(w.depot_id) === String(depotId));
@@ -160,7 +160,7 @@ export function buildMonitoringLatest(snapshot, query = {}, now = Date.now()) {
     const depotId = String(depot.depot_id);
     const rollup = summarizeWarehouses(snapshot, depotId, now);
     if (rollup) {
-      // 仓房口径：状态由仓房汇总；当前告警只取仓房级，旧粮库级温湿度告警归档不重复计入。
+      // 状态由仓房汇总；当前告警只取仓房级，旧的粮库级告警归档后不重复计入。
       return {
         depot_id: depotId,
         measurement_scope: 'warehouse',
@@ -192,7 +192,7 @@ export function buildMonitoringLatest(snapshot, query = {}, now = Date.now()) {
         .filter(alarm => String(alarm.depot_id) === depotId && alarm.status === 'active'
           && !isLegacyDepotTemperatureAlarm(alarm))
         .map(alarm => toAlarmView(alarm, snapshot)),
-      // 旧粮库级温湿度告警保留历史、标注口径，供历史查询；不计入当前活跃。
+      // 旧粮库级温湿度告警保留历史供查询，不计入当前活跃告警。
       legacy_alarms:(snapshot.alarms || [])
         .filter(alarm => String(alarm.depot_id) === depotId && isLegacyDepotTemperatureAlarm(alarm))
         .map(alarm => ({ ...toAlarmView(alarm, snapshot), archive_status: 'legacy_archived',

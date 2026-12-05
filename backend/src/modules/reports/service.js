@@ -1,9 +1,9 @@
-// 6号报表业务层：筛选口径全部复用2号/3号查询函数，这里只做统计与分页。
+// 报表业务层：筛选复用各模块查询函数，这里只做统计与分页。
 import { queryInventoryRows, queryStockFlows } from '../master/service.js';
-import { queryTransitSummary } from '../master/transfer.js'; // 2号在途汇总：与 GET /api/transfers 同口径，支持品种筛选
-import { listAlarms } from '../monitoring/service.js';   // 3号告警查询，复用其筛选口径
+import { queryTransitSummary } from '../master/transfer.js'; // 在途汇总：与 GET /api/transfers 使用相同筛选条件，支持品种筛选
+import { listAlarms } from '../monitoring/service.js';   // 告警查询，复用监控模块的筛选条件
 
-// 内部单据不是对外采购/销售。分类以 t_business_flow_ref 的真实关联为准（2号查询层带出
+// 内部单据不算对外采购/销售。分类以 t_business_flow_ref 的真实关联为准（查询层带出
 // business_type / business_phase），request_id 只是单据编号，不能作为财务统计依据：
 // 一条普通入库即使编号为 TRF-123-IN，没有真实调拨关联也必须算对外入库。
 const CATEGORY_LABEL = {
@@ -73,13 +73,13 @@ const sum = (rows, key) => rows.reduce((n, r) => n + Number(r[key] || 0), 0);
 export const allInventoryRows = (repository, query) => queryInventoryRows(repository, filters(query));
 export const allFlowRows     = (repository, query) => queryStockFlows(repository, filters(query));
 export async function allAlarmRows(repository, query) {
-  // 复用3号 listAlarms 的筛选口径（depot_id/material_id/kind/status/时间），不另写筛选逻辑。
+  // 复用 listAlarms 的筛选条件（depot_id/material_id/kind/status/时间），不另写筛选逻辑。
   // listAlarms 自带分页，这里传超大 page_size 取全量供 summary 与 CSV 共用，外层再分页。
   const snapshot = await repository.getSnapshot();
   const { items } = listAlarms(snapshot, { ...filters(query), page: 1, page_size: Number.MAX_SAFE_INTEGER });
   return items;
 }
-// 流水/告警的 CSV 需要粮库名、物资名，从快照补齐（2号查询函数只返回 id）。
+// 流水/告警的 CSV 需要粮库名、物资名，从快照补齐（查询函数只返回 id）。
 export async function attachNames(repository, rows) {
   const snap = await repository.getSnapshot();
   const depots = Object.fromEntries(snap.depots.map(d => [String(d.depot_id), d.depot_name]));
@@ -89,8 +89,8 @@ export async function attachNames(repository, rows) {
     material_name: r.material_name ?? (r.material_id ? (materials[String(r.material_id)] || '') : '') }));
 }
 
-// 在途量直接复用2号在途汇总口径，并用与在库明细相同的筛选条件（depot_id + material_id）。
-// 防止「查小麦却计入稻谷在途量」：两个口径必须共用同一份 filters(query)。
+// 在途量复用在途汇总查询，并使用与在库明细相同的筛选条件（depot_id + material_id）。
+// 避免查小麦却计入稻谷在途量：两处查询必须共用同一份 filters(query)。
 export async function inTransitQuantity(repository, query) {
   const result = await queryTransitSummary(repository, filters(query));
   return q2(Number(result?.in_transit_quantity || 0));
@@ -141,6 +141,6 @@ export async function alarmReport(repository, query) {
     },
     items: all.slice(offset, offset + pageSize),
     total: all.length, page, page_size: pageSize, data_mode: repository.mode,
-    pending: false,   // 3号 listAlarms 已接入
+    pending: false,   // listAlarms 已接入
   };
 }

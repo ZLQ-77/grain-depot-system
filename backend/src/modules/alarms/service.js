@@ -1,7 +1,7 @@
 import { HttpError } from '../../shared/http.js';
 import { parseTime } from '../gis/service.js';
 
-// 仓房口径优先：区分仓房级告警与旧粮库级温湿度告警。
+// 优先使用仓房级告警，并区分旧的粮库级温湿度告警。
 // 仓房级告警带 warehouse_id 或 active_key 形如 <kind>:warehouse:<id>；
 // 旧粮库级温湿度告警 active_key 形如 <kind>:<depot_id>，切换后应归档、不再计入当前活跃展示。
 export function isLegacyDepotTemperatureAlarm(alarm) {
@@ -18,7 +18,7 @@ function positiveId(value, name) {
 }
 
 // 活跃告警键统一生成：stock:<inventory_id>、temperature:<depot_id>、humidity:<depot_id>。
-// 此文件由3号维护，2号只导入调用。勿在库存模块另建库存告警实现。
+// 库存告警统一调用本模块，勿在库存模块重复实现。
 export function buildActiveKey({kind,depot_id,inventory_id,warehouse_id}) {
   if(kind==='stock') return 'stock:'+positiveId(inventory_id,'inventory_id');
   if(kind==='temperature' || kind==='humidity') return kind+':'+(warehouse_id?'warehouse:'+positiveId(warehouse_id,'warehouse_id'):positiveId(depot_id,'depot_id'));
@@ -58,10 +58,10 @@ function violated(kind, value, lower, upper) {
 }
 
 // ============================================================================
-// 3号统一告警状态机：demo 的 applySample 与 mysql 的 syncAlarm 共用同一套判定规则，
+// 告警状态机：demo 的 applySample 与 mysql 的 syncAlarm 共用同一套判定规则，
 // 消除过去"两套处理路径"导致的分歧，尤其是历史补录与未来时间两个已复现缺陷。
 //
-// 关键口径：
+// 判定规则：
 // 1) 未来时间：采集入口会拒绝超出容差的样本；这里二次防御，未来样本不改变状态。
 // 2) 历史补录：比较范围是"该监测对象所有告警（含已恢复）的最新有效样本时间"，不能
 //    只看活跃告警。告警恢复后 active_key 被清空，若只看活跃告警，补录更早的超限样本

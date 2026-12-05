@@ -1,4 +1,4 @@
-// 2号调拨：草稿→在途→收货，跨库与仓间共用一套流程。
+// 调拨：草稿→在途→收货，跨库与仓间共用一套流程。
 // 发运扣来源库存并写out流水，收货增目标库存并写in流水，两端在同一事务内完成。
 import {hasVehicleDepot} from '../logistics/fleet.js';
 import { HttpError } from '../../shared/http.js';
@@ -54,7 +54,7 @@ const transferFilter = query => {
   if (query.status) { where.push('t.status=?'); params.push(query.status); }
   if (query.source_warehouse_id) { where.push('i.warehouse_id=?'); params.push(query.source_warehouse_id); }
   if (query.target_warehouse_id) { where.push('t.target_warehouse_id=?'); params.push(query.target_warehouse_id); }
-  // 6号报表在途量需随品种筛选：按来源库存的品种过滤，与在库明细同口径。
+  // 在途量随品种筛选：按来源库存的品种过滤，与在库明细保持一致。
   if (query.material_id) { where.push('i.material_id=?'); params.push(query.material_id); }
   if (query.start_time) { where.push('t.created_at>=?'); params.push(toDbDateTime(query.start_time)); }
   if (query.end_time) { where.push('t.created_at<?'); params.push(toDbDateTime(query.end_time)); }
@@ -65,7 +65,7 @@ const transferFilter = query => {
   return { clause: where.length ? ' WHERE ' + where.join(' AND ') : '', params };
 };
 
-// 6号报表专用：只取在途汇总，复用同一筛选口径，不返回明细。
+// 在途汇总：复用同一筛选条件，不返回明细。
 export async function queryTransitSummary(repository, filters = {}) {
   if (repository.mode !== 'mysql') return { in_transit_quantity: 0 };
   const { clause, params } = transferFilter(filters);
@@ -75,7 +75,7 @@ export async function queryTransitSummary(repository, filters = {}) {
   return { in_transit_quantity: Number(rows[0].total) };
 }
 
-// 6号报表专用：在途调拨单明细，供单独导出，与在途汇总同一筛选口径。
+// 在途调拨单明细：供单独导出，与在途汇总使用相同筛选条件。
 export async function queryTransitRows(repository, filters = {}) {
   if (repository.mode !== 'mysql') return [];
   const { clause, params } = transferFilter(filters);
@@ -190,7 +190,7 @@ const statusMessage = {
 };
 
 // 发运前的接收条件预检查：只读，不加锁、不预留容量。
-// 目的是避免“目标仓早已停用/明显没容量还发运”；最终能否收货仍以收货事务的重新校验为准。
+// 发运前校验目标仓状态与容量；收货时事务会再次校验。
 async function assertReceivable(connection, warehouseId, qty, sourceDepotId) {
   const [warehouses] = await connection.execute('SELECT * FROM t_warehouse WHERE warehouse_id=?', [warehouseId]);
   if (!warehouses.length) throw new HttpError(404, '目标仓房不存在');

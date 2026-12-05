@@ -44,7 +44,7 @@ export const demoSnapshot = {
     { threshold_id:'2', depot_id:'2', temperature_min:15, temperature_max:28, humidity_min:45, humidity_max:65, updated_by:'1', update_time:recent }
   ],
   alarms: [
-    // 关联迁移示例：原粮库级告警，source_iot_id 对应的采集已确认属于仓房1，迁移为仓房口径并保留来源。
+    // 迁移示例：原粮库级告警关联到仓房后，保留原始采集来源。
     { alarm_id:'1', kind:'temperature', depot_id:'1', warehouse_id:'1', inventory_id:null, source_iot_id:'1', trigger_value:21.6,
       latest_value:21.6, lower_limit_snapshot:10, upper_limit_snapshot:20, status:'active',
       triggered_at:recent, last_seen_at:recent, last_sample_time:recent, recovered_at:null,

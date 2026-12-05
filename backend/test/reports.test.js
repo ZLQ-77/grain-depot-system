@@ -1,4 +1,4 @@
-// 6号：报表统计与CSV导出的模块测试（不依赖MySQL，使用demo假仓库）。
+// 报表统计与 CSV 导出的模块测试（不依赖 MySQL，使用 demo 假仓库）。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCsv, sendCsv, COLUMNS } from '../src/modules/reports/csv.js';
@@ -102,7 +102,7 @@ test('attachNames 按快照补齐粮库/物资名称，保留已有名称', asyn
   assert.equal(rows[1].material_name, '已有物资');
 });
 
-/* ---------------- 9.5 口径调整 ---------------- */
+/* ---------------- 分类调整 ---------------- */
 test('flowCategory 以 t_business_flow_ref 真实关联为准，编号不能伪造内部单据', () => {
   assert.equal(flowCategory({ flow_type: 'in' }), 'external_in');
   assert.equal(flowCategory({ flow_type: 'out' }), 'external_out');
@@ -110,7 +110,7 @@ test('flowCategory 以 t_business_flow_ref 真实关联为准，编号不能伪�
   assert.equal(flowCategory({ flow_type: 'in', business_type: 'transfer', business_phase: 'receipt' }), 'transfer_in');
   assert.equal(flowCategory({ flow_type: 'in', business_type: 'stocktake', business_phase: 'adjustment' }), 'adjust_in');
   assert.equal(flowCategory({ flow_type: 'out', business_type: 'stocktake', business_phase: 'adjustment' }), 'adjust_out');
-  // 组长复现问题：普通入库即便编号为 TRF-123-IN，没有真实关联也必须算对外入库。
+  // 普通入库即便编号为 TRF-123-IN，没有真实关联也必须算对外入库。
   assert.equal(flowCategory({ flow_type: 'in', request_id: 'TRF-123-IN' }), 'external_in');
   assert.equal(flowCategory({ flow_type: 'out', request_id: 'TRF-7-OUT' }), 'external_out');
   assert.equal(flowCategoryLabel({ flow_type: 'out', business_type: 'transfer', business_phase: 'dispatch' }), '内部调拨出库');
@@ -148,7 +148,7 @@ test('withFlowCategory 给明细行补业务类别，供CSV与页面使用', () 
   assert.equal(rows[1].business_category, '对外入库');
 });
 
-// 最小假仓库：按SQL特征返回2号 listTransfers / queryInventoryRows 的结果，验证接线口径。
+// 最小假仓库：按 SQL 特征返回 listTransfers / queryInventoryRows 的结果，验证接线。
 const mysqlRepo = ({ inventoryRows = [], inTransit = 0 } = {}) => ({
   mode: 'mysql',
   getSnapshot: async () => demoSnapshot,

@@ -13,7 +13,7 @@ import { listTransfers, getTransfer, createTransfer, dispatchTransfer, receiveTr
 export function masterRoutes(repository, auth) {
   const router = Router();
   const roles = ['系统管理员'];
-  // 列表与详情沿用只读快照实现；写入口由2号业务层接管，避免各写一套查询。
+  // 列表与详情用只读快照；写入口由业务层接管，避免重复实现。
   for (const [path,key,idKey] of [['depots','depots','depot_id'],['materials','materials','material_id'],['inventories','inventories','inventory_id']])
     router.use('/'+path, resourceRoutes(repository,{owner:'2号',key,idKey,allowRoles:auth.allowRoles,roles,appendOnly:path==='inventories',skipWrites:true}));
 

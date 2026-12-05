@@ -1,9 +1,9 @@
-// 2号写通道：事务、北京时间互转、行规范化。只读demo模式不允许写入。
+// 写通道：事务、北京时间互转、行规范化。只读 demo 模式不允许写入。
 import { HttpError } from '../shared/http.js';
 
 const BEIJING_OFFSET = 8 * 3600 * 1000;
 
-// 最终口径：demo模式写入返回503并提示切换MySQL；MySQL模式下尚未实现的接口才返回501。
+// demo 模式写入返回 503 并提示切换 MySQL；MySQL 模式下未实现的接口返回 501。
 export function requireMysql(repository) {
   if (repository.mode !== 'mysql' || !repository.pool)
     throw new HttpError(503, '当前为只读演示模式，写操作需切换 DATA_MODE=mysql 并连接数据库');
