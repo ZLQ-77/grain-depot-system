@@ -1,55 +1,45 @@
-# Grain Shield 粮库系统
+# Grain Shield 粮库管理系统
 
-以某民营粮油企业的武汉、宜昌、襄阳三个自营粮库为主体，采用企业—粮库—仓房—分品种库存层级。基于第11组三份报告，保留主数据、模拟采集、车辆路线与GIS，加入必做出入库/最低库存预警及统计导出、温湿度告警。Node.js 20+、Express、MySQL，前端原生HTML/CSS/JS。
+面向某民营粮油企业的武汉、宜昌、襄阳三个自营粮库，实现基础资料、仓房库存、出入库、盘存调拨、粮情监测、风险预警、运输配载与定位模拟、GIS展示、统计导出及备份还原。
 
-## 启动
+## 运行环境
 
-```powershell
-npm.cmd ci
-npm.cmd start
-```
+Node.js 20及以上、npm、MySQL。后端为Node.js + Express，数据库为MySQL，前端为原生HTML/CSS/JavaScript和Leaflet。网页与API由同一个后端提供。
 
-打开http://127.0.0.1:3000进入粮食安全展示首页，右侧登录后跳转到/console.html管理后台。MySQL模式可自助注册，默认角色为只读调度员；管理员可在用户管理中调整角色。注册需姓名、有效用户名、包含字母和数字的8至128位密码及一致的确认密码，重复用户名返回409，注册请求按IP限流。忘记密码请联系管理员重置，不提供虚构的短信或邮件找回。无.env时默认只读demo模式，admin/keeper/dispatcher的演示密码均为GrainDemo123!。
+## 首次运行
 
-连接真实数据库：复制.env.example为.env并填写DB_HOST、DB_PORT、DB_USER、DB_PASSWORD、DB_NAME，设置SEED_PASSWORD（新建账号密码，至少8位）。已有.env不要覆盖。真实账号密码取初始化时配置，不一定与演示密码相同。
+1. 在项目根目录执行 npm.cmd ci 安装依赖。
+2. 仅查看只读演示：不创建.env，执行 npm.cmd start，打开 http://127.0.0.1:3000 。演示账号admin、keeper、dispatcher的密码为GrainDemo123!；演示模式不支持写入。
+3. 验收完整业务：复制.env.example为.env，设置DATA_MODE=mysql、DB_HOST、DB_PORT、DB_USER、DB_PASSWORD、DB_NAME及SEED_PASSWORD。MySQL账号密码由运行者本机配置，SEED_PASSWORD为初始化系统账号的密码，二者不同。
+4. 新数据库执行 npm.cmd run db:init；已有数据库先备份再执行 npm.cmd run db:migrate，禁止重复初始化已有库。
+5. 执行 npm.cmd run db:check 检查连接，再执行 npm.cmd start，或双击“启动粮库系统.cmd”。前台启动时保留终端窗口。
+6. 进入首页右侧登录；控制台地址为 http://127.0.0.1:3000/console.html 。不要直接双击HTML或使用静态预览打开业务页面。
 
-- 空数据库：npm.cmd run db:init，自动创建九张基础表、四张扩展表和迁移记录。
-- 已有数据库：npm.cmd run db:migrate，不重建库；迁移前自动备份。
-- 检查：npm.cmd run db:check，002升级后通常为24张系统表。
-- 设置DATA_MODE=mysql后启动；数据库失败不会静默退回demo。
+已有库需要补充演示车队时执行 npm.cmd run db:vehicles:setup。每个粮库默认配置30吨、40吨演示车辆各15辆；重复执行不重置原车状态。500吨调拨可安排13辆40吨车，多车分别配载，发运和收货仍按整单核算。
 
-## 002基础工程与组员接入
+## 账号与权限
 
-先阅读[1号交接文档](docs/一号交接-多库多仓与备份还原.md)。已有库停服务后执行db:migrate，先备份再迁移；不重复db:init。仓房、按库隔离、备份还原后端已实现，盘存调拨及真实风险API仍由2/3号接手。新注册调度账号默认只读，管理员可开通调拨权限。只读demo保留旧阶段测试样本，最终三库演示使用升级后的MySQL。
+系统管理员维护账号、权限及授权范围内的系统资料；粮库管理员按所属粮库办理仓储业务；获授权调度员安排调拨、配载及定位模拟。实际操作以服务端权限校验为准。真实数据库账号密码取初始化配置，不能把演示密码当作通用密码。新注册账号权限受限，由管理员授权。
 
-## 组员开工入口
+## 外部接口与定位
 
-- [最终接口与权限](docs/CONTRACT.md)：地址、请求字段、返回值、边界和三角色矩阵。
-- [OpenAPI JSON](docs/openapi.json)：可导入支持OpenAPI的接口工具；代码源为backend/src/contracts/definitions.js。
-- [数据库迁移](docs/MIGRATIONS.md)：新增表、保留数据、重试和本地备份。
-- [最终分工](docs/COLLABORATION.md)：七人目录、交接及验收。
-- [需求补充](docs/REQUIREMENTS-ADDENDUM.md)：老师必做与两项加分范围。
+高德服务密钥仅配置在服务器.env，未配置或请求失败时明确显示不可用。天气、路况展示来源与更新时间；人工封闭状态优先。粮价采用公开报价审核录入。GPS为基于道路规划的轨迹模拟，需显式开启并发运后启动，不代表接入真实车载硬件；模拟到达不会自动收货。种子点位、车辆及业务数据用于课程演示。
 
-## 已完成的1号基础
+## 验证命令
 
-后端骨架、九表和四表增量迁移、备份与数据核对、登录与统一权限、所有模块的接口约定与字段校验、原GIS聚合、只读列表、前端联调入口、基础及真实MySQL迁移测试。登录及GET /api/auth/me返回permissions，GET /api/meta/permissions也可查询当前权限。
+- npm.cmd test：单元测试。
+- npm.cmd run test:mysql：独立临时数据库集成测试，需要具有创建和删除测试库权限的本机数据库账号；测试不修改正式业务库。
+- npm.cmd run check：基础语法检查。
+- npm.cmd run contracts:build：重新生成OpenAPI。
 
-新业务接口已经挂载但返回501，2/3/6号仍需实现出入库事务、阈值/告警生命周期、报表和导出。用户管理仅有权限入口，完整CRUD需继续接入。正式业务页面由4/5/6号完成。代码有需求和接口约定不等同于功能已验收。
+## 目录
 
-关键权限：admin维护用户/主数据/阈值，keeper登记出入库及采集，dispatcher只读。不要用admin演示仓管员出入库。库存不能PUT直接改数量；原种子库存视为期初余额，后续变更写不可变流水。
+- backend/src：后端接口与业务逻辑。
+- backend/scripts：初始化、迁移、启动和测试工具。
+- backend/test、backend/integration：单元和数据库集成测试。
+- database：建表、种子数据及增量迁移。
+- frontend：前端页面、样式、脚本和本地资源。
+- deploy：可选统一部署工具，详见deploy/README.md。
+- docs：接口契约、迁移与功能验收说明。
 
-本阶段保留现有depot_id作为库存管理单元，不新增另一层仓房。示例点位为城市附近近似WGS84坐标，粮库名称、库存、车辆和路线虚构；路线是示意线，非导航路径。真实GIS坐标适配由6号负责。
-
-## 修改与测试
-
-```powershell
-npm.cmd run contracts:build
-npm.cmd test
-npm.cmd run test:mysql
-npm.cmd run check
-```
-
-test:mysql仅创建和清理本次生成的临时测试库，需要本地MySQL凭据，不修改grain_shield。已有后端需Ctrl+C后重新npm.cmd start，再重新登录。
-
-.env、node_modules、.local-backups不会提交。备份包含账号哈希和业务数据，不要手动上传。Git推送另行由组长通过GitHub Desktop操作。
-哈哈哈哈哈
+提交包不包含.env、.env.admin、node_modules、Git记录、本机备份或运行日志。收到代码后先安装依赖，再按上述步骤配置数据库。数据库连接失败时系统不会静默降级为演示模式。
